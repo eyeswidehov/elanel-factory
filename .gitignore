@@ -1,0 +1,8 @@
+.env
+.venv/
+out/
+queue/
+inbox/
+voice/raw/
+__pycache__/
+*.gguf
