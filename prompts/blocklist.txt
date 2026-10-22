@@ -1,0 +1,349 @@
+# prompts/blocklist.txt — WARDEN flag list — rev1 — 2026-10-22 05:00 PDT
+# A match FLAGS a concept in BENCH (red TM FLAG badge). Nothing is blocked. You decide.
+# Seed list: well-known marks and properties only. It is NOT a trademark registry and will miss things.
+# Add a line any time you see a phrase you'd hesitate to print. Lines starting with # are ignored.
+# Matching is whole-word, case-insensitive: "nike" flags "nike style" but not "unikey".
+# Deliberately left OUT: brands that are also everyday words (apple, target, gap, coach, visa, shell, dove,
+# ford, sharp, delta, champion, supreme, stitch, cowboys) — narrowed to the brand form where it matters. — they would flag every coffee/fruit/fishing design. Add them yourself if you want them.
+
+[Sports leagues and events]
+nfl
+nba
+mlb
+nhl
+mls
+wnba
+ncaa
+pga tour
+nascar
+ufc
+wwe
+super bowl
+march madness
+final four
+world series
+stanley cup
+olympics
+olympic
+fifa
+world cup
+espn
+
+[NFL teams]
+dallas cowboys
+patriots
+packers
+steelers
+49ers
+niners
+chiefs
+eagles football
+raiders
+broncos
+seahawks
+rams football
+chargers
+bengals
+browns football
+ravens
+dolphins football
+jets football
+giants football
+bills mafia
+buccaneers
+falcons football
+saints football
+panthers football
+vikings football
+bears football
+lions football
+commanders
+cardinals football
+texans
+titans football
+colts
+jaguars football
+who dey
+
+[NBA teams]
+lakers
+celtics
+warriors basketball
+knicks
+bulls basketball
+heat basketball
+spurs
+mavericks
+mavs
+clippers
+nuggets
+suns basketball
+sixers
+76ers
+bucks basketball
+cavaliers
+cavs
+timberwolves
+thunder basketball
+pelicans basketball
+grizzlies
+raptors
+trail blazers
+kings basketball
+hornets basketball
+pistons
+pacers
+hawks basketball
+wizards basketball
+magic basketball
+jazz basketball
+rockets basketball
+
+[MLB teams]
+dodgers
+yankees
+red sox
+cubs
+white sox
+mets
+giants baseball
+astros
+braves
+phillies
+padres
+mariners
+angels baseball
+athletics baseball
+rangers baseball
+blue jays
+orioles
+rays baseball
+guardians baseball
+tigers baseball
+twins baseball
+royals baseball
+brewers
+cardinals baseball
+reds baseball
+pirates baseball
+marlins
+rockies
+diamondbacks
+nationals baseball
+
+[Entertainment properties and characters]
+disney
+pixar
+marvel
+star wars
+mickey mouse
+minnie mouse
+winnie the pooh
+frozen elsa
+lilo and stitch
+toy story
+buzz lightyear
+spider-man
+spiderman
+batman
+superman
+wonder woman
+avengers
+harry potter
+hogwarts
+pokemon
+pikachu
+nintendo
+super mario
+zelda
+sonic the hedgehog
+hello kitty
+sanrio
+peanuts snoopy
+snoopy
+looney tunes
+bugs bunny
+scooby doo
+sesame street
+paw patrol
+bluey
+peppa pig
+barbie
+hot wheels
+lego
+care bears
+my little pony
+transformers
+teenage mutant ninja turtles
+ninja turtles
+dragon ball
+naruto
+one piece
+demon slayer
+jujutsu kaisen
+attack on titan
+studio ghibli
+totoro
+sailor moon
+grinch
+dr seuss
+yellowstone
+friends tv show
+the office
+stranger things
+game of thrones
+grey's anatomy
+south park
+simpsons
+rick and morty
+spongebob
+squishmallow
+
+[Fashion, luxury and streetwear marks]
+nike
+just do it
+jordan jumpman
+air jordan
+adidas
+three stripes
+puma
+reebok
+under armour
+new balance
+converse
+vans off the wall
+supreme box logo
+palace skateboards
+bape
+a bathing ape
+stussy
+off-white
+fear of god
+essentials fog
+kith
+gucci
+louis vuitton
+lv monogram
+chanel
+prada
+versace
+balenciaga
+dior
+hermes
+fendi
+burberry
+givenchy
+saint laurent
+ysl
+valentino
+moncler
+the north face
+patagonia
+carhartt
+champion athleticwear
+tommy hilfiger
+ralph lauren
+polo ralph lauren
+calvin klein
+levi's
+levis
+wrangler
+lululemon
+gymshark
+yeti
+stanley cup tumbler
+crocs
+
+[Consumer and beverage brands]
+coca-cola
+coca cola
+coke
+pepsi
+starbucks
+dunkin
+mcdonald's
+mcdonalds
+taco bell
+chick-fil-a
+in-n-out
+budweiser
+bud light
+corona beer
+jack daniel's
+jack daniels
+jim beam
+crown royal
+fireball
+tito's
+white claw
+red bull
+monster energy
+harley-davidson
+harley davidson
+john deere
+caterpillar cat
+jeep
+chevrolet
+chevy
+ford mustang
+dodge ram
+ram trucks
+tesla
+ferrari
+lamborghini
+porsche
+bmw
+mercedes
+peterbilt
+kenworth
+sea-doo
+polaris
+can-am
+tupperware
+
+[Music, bands and celebrities]
+taylor swift
+swiftie
+eras tour
+beyonce
+drake
+travis scott
+kanye
+bad bunny
+metallica
+nirvana band
+grateful dead
+rolling stones
+the beatles
+ac/dc
+acdc
+guns n roses
+led zeppelin
+pink floyd
+queen band
+elvis
+johnny cash
+dolly parton
+garth brooks
+morgan wallen
+luke combs
+zach bryan
+post malone
+tupac
+biggie
+wu-tang
+wu tang
+michael jordan
+lebron
+kobe bryant
+tom brady
+caitlin clark
+
+[Political and protected slogans]
+make america great again
+maga
+lets go brandon
+let's go brandon
+
+[Your watch list]
+# Add phrases here you personally won't print without checking.

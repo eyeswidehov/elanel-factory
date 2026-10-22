@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BENCH</title>
-<!-- BENCH v1 — rev1 — 2026-10-22 00:45 PDT — Elanel Agent Factory -->
+<!-- BENCH v1.1 — rev2 — 2026-10-22 05:05 PDT — Elanel Agent Factory — adds WARDEN TM FLAG badge -->
 <style>
   :root{
     --bg:#0f0b16; --panel:#19122a; --line:#2b2140; --ink:#efeaf7; --quiet:#a79cc0;
@@ -35,6 +35,9 @@
   .btns{margin-top:10px;display:flex;gap:6px}
   .btns button{flex:1;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 0;font-size:13px;cursor:pointer}
   .btns button:hover{border-color:var(--purple)}
+  .tmflag{margin-top:8px;padding:6px 8px;border:1px solid var(--red);border-radius:8px;color:var(--red);font-size:12px;line-height:1.4}
+  .tmflag b{letter-spacing:.06em}
+  .card.flagged{border-color:var(--red)}
   .empty{color:var(--quiet);padding:40px;text-align:center;border:1px dashed var(--line);border-radius:12px}
   /* floor */
   .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-bottom:16px}
@@ -85,13 +88,14 @@ function renderApprove(){
   const g = document.getElementById('grid');
   items.forEach((c,i)=>{
     const el = document.createElement('div');
-    el.className = 'card' + (i===sel?' sel':'');
+    el.className = 'card' + (i===sel?' sel':'') + (c.warden && c.warden.flagged ? ' flagged' : '');
     el.dataset.i = i;
     el.innerHTML = `
       <div class="opp">${(c.opportunity ?? 0).toFixed(2)}</div>
       <h3>${esc(c.keyword)}</h3>
       <div class="row"><span>price <b>${c.price_target ?? '—'}</b></span><span>${c.digital ? 'digital' : 'physical'}</span><span>niche <b>${esc(c.niche||'default')}</b></span></div>
       <div class="tags">${(c.tag_bank||[]).slice(0,8).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>
+      ${c.warden && c.warden.flagged ? `<div class="tmflag"><b>TM FLAG</b> — ${c.warden.hits.map(h=>`'${esc(h.phrase)}' (${esc(h.reason)}, in ${esc(h.found_in)})`).join('; ')}</div>` : ''}
       <div class="status ${c.status}">${c.status.replace('_',' ')}</div>
       <div class="btns">
         <button onclick="decide(${i},'approved')">Approve</button>
