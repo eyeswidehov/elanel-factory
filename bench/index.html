@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BENCH</title>
+<!-- BENCH v1 — rev1 — 2026-10-22 00:45 PDT — Elanel Agent Factory -->
+<style>
+  :root{
+    --bg:#0f0b16; --panel:#19122a; --line:#2b2140; --ink:#efeaf7; --quiet:#a79cc0;
+    --purple:#6b3fd9; --peridot:#9ccf2a; --red:#e05a5a; --gold:#e8b84a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  header{display:flex;align-items:center;gap:18px;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+  header b{font-size:18px;letter-spacing:.08em}
+  header a{color:var(--quiet);text-decoration:none;padding:6px 10px;border-radius:8px}
+  header a.on{color:var(--ink);background:var(--panel)}
+  header .spacer{flex:1}
+  header .meta{color:var(--quiet);font-size:13px}
+  main{padding:16px;max-width:1100px;margin:0 auto}
+  .kbd{display:inline-block;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:0 7px;font:12px ui-monospace,monospace;color:var(--quiet);margin-right:6px}
+  .help{color:var(--quiet);font-size:13px;margin:0 0 14px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;position:relative;outline:2px solid transparent;transition:outline .1s}
+  .card.sel{outline-color:var(--purple)}
+  .card h3{margin:0 0 6px;font-size:16px;line-height:1.3}
+  .row{display:flex;gap:10px;flex-wrap:wrap;color:var(--quiet);font-size:13px;margin:4px 0}
+  .row b{color:var(--ink);font-weight:600}
+  .opp{position:absolute;top:12px;right:12px;font:700 20px ui-monospace,monospace;color:var(--peridot)}
+  .tags{margin-top:8px;display:flex;flex-wrap:wrap;gap:4px}
+  .tag{font-size:11px;color:var(--quiet);border:1px solid var(--line);border-radius:999px;padding:1px 8px}
+  .status{margin-top:10px;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+  .status.approved{color:var(--peridot)} .status.hov_rejected{color:var(--red)} .status.hov_star{color:var(--gold)} .status.pending_trademark{color:var(--quiet)}
+  .btns{margin-top:10px;display:flex;gap:6px}
+  .btns button{flex:1;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 0;font-size:13px;cursor:pointer}
+  .btns button:hover{border-color:var(--purple)}
+  .empty{color:var(--quiet);padding:40px;text-align:center;border:1px dashed var(--line);border-radius:12px}
+  /* floor */
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-bottom:16px}
+  .tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .tile .k{color:var(--quiet);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+  .tile .v{font:700 26px ui-monospace,monospace;margin-top:4px}
+  .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:8px}
+  .bar i{display:block;height:100%;background:var(--purple)}
+  pre{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;font:12px/1.5 ui-monospace,monospace;color:var(--quiet);overflow:auto;max-height:320px}
+  .svc{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;border:1px solid var(--line);margin-right:6px}
+  .svc.active{color:var(--peridot);border-color:var(--peridot)}
+  .svc.inactive,.svc.unknown,.svc.failed{color:var(--quiet)}
+  @media (max-width:600px){ header{gap:10px} main{padding:12px} }
+</style>
+</head>
+<body>
+<header>
+  <b>BENCH</b>
+  <a href="/" id="nav-approve">Approve</a>
+  <a href="/floor" id="nav-floor">Floor</a>
+  <a href="#" style="opacity:.4;pointer-events:none">Numbers</a>
+  <span class="spacer"></span>
+  <span class="meta" id="meta"></span>
+</header>
+<main id="main"></main>
+
+<script>
+const page = location.pathname === '/floor' ? 'floor' : 'approve';
+document.getElementById('nav-' + page).classList.add('on');
+const main = document.getElementById('main');
+const meta = document.getElementById('meta');
+
+// ---------------------------------------------------------------- Approve
+let items = [], sel = 0;
+
+async function loadConcepts(){
+  const r = await fetch('/api/concepts'); const d = await r.json();
+  items = d.queue || [];
+  meta.textContent = d.generated ? `SCOUT run ${d.generated} · ${items.length} concepts` : 'no SCOUT run yet';
+  renderApprove();
+}
+
+function renderApprove(){
+  if(!items.length){ main.innerHTML = '<div class="empty">queue/01-concepts.json is empty. Run SCOUT.</div>'; return; }
+  main.innerHTML = `<p class="help"><span class="kbd">←</span><span class="kbd">→</span>move
+    <span class="kbd">A</span>approve <span class="kbd">R</span>reject <span class="kbd">S</span>star
+    <span class="kbd">U</span>undo to pending</p><div class="grid" id="grid"></div>`;
+  const g = document.getElementById('grid');
+  items.forEach((c,i)=>{
+    const el = document.createElement('div');
+    el.className = 'card' + (i===sel?' sel':'');
+    el.dataset.i = i;
+    el.innerHTML = `
+      <div class="opp">${(c.opportunity ?? 0).toFixed(2)}</div>
+      <h3>${esc(c.keyword)}</h3>
+      <div class="row"><span>price <b>${c.price_target ?? '—'}</b></span><span>${c.digital ? 'digital' : 'physical'}</span><span>niche <b>${esc(c.niche||'default')}</b></span></div>
+      <div class="tags">${(c.tag_bank||[]).slice(0,8).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>
+      <div class="status ${c.status}">${c.status.replace('_',' ')}</div>
+      <div class="btns">
+        <button onclick="decide(${i},'approved')">Approve</button>
+        <button onclick="decide(${i},'hov_star')">Star</button>
+        <button onclick="decide(${i},'hov_rejected')">Reject</button>
+      </div>`;
+    el.onclick = (e)=>{ if(e.target.tagName!=='BUTTON'){ sel=i; renderApprove(); } };
+    g.appendChild(el);
+  });
+  const s = g.querySelector('.card.sel'); if(s) s.scrollIntoView({block:'nearest'});
+}
+
+async function decide(i, status){
+  const c = items[i]; if(!c) return;
+  const r = await fetch('/api/decide',{method:'POST',headers:{'content-type':'application/json'},
+    body: JSON.stringify({concept_id:c.concept_id,status})});
+  if(!r.ok){ alert('decide failed: '+(await r.text())); return; }
+  items[i].status = status;
+  if(sel < items.length-1) sel++;
+  renderApprove();
+}
+
+document.addEventListener('keydown', e=>{
+  if(page!=='approve' || !items.length) return;
+  const k = e.key.toLowerCase();
+  if(k==='arrowright' || k==='arrowdown'){ sel=Math.min(sel+1,items.length-1); renderApprove(); e.preventDefault(); }
+  else if(k==='arrowleft' || k==='arrowup'){ sel=Math.max(sel-1,0); renderApprove(); e.preventDefault(); }
+  else if(k==='a') decide(sel,'approved');
+  else if(k==='r') decide(sel,'hov_rejected');
+  else if(k==='s') decide(sel,'hov_star');
+  else if(k==='u') decide(sel,'pending_trademark');
+});
+
+// ---------------------------------------------------------------- Floor
+async function loadFloor(){
+  const r = await fetch('/api/floor'); const d = await r.json();
+  meta.textContent = d.now;
+  const g = d.gpu, pct = (g.gtt_used_gb && g.gtt_total_gb) ? Math.round(100*g.gtt_used_gb/g.gtt_total_gb) : 0;
+  const q = Object.entries(d.queues).map(([n,v])=>`<div class="tile"><div class="k">${esc(n)}</div><div class="v">${v.total}</div>
+     <div class="row">${Object.entries(v.by_status).map(([s,c])=>`<span>${esc(s)} <b>${c}</b></span>`).join('')}</div></div>`).join('');
+  main.innerHTML = `
+    <div class="tiles">
+      <div class="tile"><div class="k">GPU busy</div><div class="v">${g.busy_pct ?? '—'}%</div><div class="bar"><i style="width:${g.busy_pct ?? 0}%"></i></div></div>
+      <div class="tile"><div class="k">GPU memory (GTT)</div><div class="v">${g.gtt_used_gb ?? '—'} / ${g.gtt_total_gb ?? '—'} GB</div><div class="bar"><i style="width:${pct}%"></i></div></div>
+      <div class="tile"><div class="k">Last SCOUT</div><div class="v" style="font-size:15px">${esc(d.last_scout_csv||'none')}</div></div>
+      <div class="tile"><div class="k">Services</div><div style="margin-top:8px">${Object.entries(d.services).map(([n,s])=>`<span class="svc ${s}">${n}: ${s}</span>`).join('')}</div></div>
+      ${q}
+    </div>
+    <div class="k" style="color:var(--quiet);font-size:12px;margin:0 0 6px">LOG TAIL</div>
+    <pre>${d.log_tail.length ? d.log_tail.map(esc).join('\n') : 'no logs in out/ yet'}</pre>`;
+}
+
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+if(page==='approve'){ loadConcepts(); }
+else { loadFloor(); setInterval(loadFloor, 3000); }
+</script>
+</body>
+</html>
