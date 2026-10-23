@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-bench/app.py — BENCH v1 (rev1, 2026-10-22 00:40 PDT)
+bench/app.py — BENCH v1.4 (rev2, 2026-10-22 23:45 PDT)
 Elanel Agent Factory — the screen you work at.
 
 Serves the queue files as JSON and accepts your decisions. Agents never depend
@@ -9,9 +9,11 @@ on this; it is a window onto the files.
 Run from ~/elanel-factory with the venv active:
   uvicorn bench.app:app --host 0.0.0.0 --port 8000
 
-Screens (v1):
-  /            Approve — cards from queue/01-concepts.json (SCOUT output), keys A/R/S
-  /floor       Floor   — GPU memory, queue depths, last SCOUT run, tail of a log
+Screens:
+  /            Approve — cards from queue/01-concepts.json (SCOUT output), keys A/R/S/U
+  /designs     Designs — FORGE renders from queue/03-designs.json, per-variant approve/star/reject (rev2)
+  /floor       Floor   — GPU memory, queue depths, services, tail of a log
+Static: /files/designs/<concept_id>/<file>.png  <- out/designs
 Later: /numbers (FOREMAN), PO tab (PRESS), content tab (VOICE)
 """
 
@@ -23,6 +25,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,9 +33,13 @@ QUEUE = ROOT / "queue"
 OUT = ROOT / "out"
 HERE = Path(__file__).resolve().parent
 
-app = FastAPI(title="BENCH", version="1.0")
+app = FastAPI(title="BENCH", version="1.4")
 
 VALID = {"approved", "hov_rejected", "hov_star", "pending_trademark"}
+VALID_DESIGN = {"approved", "hov_rejected", "hov_star", "pending_lens"}
+
+(OUT / "designs").mkdir(parents=True, exist_ok=True)
+app.mount("/files/designs", StaticFiles(directory=OUT / "designs"), name="designs")
 
 
 # ---------------------------------------------------------------- helpers
@@ -64,6 +71,11 @@ def approve_page():
 
 @app.get("/floor")
 def floor_page():
+    return FileResponse(HERE / "index.html")
+
+
+@app.get("/designs")
+def designs_page():
     return FileResponse(HERE / "index.html")
 
 
@@ -104,6 +116,44 @@ def decide(d: Decision):
     return {"ok": True, "concept": hit}
 
 
+# ---------------------------------------------------------------- api: designs (FORGE output)
+@app.get("/api/designs")
+def designs():
+    return read_json(QUEUE / "03-designs.json", {"generated": None, "designs": []})
+
+
+class DesignDecision(BaseModel):
+    concept_id: str
+    variant_id: str
+    status: str
+
+
+@app.post("/api/design_decide")
+def design_decide(d: DesignDecision):
+    if d.status not in VALID_DESIGN:
+        raise HTTPException(400, f"status must be one of {sorted(VALID_DESIGN)}")
+    p = QUEUE / "03-designs.json"
+    data = read_json(p, None)
+    if data is None:
+        raise HTTPException(404, "queue/03-designs.json not found — run FORGE first")
+    hit = None
+    for c in data["designs"]:
+        if c.get("concept_id") != d.concept_id:
+            continue
+        for v in c.get("variants", []):
+            if v.get("variant_id") == d.variant_id:
+                v["status"] = d.status
+                v["decided_at"] = datetime.now().isoformat(timespec="seconds")
+                hit = v
+    if not hit:
+        raise HTTPException(404, f"variant {d.variant_id} not found")
+    write_json(p, data)
+    with open(OUT / "design-decisions.jsonl", "a") as f:   # LENS taste loop reads this later
+        f.write(json.dumps({"ts": hit["decided_at"], "concept_id": d.concept_id, "variant_id": d.variant_id,
+                            "name": hit.get("name"), "style": hit.get("style"), "status": d.status}) + "\n")
+    return {"ok": True, "variant": hit}
+
+
 # ---------------------------------------------------------------- api: floor
 @app.get("/api/floor")
 def floor():
@@ -118,7 +168,9 @@ def floor():
     queues = {}
     for f in sorted(QUEUE.glob("*.json")):
         data = read_json(f, {})
-        items = data.get("queue") or data.get("items") or []
+        items = data.get("queue") or data.get("items") or data.get("listings") or data.get("briefs") or []
+        if "designs" in data:   # 03-designs.json: count variants
+            items = [v for c in data["designs"] for v in c.get("variants", [])]
         counts = {}
         for it in items:
             counts[it.get("status", "?")] = counts.get(it.get("status", "?"), 0) + 1

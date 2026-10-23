@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """
-scribe-rev2-2026-10-22.py
+scribe-rev3-2026-10-22.py
 Elanel Agent Factory — SCRIBE (Agent 5: listing copy)
 Created: 2026-10-22 02:25 PDT  (rev1)
+rev3: 2026-10-22 23:40 PDT — --reasoning N now sends the fields llama.cpp actually reads
+  (chat_template_kwargs.enable_thinking + reasoning_budget_tokens); rev2 sent an ignored field name.
 rev2: 2026-10-22 15:10 PDT — WARDEN integration:
   * tags that match prompts/blocklist.txt are stripped before the prompt is built
   * the finished listing (title, tags, description, materials) is re-checked; a blocklist
@@ -187,7 +189,9 @@ def call_llm(system: str, user: str, reasoning_budget: int | None, log) -> str:
         "response_format": {"type": "json_object"},
     }
     if reasoning_budget is not None:
-        body["reasoning_budget"] = reasoning_budget
+        # llama.cpp per-request thinking (verified 2026-10-22): enable_thinking kwarg + reasoning_budget_tokens
+        body["chat_template_kwargs"] = {"enable_thinking": True}
+        body["reasoning_budget_tokens"] = reasoning_budget
     t0 = time.time()
     with httpx.Client(timeout=180) as s:
         r = s.post(f"{LLM_BASE_URL}/chat/completions", json=body)
