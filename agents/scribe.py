@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
 """
-scribe-rev1-2026-10-22.py
+scribe-rev2-2026-10-22.py
 Elanel Agent Factory — SCRIBE (Agent 5: listing copy)
 Created: 2026-10-22 02:25 PDT  (rev1)
+rev2: 2026-10-22 15:10 PDT — WARDEN integration:
+  * tags that match prompts/blocklist.txt are stripped before the prompt is built
+  * the finished listing (title, tags, description, materials) is re-checked; a blocklist
+    phrase that was NOT already in the approved keyword parks the listing as needs_copy.
+    (A phrase that is in the keyword itself was on the BENCH card when Hov approved it,
+    so it is allowed through — WARDEN flags, Hov decides, SCRIBE never overrules him.)
 
 Turns an approved concept into a validated Etsy listing: title, 13 tags,
 description, materials, disclosure. Talks to llama-server (OpenAI-compatible)
@@ -33,6 +39,9 @@ from pathlib import Path
 
 import httpx
 from pydantic import BaseModel, Field, ValidationError, field_validator
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from warden import BLOCKLIST, check_text, load_blocklist   # agents/warden.py
 
 ROOT = Path(__file__).resolve().parent.parent
 QUEUE = ROOT / "queue"
@@ -132,13 +141,37 @@ def load_system_prompt(niche: str) -> str:
     return base + voice
 
 
-def build_user_prompt(c: dict) -> str:
+def split_tags(c: dict, entries) -> tuple[list[str], list[str]]:
+    """Return (clean_tags, stripped_tags). A tag is stripped if it matches the blocklist."""
+    clean, stripped = [], []
+    for t in c.get("tag_bank") or []:
+        (stripped if check_text(t, entries) else clean).append(t)
+    return clean, stripped
+
+
+def allowed_phrases(c: dict, entries) -> set[str]:
+    """Blocklist phrases present in the approved keyword itself — Hov saw these on the card."""
+    return {h["phrase"] for h in check_text(c.get("keyword", ""), entries)}
+
+
+def recheck_listing(L: "Listing", allowed: set[str], entries) -> list[str]:
+    """Blocklist phrases in the finished listing that were not in the approved keyword."""
+    bad = []
+    for where, text in [("title", L.title), ("description", L.description)] + \
+                       [("tag", t) for t in L.tags] + [("materials", m) for m in L.materials]:
+        for h in check_text(text, entries):
+            if h["phrase"] not in allowed:
+                bad.append(f"'{h['phrase']}' ({h['reason']}) in {where}: {text[:60]}")
+    return bad
+
+
+def build_user_prompt(c: dict, clean_tags: list[str]) -> str:
     digital = c.get("digital", True)
     return json.dumps({
         "keyword": c["keyword"],
         "product_type": "digital download" if digital else "physical printed product",
         "price_target_usd": c.get("price_target"),
-        "search_tags_buyers_use": (c.get("tag_bank") or [])[:15],
+        "search_tags_buyers_use": clean_tags[:15],
         "niche": c.get("niche", "default"),
         "opportunity_score": c.get("opportunity"),
     }, indent=2)
@@ -179,19 +212,32 @@ def extract_json(text: str) -> dict:
         return json.loads(m.group(0))
 
 
-def write_listing(c: dict, reasoning_budget, log) -> tuple[Listing | None, str]:
+def write_listing(c: dict, reasoning_budget, log, entries) -> tuple[Listing | None, str, list[str]]:
     system = load_system_prompt(c.get("niche", "default"))
-    user = build_user_prompt(c)
+    clean_tags, stripped = split_tags(c, entries)
+    if stripped:
+        log(f"    WARDEN stripped {len(stripped)} tag(s) before prompt: " + ", ".join(stripped))
+    allowed = allowed_phrases(c, entries)
+    if allowed:
+        log(f"    keyword itself matches blocklist ({', '.join(sorted(allowed))}) — approved on card, allowed through")
+    user = build_user_prompt(c, clean_tags)
     last_err = ""
     for attempt in (1, 2):
         raw = call_llm(system, user if attempt == 1 else user + f"\n\nYour previous output failed validation: {last_err}\nFix it and return the corrected JSON only.", reasoning_budget, log)
         try:
             obj = extract_json(raw)
-            return Listing(**obj), ""
+            L = Listing(**obj)
         except (ValidationError, json.JSONDecodeError, TypeError) as e:
             last_err = str(e)[:600]
             log(f"    attempt {attempt} failed: {last_err.splitlines()[0]}")
-    return None, last_err
+            continue
+        bad = recheck_listing(L, allowed, entries)
+        if bad:
+            last_err = "blocklist phrase in output: " + "; ".join(bad)
+            log(f"    attempt {attempt} WARDEN recheck failed: {last_err[:200]}")
+            continue
+        return L, "", stripped
+    return None, last_err, stripped
 
 
 # ---------------------------------------------------------------- main
@@ -204,6 +250,7 @@ def main():
     args = ap.parse_args()
 
     OUT.mkdir(exist_ok=True)
+    entries = load_blocklist(BLOCKLIST)
     logf = open(OUT / f"scribe-{datetime.now():%Y-%m-%d}.log", "a")
     def log(s):
         print(s); logf.write(s + "\n"); logf.flush()
@@ -225,7 +272,7 @@ def main():
     if args.limit:
         todo = todo[: args.limit]
 
-    log(f"[{datetime.now():%Y-%m-%d %H:%M}] SCRIBE: {len(todo)} concept(s) to write  model={LLM_MODEL}  reasoning={'server default' if args.reasoning is None else args.reasoning}")
+    log(f"[{datetime.now():%Y-%m-%d %H:%M}] SCRIBE: {len(todo)} concept(s) to write  model={LLM_MODEL}  reasoning={'server default' if args.reasoning is None else args.reasoning}  blocklist={len(entries)} entries")
     if not todo:
         log("nothing to do (approve or star concepts in BENCH first, or use --redo)")
         return
@@ -233,9 +280,9 @@ def main():
     ok = fail = 0
     for c in todo:
         log(f"  {c['concept_id']}  {c['keyword']}")
-        listing, err = write_listing(c, args.reasoning, log)
+        listing, err, stripped = write_listing(c, args.reasoning, log, entries)
         rec = {"concept_id": c["concept_id"], "keyword": c["keyword"], "niche": c.get("niche", "default"),
-               "written_at": datetime.now().isoformat(timespec="seconds")}
+               "written_at": datetime.now().isoformat(timespec="seconds"), "warden_stripped_tags": stripped}
         if listing:
             rec.update(listing.model_dump()); rec["status"] = "ready"
             log(f"    OK  title({len(listing.title)}): {listing.title}")

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BENCH</title>
-<!-- BENCH v1.1 — rev2 — 2026-10-22 05:05 PDT — Elanel Agent Factory — adds WARDEN TM FLAG badge -->
+<!-- BENCH v1.2 — rev3 — 2026-10-22 15:05 PDT — Elanel Agent Factory — TM FLAG names the exact tag; flagged tags always shown, outlined red -->
 <style>
   :root{
     --bg:#0f0b16; --panel:#19122a; --line:#2b2140; --ink:#efeaf7; --quiet:#a79cc0;
@@ -38,6 +38,8 @@
   .tmflag{margin-top:8px;padding:6px 8px;border:1px solid var(--red);border-radius:8px;color:var(--red);font-size:12px;line-height:1.4}
   .tmflag b{letter-spacing:.06em}
   .card.flagged{border-color:var(--red)}
+  .tag.hit{color:var(--red);border-color:var(--red)}
+  .tag.more{border-style:dashed}
   .empty{color:var(--quiet);padding:40px;text-align:center;border:1px dashed var(--line);border-radius:12px}
   /* floor */
   .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-bottom:16px}
@@ -94,8 +96,8 @@ function renderApprove(){
       <div class="opp">${(c.opportunity ?? 0).toFixed(2)}</div>
       <h3>${esc(c.keyword)}</h3>
       <div class="row"><span>price <b>${c.price_target ?? '—'}</b></span><span>${c.digital ? 'digital' : 'physical'}</span><span>niche <b>${esc(c.niche||'default')}</b></span></div>
-      <div class="tags">${(c.tag_bank||[]).slice(0,8).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>
-      ${c.warden && c.warden.flagged ? `<div class="tmflag"><b>TM FLAG</b> — ${c.warden.hits.map(h=>`'${esc(h.phrase)}' (${esc(h.reason)}, in ${esc(h.found_in)})`).join('; ')}</div>` : ''}
+      <div class="tags">${tagsHtml(c)}</div>
+      ${c.warden && c.warden.flagged ? `<div class="tmflag"><b>TM FLAG</b> — ${c.warden.hits.map(h=>`'${esc(h.phrase)}' (${esc(h.reason)}) in ${h.found_in==='tag' ? 'tag' : 'keyword'}: <b>${esc(h.text)}</b>`).join('; ')}${c.warden.hits.some(h=>h.found_in==='tag') ? '<br>Flagged tags are stripped before SCRIBE writes the listing.' : ''}</div>` : ''}
       <div class="status ${c.status}">${c.status.replace('_',' ')}</div>
       <div class="btns">
         <button onclick="decide(${i},'approved')">Approve</button>
@@ -146,6 +148,16 @@ async function loadFloor(){
     </div>
     <div class="k" style="color:var(--quiet);font-size:12px;margin:0 0 6px">LOG TAIL</div>
     <pre>${d.log_tail.length ? d.log_tail.map(esc).join('\n') : 'no logs in out/ yet'}</pre>`;
+}
+
+function tagsHtml(c){
+  const all = c.tag_bank || [];
+  const hit = new Set(((c.warden && c.warden.hits) || []).filter(h=>h.found_in==='tag').map(h=>h.text));
+  const shown = all.slice(0,8);
+  all.slice(8).forEach(t=>{ if(hit.has(t)) shown.push(t); });   // flagged tags always visible
+  const hidden = all.length - shown.length;
+  return shown.map(t=>`<span class="tag${hit.has(t)?' hit':''}">${esc(t)}</span>`).join('')
+       + (hidden>0 ? `<span class="tag more">+${hidden} more</span>` : '');
 }
 
 function esc(s){ return String(s ?? '').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
