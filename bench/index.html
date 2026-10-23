@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BENCH</title>
-<!-- BENCH v1.2 — rev3 — 2026-10-22 15:05 PDT — Elanel Agent Factory — TM FLAG names the exact tag; flagged tags always shown, outlined red -->
+<!-- BENCH v1.3 — rev4 — 2026-10-22 21:25 PDT — Elanel Agent Factory — click '+N more' to show all tags on a card -->
 <style>
   :root{
     --bg:#0f0b16; --panel:#19122a; --line:#2b2140; --ink:#efeaf7; --quiet:#a79cc0;
@@ -39,7 +39,8 @@
   .tmflag b{letter-spacing:.06em}
   .card.flagged{border-color:var(--red)}
   .tag.hit{color:var(--red);border-color:var(--red)}
-  .tag.more{border-style:dashed}
+  .tag.more{border-style:dashed;cursor:pointer;color:var(--ink)}
+  .tag.more:hover{border-color:var(--purple)}
   .empty{color:var(--quiet);padding:40px;text-align:center;border:1px dashed var(--line);border-radius:12px}
   /* floor */
   .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-bottom:16px}
@@ -150,14 +151,19 @@ async function loadFloor(){
     <pre>${d.log_tail.length ? d.log_tail.map(esc).join('\n') : 'no logs in out/ yet'}</pre>`;
 }
 
+const expanded = new Set();   // concept_ids whose full tag list is open
+function toggleTags(id, ev){ ev.stopPropagation(); expanded.has(id) ? expanded.delete(id) : expanded.add(id); renderApprove(); }
+
 function tagsHtml(c){
   const all = c.tag_bank || [];
   const hit = new Set(((c.warden && c.warden.hits) || []).filter(h=>h.found_in==='tag').map(h=>h.text));
-  const shown = all.slice(0,8);
-  all.slice(8).forEach(t=>{ if(hit.has(t)) shown.push(t); });   // flagged tags always visible
+  const open = expanded.has(c.concept_id);
+  let shown = all;
+  if(!open){ shown = all.slice(0,8); all.slice(8).forEach(t=>{ if(hit.has(t)) shown.push(t); }); }  // flagged tags always visible
   const hidden = all.length - shown.length;
-  return shown.map(t=>`<span class="tag${hit.has(t)?' hit':''}">${esc(t)}</span>`).join('')
-       + (hidden>0 ? `<span class="tag more">+${hidden} more</span>` : '');
+  const btn = all.length > 8
+    ? `<span class="tag more" onclick="toggleTags('${esc(c.concept_id)}', event)">${open ? 'show less' : '+'+hidden+' more'}</span>` : '';
+  return shown.map(t=>`<span class="tag${hit.has(t)?' hit':''}">${esc(t)}</span>`).join('') + btn;
 }
 
 function esc(s){ return String(s ?? '').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
