@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-bench/app.py — BENCH v2.0 (rev3, 2026-10-23 06:10 PDT)
+bench/app.py — BENCH v2.2 (rev5, 2026-10-23 07:50 PDT) — serves out/files (STUDIO output) at /files/files/...
 Elanel Agent Factory — the screen you work at.
 
 Serves the queue files as JSON and accepts your decisions. Agents never depend
@@ -51,7 +51,9 @@ REASONS = {   # code -> (group, label). FORGE maps codes to actions; LENS learns
 }
 
 (OUT / "designs").mkdir(parents=True, exist_ok=True)
+(OUT / "files").mkdir(parents=True, exist_ok=True)
 app.mount("/files/designs", StaticFiles(directory=OUT / "designs"), name="designs")
+app.mount("/files/files", StaticFiles(directory=OUT / "files"), name="studio_files")
 
 
 # ---------------------------------------------------------------- helpers
@@ -163,8 +165,8 @@ def design_decide(d: DesignDecision):
     bad = [r for r in d.reasons if r not in REASONS]
     if bad:
         raise HTTPException(400, f"unknown reasons {bad}")
-    if d.status in ("fix", "hov_rejected") and not d.reasons:
-        raise HTTPException(400, "fix and reject need at least one reason")
+    if d.status == "fix" and not d.reasons:
+        raise HTTPException(400, "fix needs at least one reason (FORGE acts on it)")
     p = QUEUE / "03-designs.json"
     data = read_json(p, None)
     if data is None:

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BENCH</title>
-<!-- BENCH v2.0 — rev6 — 2026-10-23 06:20 PDT — Elanel Agent Factory — decision model: Approve / Fix / Reject + reason chips + note; Star removed; rubric on the page -->
+<!-- BENCH v2.2 — rev8 — 2026-10-23 07:50 PDT — shows STUDIO files (svg / print png) on approved design cards. rev7 06:10 PDT — Reject saves at once (reasons optional); only Fix waits for a reason. rev6 06:20 PDT — Elanel Agent Factory — decision model: Approve / Fix / Reject + reason chips + note; Star removed; rubric on the page -->
 <style>
   :root{
     --bg:#0f0b16; --panel:#19122a; --line:#2b2140; --ink:#efeaf7; --quiet:#a79cc0;
@@ -57,6 +57,7 @@
   .panel .prow button{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer}
   .reasons{margin-top:6px;font-size:12px;color:var(--quiet)}
   .reasons i{font-style:normal;color:var(--ink)}
+  .files{margin-top:6px;font-size:12px;color:var(--peridot)} .files a{color:var(--peridot)}
   details.rubric{margin:0 0 14px;font-size:13px;color:var(--quiet)}
   details.rubric summary{cursor:pointer;color:var(--ink)}
   details.rubric table{border-collapse:collapse;margin-top:8px} details.rubric td{padding:3px 10px 3px 0;vertical-align:top}
@@ -192,7 +193,7 @@ function renderDesigns(){
   let idx = 0;
   main.innerHTML = `<p class="help"><span class="kbd">←</span><span class="kbd">→</span>move
     <span class="kbd">A</span>approve <span class="kbd">F</span>fix <span class="kbd">R</span>reject
-    <span class="kbd">U</span>undo <span class="kbd">Z</span>zoom <span class="kbd">1-9</span>reasons <span class="kbd">Enter</span>done · click an image to zoom</p>
+    <span class="kbd">U</span>undo <span class="kbd">Z</span>zoom <span class="kbd">1-9</span>reasons <span class="kbd">Enter</span>done · Approve and Reject save at once; Fix saves when you pick a reason</p>
     ${rubricHtml()}` +
     dgroups.map(g => `<div class="dgroup"><h2>${esc(g.keyword)} <span class="meta" style="color:var(--quiet);font-weight:400;font-size:13px">· ${g.digital ? 'digital' : 'physical'} · ${esc(g.niche||'default')}</span></h2>
       <p class="sum">${esc(g.concept_summary||'')}</p>
@@ -212,6 +213,7 @@ function designCard(g, v, i){
       <div class="meta">${v.width||'?'}×${v.height||'?'} · seed ${v.seed ?? '—'} · ${v.render_seconds ?? '—'}s</div>
       <div class="status ${esc(v.status)}">${esc(String(v.status||'').replace('_',' '))}${v.fix_of ? ' · fix of an earlier render' : ''}</div>
       ${reasonsLine(v)}
+      ${v.files ? `<div class="files">files ready: ${v.files.svg ? `<a href="/files/${esc(v.files.svg)}" download>svg</a> · ` : ''}<a href="/files/${esc(v.files.print_png)}" download>png ${v.files.print_px}px</a>${v.files.colors ? ` · ${v.files.colors.length} colors` : ''}</div>` : (v.status==='approved' ? `<div class="files" style="color:var(--quiet)">approved · run studio.py files</div>` : '')}
       ${failed || v.status==='superseded' ? '' : `<div class="btns">
         <button class="${v.status==='approved'?'on':''}" onclick="ddecide(${i},'approved')">Approve</button>
         <button class="fixb ${v.status==='fix'?'on':''}" onclick="ddecide(${i},'fix')">Fix</button>
@@ -223,7 +225,7 @@ function designCard(g, v, i){
 // ---------------------------------------------------------------- decisions (shared by both pages)
 let REASONS = {};
 const GROUPS = {approved:['plus'], fix:['text','look','fit'], hov_rejected:['fit','look','text'], pending_trademark:[]};
-const NEEDS_REASON = {fix:true, hov_rejected:true};
+const NEEDS_REASON = {fix:true};
 
 function chipsFor(status){
   const groups = GROUPS[status] || [];
@@ -234,7 +236,7 @@ function panelHtml(kind, i, o){
   if(!o._panel) return '';
   const status = o._panel, chips = chipsFor(status), on = new Set(o._reasons || []);
   const title = status==='approved' ? 'Why (optional) — teaches LENS what you like' :
-                status==='fix' ? 'What to fix (pick at least one) — FORGE acts on these' : 'Why reject (pick at least one)';
+                status==='fix' ? 'What to fix (pick at least one) — FORGE acts on these' : 'Why (optional) — teaches LENS what to avoid';
   return `<div class="panel" onclick="event.stopPropagation()">
     <div class="ptitle">${title}</div>
     <div class="chips">${chips.map(([k,[g,label]],n)=>`<span class="chip ${on.has(k)?'on':''}" onclick="toggleReason('${kind}',${i},'${k}')"><span class="n">${n+1}</span>${esc(label)}</span>`).join('')}</div>
@@ -288,7 +290,7 @@ async function ddecide(i, status){
   }
   v._panel = status; v._reasons = (v.status===status ? (v.reasons||[]) : []); v._note = v.note || '';
   dsel = i;
-  if(status === 'approved') await saveDecision('d', i);          // approve saves at once; reasons optional
+  if(status !== 'fix') await saveDecision('d', i);               // approve and reject save at once; only fix waits for a reason
   renderDesigns();
   const inp = main.querySelector('.dcard.sel .panel input'); if(inp && status!=='approved') inp.blur();
 }
