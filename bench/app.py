@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-bench/app.py — BENCH v1.4 (rev2, 2026-10-22 23:45 PDT)
+bench/app.py — BENCH v2.0 (rev3, 2026-10-23 06:10 PDT)
 Elanel Agent Factory — the screen you work at.
 
 Serves the queue files as JSON and accepts your decisions. Agents never depend
@@ -11,7 +11,9 @@ Run from ~/elanel-factory with the venv active:
 
 Screens:
   /            Approve — cards from queue/01-concepts.json (SCOUT output), keys A/R/S/U
-  /designs     Designs — FORGE renders from queue/03-designs.json, per-variant approve/star/reject (rev2)
+  /designs     Designs — FORGE renders from queue/03-designs.json, per-variant Approve / Fix / Reject + reasons (rev3)
+Decision model (rev3, 2026-10-23): three verdicts. approved -> listing; fix -> back to FORGE with reasons (never lost);
+hov_rejected -> out, kept as a negative example. Star removed (it was a second yes that did nothing); legacy hov_star reads as approved.
   /floor       Floor   — GPU memory, queue depths, services, tail of a log
 Static: /files/designs/<concept_id>/<file>.png  <- out/designs
 Later: /numbers (FOREMAN), PO tab (PRESS), content tab (VOICE)
@@ -35,8 +37,18 @@ HERE = Path(__file__).resolve().parent
 
 app = FastAPI(title="BENCH", version="1.4")
 
-VALID = {"approved", "hov_rejected", "hov_star", "pending_trademark"}
-VALID_DESIGN = {"approved", "hov_rejected", "hov_star", "pending_lens"}
+VALID = {"approved", "hov_rejected", "pending_trademark", "hov_star"}          # hov_star accepted for old clients only
+VALID_DESIGN = {"approved", "fix", "hov_rejected", "pending_lens"}
+REASONS = {   # code -> (group, label). FORGE maps codes to actions; LENS learns from them.
+    "typo": ("text", "typo / punctuation"), "broken_word": ("text", "word broken across lines"),
+    "text_hidden": ("text", "text covered or cut off"), "text_duplicated": ("text", "text repeated"),
+    "typeface": ("look", "typeface"), "composition": ("look", "composition"), "color": ("look", "color"),
+    "too_busy": ("look", "too busy"), "too_plain": ("look", "too plain"),
+    "generic": ("fit", "too generic"), "off_brief": ("fit", "off-brief"), "wrong_finish": ("fit", "wrong finish (flat/rich)"),
+    "wrong_subject": ("fit", "wrong subject"),
+    "idea": ("plus", "the idea"), "lettering": ("plus", "the lettering"), "subject": ("plus", "the subject"),
+    "attitude": ("plus", "the attitude"), "composition_good": ("plus", "the composition"), "color_good": ("plus", "the color"),
+}
 
 (OUT / "designs").mkdir(parents=True, exist_ok=True)
 app.mount("/files/designs", StaticFiles(directory=OUT / "designs"), name="designs")
@@ -89,12 +101,16 @@ def concepts():
 class Decision(BaseModel):
     concept_id: str
     status: str
+    reasons: list[str] = []
+    note: str = ""
 
 
 @app.post("/api/decide")
 def decide(d: Decision):
     if d.status not in VALID:
         raise HTTPException(400, f"status must be one of {sorted(VALID)}")
+    if d.status == "hov_star":
+        d.status = "approved"
     p = QUEUE / "01-concepts.json"
     data = read_json(p, None)
     if data is None:
@@ -103,6 +119,8 @@ def decide(d: Decision):
     for c in data["queue"]:
         if c.get("concept_id") == d.concept_id:
             c["status"] = d.status
+            c["reasons"] = d.reasons
+            c["note"] = d.note.strip()[:300]
             c["decided_at"] = datetime.now().isoformat(timespec="seconds")
             hit = c
     if not hit:
@@ -111,27 +129,42 @@ def decide(d: Decision):
     # append to the decisions log LENS's taste loop will read later
     log = OUT / "decisions.jsonl"
     with open(log, "a") as f:
-        f.write(json.dumps({"ts": hit["decided_at"], "concept_id": d.concept_id,
-                            "keyword": hit.get("keyword"), "status": d.status}) + "\n")
+        f.write(json.dumps({"ts": hit["decided_at"], "concept_id": d.concept_id, "keyword": hit.get("keyword"),
+                            "status": d.status, "reasons": d.reasons, "note": hit["note"]}) + "\n")
     return {"ok": True, "concept": hit}
 
 
 # ---------------------------------------------------------------- api: designs (FORGE output)
 @app.get("/api/designs")
 def designs():
-    return read_json(QUEUE / "03-designs.json", {"generated": None, "designs": []})
+    data = read_json(QUEUE / "03-designs.json", {"generated": None, "designs": []})
+    for c in data.get("designs", []):                       # legacy: stars read as approved
+        for v in c.get("variants", []):
+            if v.get("status") == "hov_star":
+                v["status"] = "approved"
+    data["reasons"] = REASONS
+    return data
 
 
 class DesignDecision(BaseModel):
     concept_id: str
     variant_id: str
     status: str
+    reasons: list[str] = []
+    note: str = ""
 
 
 @app.post("/api/design_decide")
 def design_decide(d: DesignDecision):
+    if d.status == "hov_star":
+        d.status = "approved"
     if d.status not in VALID_DESIGN:
         raise HTTPException(400, f"status must be one of {sorted(VALID_DESIGN)}")
+    bad = [r for r in d.reasons if r not in REASONS]
+    if bad:
+        raise HTTPException(400, f"unknown reasons {bad}")
+    if d.status in ("fix", "hov_rejected") and not d.reasons:
+        raise HTTPException(400, "fix and reject need at least one reason")
     p = QUEUE / "03-designs.json"
     data = read_json(p, None)
     if data is None:
@@ -143,14 +176,18 @@ def design_decide(d: DesignDecision):
         for v in c.get("variants", []):
             if v.get("variant_id") == d.variant_id:
                 v["status"] = d.status
+                v["reasons"] = d.reasons
+                v["note"] = d.note.strip()[:300]
                 v["decided_at"] = datetime.now().isoformat(timespec="seconds")
+                v.pop("fix_state", None)                   # every decision is a fresh request to FORGE
                 hit = v
     if not hit:
         raise HTTPException(404, f"variant {d.variant_id} not found")
     write_json(p, data)
     with open(OUT / "design-decisions.jsonl", "a") as f:   # LENS taste loop reads this later
         f.write(json.dumps({"ts": hit["decided_at"], "concept_id": d.concept_id, "variant_id": d.variant_id,
-                            "name": hit.get("name"), "style": hit.get("style"), "status": d.status}) + "\n")
+                            "name": hit.get("name"), "style": hit.get("style"), "finish": hit.get("finish"),
+                            "status": d.status, "reasons": d.reasons, "note": hit["note"]}) + "\n")
     return {"ok": True, "variant": hit}
 
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BENCH</title>
-<!-- BENCH v1.4 — rev5 — 2026-10-22 23:50 PDT — Elanel Agent Factory — adds /designs page (FORGE renders, per-variant decisions) -->
+<!-- BENCH v2.0 — rev6 — 2026-10-23 06:20 PDT — Elanel Agent Factory — decision model: Approve / Fix / Reject + reason chips + note; Star removed; rubric on the page -->
 <style>
   :root{
     --bg:#0f0b16; --panel:#19122a; --line:#2b2140; --ink:#efeaf7; --quiet:#a79cc0;
@@ -31,7 +31,7 @@
   .tags{margin-top:8px;display:flex;flex-wrap:wrap;gap:4px}
   .tag{font-size:11px;color:var(--quiet);border:1px solid var(--line);border-radius:999px;padding:1px 8px}
   .status{margin-top:10px;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
-  .status.approved{color:var(--peridot)} .status.hov_rejected{color:var(--red)} .status.hov_star{color:var(--gold)} .status.pending_trademark,.status.pending_lens{color:var(--quiet)}
+  .status.approved,.status.hov_star{color:var(--peridot)} .status.hov_rejected{color:var(--red)} .status.pending_trademark,.status.pending_lens{color:var(--quiet)}
   .btns{margin-top:10px;display:flex;gap:6px}
   .btns button{flex:1;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 0;font-size:13px;cursor:pointer}
   .btns button:hover{border-color:var(--purple)}
@@ -42,6 +42,25 @@
   .tag.more{border-style:dashed;cursor:pointer;color:var(--ink)}
   .tag.more:hover{border-color:var(--purple)}
   .empty{color:var(--quiet);padding:40px;text-align:center;border:1px dashed var(--line);border-radius:12px}
+  /* decisions */
+  .status.fix{color:var(--gold)} .status.superseded{color:var(--quiet);text-decoration:line-through}
+  .btns button.on{border-color:var(--peridot);color:var(--peridot)}
+  .btns button.fixb.on{border-color:var(--gold);color:var(--gold)} .btns button.rejb.on{border-color:var(--red);color:var(--red)}
+  .panel{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
+  .panel .ptitle{font-size:12px;color:var(--quiet);margin-bottom:6px}
+  .chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}
+  .chip{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:3px 9px;cursor:pointer;color:var(--quiet);user-select:none}
+  .chip.on{border-color:var(--purple);color:var(--ink);background:rgba(107,63,217,.18)}
+  .chip .n{opacity:.5;margin-right:4px;font:11px ui-monospace,monospace}
+  .panel input{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:13px}
+  .panel .prow{display:flex;gap:6px;margin-top:6px;align-items:center}
+  .panel .prow button{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer}
+  .reasons{margin-top:6px;font-size:12px;color:var(--quiet)}
+  .reasons i{font-style:normal;color:var(--ink)}
+  details.rubric{margin:0 0 14px;font-size:13px;color:var(--quiet)}
+  details.rubric summary{cursor:pointer;color:var(--ink)}
+  details.rubric table{border-collapse:collapse;margin-top:8px} details.rubric td{padding:3px 10px 3px 0;vertical-align:top}
+  details.rubric td:first-child{color:var(--ink);white-space:nowrap}
   /* designs */
   .dgroup{margin-bottom:22px}
   .dgroup h2{font-size:17px;margin:0 0 2px}
@@ -94,6 +113,7 @@ const meta = document.getElementById('meta');
 let items = [], sel = 0;
 
 async function loadConcepts(){
+  if(!Object.keys(REASONS).length){ try{ REASONS = (await (await fetch('/api/designs')).json()).reasons || {}; }catch(_){} }
   const r = await fetch('/api/concepts'); const d = await r.json();
   items = d.queue || [];
   meta.textContent = d.generated ? `SCOUT run ${d.generated} · ${items.length} concepts` : 'no SCOUT run yet';
@@ -103,8 +123,8 @@ async function loadConcepts(){
 function renderApprove(){
   if(!items.length){ main.innerHTML = '<div class="empty">queue/01-concepts.json is empty. Run SCOUT.</div>'; return; }
   main.innerHTML = `<p class="help"><span class="kbd">←</span><span class="kbd">→</span>move
-    <span class="kbd">A</span>approve <span class="kbd">R</span>reject <span class="kbd">S</span>star
-    <span class="kbd">U</span>undo to pending</p><div class="grid" id="grid"></div>`;
+    <span class="kbd">A</span>approve <span class="kbd">R</span>reject
+    <span class="kbd">U</span>undo to pending · reasons are optional here; they steer SCOUT</p><div class="grid" id="grid"></div>`;
   const g = document.getElementById('grid');
   items.forEach((c,i)=>{
     const el = document.createElement('div');
@@ -116,37 +136,43 @@ function renderApprove(){
       <div class="row"><span>price <b>${c.price_target ?? '—'}</b></span><span>${c.digital ? 'digital' : 'physical'}</span><span>niche <b>${esc(c.niche||'default')}</b></span></div>
       <div class="tags">${tagsHtml(c)}</div>
       ${c.warden && c.warden.flagged ? `<div class="tmflag"><b>TM FLAG</b> — ${c.warden.hits.map(h=>`'${esc(h.phrase)}' (${esc(h.reason)}) in ${h.found_in==='tag' ? 'tag' : 'keyword'}: <b>${esc(h.text)}</b>`).join('; ')}${c.warden.hits.some(h=>h.found_in==='tag') ? '<br>Flagged tags are stripped before SCRIBE writes the listing.' : ''}</div>` : ''}
-      <div class="status ${c.status}">${c.status.replace('_',' ')}</div>
+      <div class="status ${cstatus(c)}">${cstatus(c).replace('_',' ')}</div>
+      ${reasonsLine(c)}
       <div class="btns">
-        <button onclick="decide(${i},'approved')">Approve</button>
-        <button onclick="decide(${i},'hov_star')">Star</button>
-        <button onclick="decide(${i},'hov_rejected')">Reject</button>
-      </div>`;
-    el.onclick = (e)=>{ if(e.target.tagName!=='BUTTON'){ sel=i; renderApprove(); } };
+        <button class="${cstatus(c)==='approved'?'on':''}" onclick="decide(${i},'approved')">Approve</button>
+        <button class="rejb ${cstatus(c)==='hov_rejected'?'on':''}" onclick="decide(${i},'hov_rejected')">Reject</button>
+      </div>
+      ${panelHtml('c', i, c)}`;
+    el.onclick = (e)=>{ if(!['BUTTON','INPUT','SPAN'].includes(e.target.tagName) || e.target.classList.contains('tag')){ sel=i; renderApprove(); } };
     g.appendChild(el);
   });
   const s = g.querySelector('.card.sel'); if(s) s.scrollIntoView({block:'nearest'});
 }
 
-async function decide(i, status){
+function cstatus(c){ return c.status === 'hov_star' ? 'approved' : c.status; }
+
+async function decide(i, status, keep){
   const c = items[i]; if(!c) return;
+  const reasons = status==='pending_trademark' ? [] : (c._reasons || []);
   const r = await fetch('/api/decide',{method:'POST',headers:{'content-type':'application/json'},
-    body: JSON.stringify({concept_id:c.concept_id,status})});
+    body: JSON.stringify({concept_id:c.concept_id, status, reasons, note: c._note || ''})});
   if(!r.ok){ alert('decide failed: '+(await r.text())); return; }
-  items[i].status = status;
-  if(sel < items.length-1) sel++;
-  renderApprove();
+  c.status = status; c.reasons = reasons; c.note = c._note || '';
+  if(status === 'pending_trademark'){ c._panel = null; }
+  else { c._panel = status; c._reasons = reasons; }      // open the (optional) reason panel on this card
+  sel = i; renderApprove();
 }
 
 document.addEventListener('keydown', e=>{
-  if(page!=='approve' || !items.length) return;
+  if(page!=='approve' || !items.length || e.target.tagName==='INPUT') return;
   const k = e.key.toLowerCase();
   if(k==='arrowright' || k==='arrowdown'){ sel=Math.min(sel+1,items.length-1); renderApprove(); e.preventDefault(); }
   else if(k==='arrowleft' || k==='arrowup'){ sel=Math.max(sel-1,0); renderApprove(); e.preventDefault(); }
   else if(k==='a') decide(sel,'approved');
   else if(k==='r') decide(sel,'hov_rejected');
-  else if(k==='s') decide(sel,'hov_star');
   else if(k==='u') decide(sel,'pending_trademark');
+  else if(k==='enter'){ const c = items[sel]; if(c && c._panel) closePanel('c', sel); }
+  else if(/^[1-9]$/.test(k)){ const c = items[sel]; if(c && c._panel){ const ch = chipsFor(c._panel)[+k-1]; if(ch) toggleReason('c', sel, ch[0]); e.preventDefault(); } }
 });
 
 // ---------------------------------------------------------------- Designs (FORGE output)
@@ -154,6 +180,7 @@ let dgroups = [], dflat = [], dsel = 0;
 
 async function loadDesigns(){
   const r = await fetch('/api/designs'); const d = await r.json();
+  REASONS = d.reasons || {};
   dgroups = d.designs || [];
   dflat = []; dgroups.forEach(g => (g.variants||[]).forEach(v => dflat.push({g, v})));
   meta.textContent = d.generated ? `FORGE run ${d.generated} · ${dflat.length} designs in ${dgroups.length} concepts` : 'no FORGE run yet';
@@ -164,8 +191,9 @@ function renderDesigns(){
   if(!dflat.length){ main.innerHTML = '<div class="empty">queue/03-designs.json is empty. Approve concepts, then: forge.py brief → stop llama-server → forge.py render.</div>'; return; }
   let idx = 0;
   main.innerHTML = `<p class="help"><span class="kbd">←</span><span class="kbd">→</span>move
-    <span class="kbd">A</span>approve <span class="kbd">R</span>reject <span class="kbd">S</span>star
-    <span class="kbd">U</span>undo <span class="kbd">Z</span>zoom · click an image to zoom</p>` +
+    <span class="kbd">A</span>approve <span class="kbd">F</span>fix <span class="kbd">R</span>reject
+    <span class="kbd">U</span>undo <span class="kbd">Z</span>zoom <span class="kbd">1-9</span>reasons <span class="kbd">Enter</span>done · click an image to zoom</p>
+    ${rubricHtml()}` +
     dgroups.map(g => `<div class="dgroup"><h2>${esc(g.keyword)} <span class="meta" style="color:var(--quiet);font-weight:400;font-size:13px">· ${g.digital ? 'digital' : 'physical'} · ${esc(g.niche||'default')}</span></h2>
       <p class="sum">${esc(g.concept_summary||'')}</p>
       <div class="dgrid">${(g.variants||[]).map(v => { const i = idx++; return designCard(g, v, i); }).join('')}</div></div>`).join('');
@@ -182,22 +210,102 @@ function designCard(g, v, i){
       <div class="name">${esc(v.name)}${v.text ? ` · “${esc(v.text)}”` : ''}</div>
       <div class="style">${esc(v.style)}</div>
       <div class="meta">${v.width||'?'}×${v.height||'?'} · seed ${v.seed ?? '—'} · ${v.render_seconds ?? '—'}s</div>
-      <div class="status ${esc(v.status)}">${esc(String(v.status||'').replace('_',' '))}</div>
-      ${failed ? '' : `<div class="btns">
-        <button onclick="ddecide(${i},'approved')">Approve</button>
-        <button onclick="ddecide(${i},'hov_star')">Star</button>
-        <button onclick="ddecide(${i},'hov_rejected')">Reject</button></div>`}
+      <div class="status ${esc(v.status)}">${esc(String(v.status||'').replace('_',' '))}${v.fix_of ? ' · fix of an earlier render' : ''}</div>
+      ${reasonsLine(v)}
+      ${failed || v.status==='superseded' ? '' : `<div class="btns">
+        <button class="${v.status==='approved'?'on':''}" onclick="ddecide(${i},'approved')">Approve</button>
+        <button class="fixb ${v.status==='fix'?'on':''}" onclick="ddecide(${i},'fix')">Fix</button>
+        <button class="rejb ${v.status==='hov_rejected'?'on':''}" onclick="ddecide(${i},'hov_rejected')">Reject</button></div>
+      ${panelHtml('d', i, v)}`}
     </div></div>`;
 }
 
-async function ddecide(i, status){
-  const x = dflat[i]; if(!x || x.v.status === 'render_failed') return;
-  const r = await fetch('/api/design_decide',{method:'POST',headers:{'content-type':'application/json'},
-    body: JSON.stringify({concept_id:x.g.concept_id, variant_id:x.v.variant_id, status})});
+// ---------------------------------------------------------------- decisions (shared by both pages)
+let REASONS = {};
+const GROUPS = {approved:['plus'], fix:['text','look','fit'], hov_rejected:['fit','look','text'], pending_trademark:[]};
+const NEEDS_REASON = {fix:true, hov_rejected:true};
+
+function chipsFor(status){
+  const groups = GROUPS[status] || [];
+  return Object.entries(REASONS).filter(([k,[g]]) => groups.includes(g)).sort((a,b)=>groups.indexOf(a[1][0])-groups.indexOf(b[1][0]));
+}
+
+function panelHtml(kind, i, o){
+  if(!o._panel) return '';
+  const status = o._panel, chips = chipsFor(status), on = new Set(o._reasons || []);
+  const title = status==='approved' ? 'Why (optional) — teaches LENS what you like' :
+                status==='fix' ? 'What to fix (pick at least one) — FORGE acts on these' : 'Why reject (pick at least one)';
+  return `<div class="panel" onclick="event.stopPropagation()">
+    <div class="ptitle">${title}</div>
+    <div class="chips">${chips.map(([k,[g,label]],n)=>`<span class="chip ${on.has(k)?'on':''}" onclick="toggleReason('${kind}',${i},'${k}')"><span class="n">${n+1}</span>${esc(label)}</span>`).join('')}</div>
+    <input placeholder="note for FORGE, e.g. 'condensed slab serif with inline highlight'" value="${esc(o._note||'')}" oninput="setNote('${kind}',${i},this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();closePanel('${kind}',${i});}">
+    <div class="prow"><button onclick="closePanel('${kind}',${i})">Done</button><span style="color:var(--quiet);font-size:12px">${NEEDS_REASON[status] && !on.size ? 'not saved until you pick a reason' : 'saved'}</span></div>
+  </div>`;
+}
+
+function reasonsLine(o){
+  const rs = (o.reasons||[]).map(k => (REASONS[k]||[0,k])[1]);
+  if(!rs.length && !o.note) return '';
+  return `<div class="reasons">${rs.length ? rs.map(esc).join(' · ') : ''}${o.note ? ` <i>“${esc(o.note)}”</i>` : ''}</div>`;
+}
+
+function objFor(kind, i){ return kind==='c' ? items[i] : (dflat[i] && dflat[i].v); }
+function rerender(kind){ kind==='c' ? renderApprove() : renderDesigns(); }
+
+async function saveDecision(kind, i){
+  const o = objFor(kind, i); if(!o) return;
+  const status = o._panel, reasons = o._reasons || [];
+  if(NEEDS_REASON[status] && !reasons.length) return;        // wait for a reason
+  const body = kind==='c' ? {concept_id:o.concept_id, status, reasons, note:o._note||''}
+                          : {concept_id:dflat[i].g.concept_id, variant_id:o.variant_id, status, reasons, note:o._note||''};
+  const r = await fetch(kind==='c' ? '/api/decide' : '/api/design_decide',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
   if(!r.ok){ alert('decide failed: '+(await r.text())); return; }
-  x.v.status = status;
-  if(dsel < dflat.length-1) dsel++;
+  o.status = status; o.reasons = reasons; o.note = o._note || '';
+}
+
+function toggleReason(kind, i, k){
+  const o = objFor(kind, i); const set = new Set(o._reasons||[]); set.has(k) ? set.delete(k) : set.add(k);
+  o._reasons = [...set]; saveDecision(kind, i).then(()=>rerender(kind));
+}
+function setNote(kind, i, v){ const o = objFor(kind, i); o._note = v; clearTimeout(o._t); o._t = setTimeout(()=>saveDecision(kind,i), 500); }
+function closePanel(kind, i){
+  const o = objFor(kind, i); saveDecision(kind, i).then(()=>{
+    o._panel = null;
+    if(kind==='c'){ if(sel < items.length-1) sel++; } else { if(dsel < dflat.length-1) dsel++; }
+    rerender(kind);
+  });
+}
+
+async function ddecide(i, status){
+  const x = dflat[i]; if(!x || x.v.status === 'render_failed' || x.v.status === 'superseded') return;
+  const v = x.v;
+  if(status === 'pending_lens'){                                   // undo
+    v._panel = null; v._reasons = []; v._note = '';
+    const r = await fetch('/api/design_decide',{method:'POST',headers:{'content-type':'application/json'},
+      body: JSON.stringify({concept_id:x.g.concept_id, variant_id:v.variant_id, status, reasons:[], note:''})});
+    if(!r.ok){ alert('decide failed: '+(await r.text())); return; }
+    v.status = status; v.reasons = []; v.note = ''; dsel = i; renderDesigns(); return;
+  }
+  v._panel = status; v._reasons = (v.status===status ? (v.reasons||[]) : []); v._note = v.note || '';
+  dsel = i;
+  if(status === 'approved') await saveDecision('d', i);          // approve saves at once; reasons optional
   renderDesigns();
+  const inp = main.querySelector('.dcard.sel .panel input'); if(inp && status!=='approved') inp.blur();
+}
+
+function rubricHtml(){
+  return `<details class="rubric"><summary>Rubric — what Approve / Fix / Reject mean</summary>
+  <table>
+  <tr><td>Gate 1 · Text correct</td><td>spelled exactly, appears once, no word broken, nothing covering it. Fails → <b>Fix</b>, never Approve.</td></tr>
+  <tr><td>Gate 2 · Print-ready</td><td>isolated on white; finish matches the product (flat for cut files, rich for DTF/PNG). Fails → <b>Fix</b>.</td></tr>
+  <tr><td>Legible at thumbnail 0–3</td><td>one idea, reads at 200 px.</td></tr>
+  <tr><td>Craft 0–3</td><td>typeface choice, composition fills the canvas, color discipline.</td></tr>
+  <tr><td>Originality 0–3</td><td>not the thousandth pink boot.</td></tr>
+  <tr><td>Attitude 0–3</td><td>would it stop a scroll. Only you can score this; your Approve reasons teach it.</td></tr>
+  <tr><td><b>Approve</b></td><td>gates pass and 7+ of 12 → goes to listing.</td></tr>
+  <tr><td><b>Fix</b></td><td>a gate fails, or craft is off, but the idea is right → back to FORGE with your reasons; returns as a new render.</td></tr>
+  <tr><td><b>Reject</b></td><td>the idea is wrong, or gates pass and under 7 → out; kept as a negative example.</td></tr>
+  </table></details>`;
 }
 
 function zoom(src){
@@ -207,16 +315,18 @@ function zoom(src){
 }
 
 document.addEventListener('keydown', e=>{
-  if(page!=='designs' || !dflat.length) return;
+  if(page!=='designs' || !dflat.length || e.target.tagName==='INPUT') return;
   if(e.key==='Escape'){ document.querySelectorAll('.lightbox').forEach(x=>x.remove()); return; }
   const k = e.key.toLowerCase();
   if(k==='arrowright' || k==='arrowdown'){ dsel=Math.min(dsel+1,dflat.length-1); renderDesigns(); e.preventDefault(); }
   else if(k==='arrowleft' || k==='arrowup'){ dsel=Math.max(dsel-1,0); renderDesigns(); e.preventDefault(); }
   else if(k==='a') ddecide(dsel,'approved');
+  else if(k==='f') ddecide(dsel,'fix');
   else if(k==='r') ddecide(dsel,'hov_rejected');
-  else if(k==='s') ddecide(dsel,'hov_star');
   else if(k==='u') ddecide(dsel,'pending_lens');
   else if(k==='z'){ const im = main.querySelector('.dcard.sel img'); if(im) zoom(im.src); }
+  else if(k==='enter'){ const v = dflat[dsel] && dflat[dsel].v; if(v && v._panel) closePanel('d', dsel); }
+  else if(/^[1-9]$/.test(k)){ const v = dflat[dsel] && dflat[dsel].v; if(v && v._panel){ const ch = chipsFor(v._panel)[+k-1]; if(ch) toggleReason('d', dsel, ch[0]); e.preventDefault(); } }
 });
 
 // ---------------------------------------------------------------- Floor
