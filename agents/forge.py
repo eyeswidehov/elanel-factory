@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """
-forge-rev6-2026-10-24.py
+forge-rev7-2026-10-24.py
 Elanel Agent Factory — FORGE (Agent 3: design)
 Created: 2026-10-22 23:25 PDT  (rev1)
+rev7 2026-10-24 13:50 PDT — wait_for rides through a slow /history answer (ComfyUI can take >10 s to reply while it
+  is loading 40 GB of weights or mid-step at 2048); a poll timeout/connection error is logged and retried until the
+  overall --timeout, instead of marking the render failed while ComfyUI goes on to finish it (seen 2026-10-24 13:36:
+  seed 1 "ReadTimeout", seed 2 then took 191 s because it queued behind seed 1).
 rev6 2026-10-24 13:15 PDT — render at 2048 natively (square 2048x2048, portrait 1536x2048). Measured 2026-10-24: a 1328
   render enlarged by any upscaler (RealESRGAN x4plus / anime_6B / x4v3, or Lanczos) was not press-grade — the models
   invented texture, Lanczos was soft. A 2048 native render fits the EVO-X2 (llama down) and takes ~50 s vs 24 s; its
@@ -408,9 +412,15 @@ def submit(graph, client_id):
 
 
 def wait_for(prompt_id, timeout, log):
-    t0 = time.time()
+    t0 = time.time(); slow = 0
     while time.time() - t0 < timeout:
-        h = httpx.get(f"{COMFY_URL}/history/{prompt_id}", timeout=10).json()
+        try:
+            h = httpx.get(f"{COMFY_URL}/history/{prompt_id}", timeout=30).json()
+        except (httpx.TimeoutException, httpx.TransportError) as e:
+            slow += 1
+            if slow == 1:
+                log(f"    (ComfyUI slow to answer — {type(e).__name__}; still waiting, {int(time.time()-t0)}s so far)")
+            time.sleep(5); continue
         if prompt_id in h:
             entry = h[prompt_id]
             st = entry.get("status") or {}
