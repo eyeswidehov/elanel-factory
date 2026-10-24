@@ -1,8 +1,16 @@
 #!/usr/bin/env python3
 """
-studio-rev3-2026-10-24.py
+studio-rev4-2026-10-24.py
 Elanel Agent Factory — STUDIO (Agent 6: print files, later mockups and video)
 Created: 2026-10-23 07:30 PDT  (rev1 — the "files" step only)
+rev4 2026-10-24 11:30 PDT — REAL UPSCALER for raster print files. RealESRGAN_x4plus (BSD-3, xinntao; the popular
+  4x-UltraSharp is CC-BY-NC and cannot touch a product that is sold) through ComfyUI's core nodes, verified in the
+  ComfyUI source 2026-10-24: POST /upload/image (multipart "image", subfolder, overwrite) -> LoadImage ->
+  UpscaleModelLoader -> ImageUpscaleWithModel -> SaveImage; model folder key "upscale_models", mapped through
+  comfy/extra_model_paths.yaml loaded with --extra-model-paths-config (kyuz0's yaml does not map it).
+  Output per rich / png-only design: design-upscaled-<W>px.png (4x, transparent, for the press; ~17 in at 300 DPI)
+  and design-3600.png (downsampled, transparent, for Etsy digital files). Falls back to 2x Lanczos with a note when
+  ComfyUI is unreachable or the model is missing. Runs any time: the upscaler is 64 MB and fits beside llama-server.
 rev3 2026-10-24 00:15 PDT — APPROVE MEANS SELL. rev2 threw approved designs back to FORGE when the SVG trace failed;
   Hov had approved them as PNG products. Now: PNG files always (transparent + print size); SVG when the trace passes
   the gate; a failed trace is recorded on the card as "png only" with the reason. Nothing is sent back automatically.
@@ -55,6 +63,8 @@ OUT = ROOT / "out"
 FILES = OUT / "files"
 
 PRINT_PX = 3600          # 12 in at 300 dpi
+COMFY_URL = __import__("os").environ.get("COMFY_URL", "http://localhost:8188").rstrip("/")
+UPSCALE_MODEL = "RealESRGAN_x4plus.pth"
 PATH_BUDGET = 150        # a cut file is tens of paths; above this it is a picture, not a cut file
 FIDELITY_MIN = 0.95      # fraction of pixels the SVG must reproduce (within COLOR_TOL); the clean test badge scores 0.98, a trace that lost its pearls 0.90
 COLOR_TOL = 60           # per-pixel |dR|+|dG|+|dB| counted as "same"
@@ -158,6 +168,67 @@ def fidelity(svg: str, rgba: Image.Image) -> float:
     return same / 65536
 
 
+# ---------------------------------------------------------------- upscaler (ComfyUI, RealESRGAN x4)
+def comfy_upscale(rgba: Image.Image, stem: str, log, timeout=300) -> Image.Image | None:
+    """4x upscale of the artwork (flattened on white) through ComfyUI; alpha re-derived at full size. None on any failure."""
+    import io, json as _json, uuid
+    try:
+        import httpx
+        r = httpx.get(f"{COMFY_URL}/object_info/UpscaleModelLoader", timeout=5); r.raise_for_status()
+        models = r.json()["UpscaleModelLoader"]["input"]["required"]["model_name"][0]
+        if UPSCALE_MODEL not in models:
+            log(f"    upscale: {UPSCALE_MODEL} not in ComfyUI's upscale_models {models[:3]}; using Lanczos"); return None
+        flat = Image.new("RGB", rgba.size, "white"); flat.paste(rgba, mask=rgba.split()[3])
+        buf = io.BytesIO(); flat.save(buf, "PNG"); buf.seek(0)
+        up = httpx.post(f"{COMFY_URL}/upload/image", files={"image": (f"{stem}.png", buf, "image/png")},
+                        data={"subfolder": "elanel", "overwrite": "true"}, timeout=60); up.raise_for_status()
+        name = up.json()["name"]; sub = up.json().get("subfolder", "")
+        g = {"1": {"class_type": "LoadImage", "inputs": {"image": f"{sub}/{name}" if sub else name}},
+             "2": {"class_type": "UpscaleModelLoader", "inputs": {"model_name": UPSCALE_MODEL}},
+             "3": {"class_type": "ImageUpscaleWithModel", "inputs": {"upscale_model": ["2", 0], "image": ["1", 0]}},
+             "4": {"class_type": "SaveImage", "inputs": {"images": ["3", 0], "filename_prefix": f"studio/{stem}"}}}
+        pr = httpx.post(f"{COMFY_URL}/prompt", json={"prompt": g, "client_id": f"studio-{uuid.uuid4()}"}, timeout=30)
+        if pr.status_code != 200:
+            log(f"    upscale: ComfyUI rejected graph: {pr.text[:200]}"); return None
+        pid = pr.json()["prompt_id"]; t0 = time.time()
+        while time.time() - t0 < timeout:
+            h = httpx.get(f"{COMFY_URL}/history/{pid}", timeout=10).json()
+            if pid in h:
+                st = h[pid].get("status") or {}
+                if st.get("status_str") == "error":
+                    log(f"    upscale: ComfyUI error {_json.dumps(st.get('messages'))[:200]}"); return None
+                if st.get("completed") or h[pid].get("outputs"):
+                    break
+            time.sleep(2)
+        else:
+            log("    upscale: timed out"); return None
+        imgs = [im for o in h[pid]["outputs"].values() for im in o.get("images", []) if im.get("type") == "output"]
+        if not imgs:
+            log("    upscale: no output image"); return None
+        im = imgs[0]
+        v = httpx.get(f"{COMFY_URL}/view", params={"filename": im["filename"], "subfolder": im.get("subfolder", ""), "type": "output"}, timeout=120)
+        v.raise_for_status()
+        big = Image.open(io.BytesIO(v.content)).convert("RGB")
+        return remove_background(big)
+    except Exception as e:
+        log(f"    upscale: {type(e).__name__}: {str(e)[:160]}; using Lanczos"); return None
+
+
+def raster_print_files(rgba: Image.Image, dest: Path, stem: str, log) -> dict:
+    """design-upscaled-<W>px.png (4x via model, or 2x Lanczos fallback) + design-3600.png. Returns record fields."""
+    t0 = time.time()
+    big = comfy_upscale(rgba, stem, log)
+    method = "realesrgan_x4plus" if big is not None else "lanczos_2x"
+    if big is None:
+        big = rgba.resize((rgba.width * 2, rgba.height * 2), Image.LANCZOS)
+    big.save(dest / f"design-upscaled-{big.width}px.png")
+    small = big.copy(); small.thumbnail((PRINT_PX, PRINT_PX), Image.LANCZOS)
+    small.save(dest / f"design-{PRINT_PX}.png")
+    log(f"    raster: {method} -> {big.size} in {time.time()-t0:.1f}s; etsy copy {small.size}")
+    return {"print_png": rel(dest / f"design-{PRINT_PX}.png"), "print_px": small.width,
+            "press_png": rel(dest / f"design-upscaled-{big.width}px.png"), "press_px": big.width, "upscale": method}
+
+
 def preview(rgba: Image.Image, size=1000) -> Image.Image:
     bg = Image.new("RGB", rgba.size, "white"); bg.paste(rgba, mask=rgba.split()[3])
     bg.thumbnail((size, size), Image.LANCZOS)
@@ -207,17 +278,11 @@ def make_files(src: Path, dest: Path, finish: str, log) -> dict:
             (dest / "design-trace-attempt.svg").write_text(fine[1])
             why = (f"trace {fine[3]} paths (budget {PATH_BUDGET}); simplified trace {coarse_[3]} paths but fidelity {coarse_[4]:.2f} < {FIDELITY_MIN}"
                    if coarse_[3] <= PATH_BUDGET else f"trace {coarse_[3]} paths after simplification (budget {PATH_BUDGET})")
-            up = rgba.resize((rgba.width * 2, rgba.height * 2), Image.LANCZOS)
-            up.save(dest / f"design-{up.width}.png")
-            out.update({"print_png": rel(dest / f"design-{up.width}.png"), "print_px": up.width, "png_only": True,
-                        "svg_note": "png only: " + why + "; press Fix -> 'needs cut file (svg)' for a flatter re-render"})
+            out.update(raster_print_files(rgba, dest, f"{dest.parent.name}-{dest.name}"[-60:], log))
+            out.update({"png_only": True, "svg_note": "png only: " + why + "; press Fix -> 'needs cut file (svg)' for a flatter re-render"})
             log(f"    PNG ONLY: {out['svg_note']}")
     else:
-        up = rgba.resize((rgba.width * 2, rgba.height * 2), Image.LANCZOS)
-        up.save(dest / f"design-{up.width}.png")
-        out.update({"print_png": rel(dest / f"design-{up.width}.png"), "print_px": up.width,
-                    "note": "2x Lanczos; STUDIO rev2 replaces with a model upscaler"})
-        log(f"    rich: transparent png {rgba.size}, 2x upscale {up.size}")
+        out.update(raster_print_files(rgba, dest, f"{dest.parent.name}-{dest.name}"[-60:], log))
     preview(rgba).save(dest / "preview.jpg", quality=88)
     out["preview"] = rel(dest / "preview.jpg")
     out["status"] = "ready"
@@ -255,7 +320,7 @@ def cmd_files(args):
             rec = make_files(OUT / v["file"], FILES / c["concept_id"] / v["variant_id"], finish, log)
             rec.update({"concept_id": c["concept_id"], "variant_id": v["variant_id"], "keyword": c.get("keyword"),
                         "niche": c.get("niche", "default"), "digital": c.get("digital", True)})
-            v["files"] = {k: rec[k] for k in ("svg", "print_png", "transparent_png", "preview", "colors", "print_px", "paths", "png_only", "svg_note") if k in rec}
+            v["files"] = {k: rec[k] for k in ("svg", "print_png", "transparent_png", "preview", "colors", "print_px", "paths", "png_only", "svg_note", "press_png", "press_px", "upscale") if k in rec}
             ok += 1
             log(f"    OK {rec['seconds']}s -> out/files/{c['concept_id']}/{v['variant_id']}/")
             files["files"] = [f for f in files["files"] if f["variant_id"] != v["variant_id"]] + [rec]

@@ -1,10 +1,11 @@
-# comfyui.service — Elanel Agent Factory — rev1 — 2026-10-22 22:40 PDT
+# comfyui.service — Elanel Agent Factory — rev2 — 2026-10-24 11:35 PDT
+# rev2: + --extra-model-paths-config so ComfyUI sees ~/comfy-models/upscale_models (STUDIO rev4 upscaler)
 [Unit]
 Description=ComfyUI (strix-comfy distrobox) on port 8188
 After=network.target
 
 [Service]
-ExecStart=/usr/bin/distrobox enter strix-comfy -- bash -c 'cd /opt/ComfyUI && exec env TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1 TORCH_BLAS_PREFER_HIPBLASLT=1 /opt/venv/bin/python main.py --port 8188 --output-directory %h/comfy-outputs --disable-mmap --gpu-only --bf16-vae'
+ExecStart=/usr/bin/distrobox enter strix-comfy -- bash -c 'cd /opt/ComfyUI && exec env TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1 TORCH_BLAS_PREFER_HIPBLASLT=1 /opt/venv/bin/python main.py --port 8188 --output-directory %h/comfy-outputs --disable-mmap --gpu-only --bf16-vae --extra-model-paths-config %h/elanel-factory/comfy/extra_model_paths.yaml'
 Restart=on-failure
 RestartSec=10
 

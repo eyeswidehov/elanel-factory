@@ -1,0 +1,3 @@
+elanel:
+    base_path: /home/ewhov/comfy-models
+    upscale_models: upscale_models
