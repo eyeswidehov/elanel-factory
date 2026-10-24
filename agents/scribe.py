@@ -1,8 +1,20 @@
 #!/usr/bin/env python3
 """
-scribe-rev3-2026-10-22.py
+scribe-rev6-2026-10-24.py
 Elanel Agent Factory — SCRIBE (Agent 5: listing copy)
 Created: 2026-10-22 02:25 PDT  (rev1)
+rev6 2026-10-24 01:50 PDT — rev5 still parked 4 of 6 because the concept keyword itself says "svg bundle".
+  The keyword is now rewritten for the prompt with the missing format swapped for the one in the folder
+  ("western boutique png bundle"), and a deterministic cleanup strips stray cut-file phrases from title,
+  description and materials before validation. The model is asked again only if something survives that.
+rev5 2026-10-24 01:25 PDT — rev4 parked 5 of 6: the prompt said "never say svg" while feeding the model ten buyer
+  tags that said svg/cricut. Now: format words for formats not in the folder are removed from the tags BEFORE the
+  prompt; after the model answers, violating tags are dropped and backfilled deterministically; only a title or
+  description that still names a missing format goes back to the model (3 attempts), then parks.
+rev4 2026-10-24 01:00 PDT — ONE LISTING PER APPROVED DESIGN. Input is now queue/03-designs.json (variants with
+  status approved AND files from STUDIO) joined to the concept. The copy may only name the formats actually in
+  the folder: a PNG-only design is never titled or tagged "svg" (validated, whole-word). Listings are keyed by
+  variant_id. Old per-concept records in 05-listings.json are kept but ignored by HERALD rev2.
 rev3: 2026-10-22 23:40 PDT — --reasoning N now sends the fields llama.cpp actually reads
   (chat_template_kwargs.enable_thinking + reasoning_budget_tokens); rev2 sent an ignored field name.
 rev2: 2026-10-22 15:10 PDT — WARDEN integration:
@@ -167,16 +179,127 @@ def recheck_listing(L: "Listing", allowed: set[str], entries) -> list[str]:
     return bad
 
 
-def build_user_prompt(c: dict, clean_tags: list[str]) -> str:
+def formats_of(files: dict) -> list[str]:
+    out = []
+    if files.get("svg"):
+        out.append("SVG (vector cut file, layered by color)")
+    if files.get("print_png"):
+        out.append(f"PNG {files.get('print_px')}px transparent background, 300 DPI print size")
+    if files.get("transparent_png") and not files.get("print_png"):
+        out.append("PNG transparent background")
+    return out
+
+
+def build_user_prompt(c: dict, clean_tags: list[str], v: dict | None = None) -> str:
     digital = c.get("digital", True)
-    return json.dumps({
-        "keyword": c["keyword"],
+    files_ = (v or {}).get("files") or {}
+    body = {
+        "keyword": sell_keyword(c["keyword"], files_) if v else c["keyword"],
         "product_type": "digital download" if digital else "physical printed product",
         "price_target_usd": c.get("price_target"),
         "search_tags_buyers_use": clean_tags[:15],
         "niche": c.get("niche", "default"),
         "opportunity_score": c.get("opportunity"),
-    }, indent=2)
+    }
+    if v:
+        files = v.get("files") or {}
+        body["this_design"] = {
+            "style": v.get("style"), "angle": v.get("name"), "text_on_design": v.get("text") or "",
+            "finish": v.get("finish"), "colors": files.get("colors") or [],
+            "files_included": formats_of(files),
+            "RULE": "Name ONLY the formats in files_included. If SVG is not listed, the words svg, cut file, cricut, silhouette must not appear anywhere. Describe sizes only as given.",
+        }
+    return json.dumps(body, indent=2)
+
+
+FORMAT_WORDS = {"svg": ["svg", "cut file", "cut files", "cricut", "silhouette", "dxf", "eps", "cutting file", "cut ready", "cameo"]}
+
+
+def missing_format_words(files: dict) -> list[str]:
+    words = []
+    if not files.get("svg"):
+        words += FORMAT_WORDS["svg"]
+    if not (files.get("print_png") or files.get("transparent_png")):
+        words.append("png")
+    return words
+
+
+def mentions(text: str, words: list[str]) -> list[str]:
+    t = text.lower()
+    return [w for w in words if re.search(r"(?<![a-z0-9])" + re.escape(w) + r"(?![a-z0-9])", t)]
+
+
+def sell_keyword(keyword: str, files: dict) -> str:
+    """The search phrase for THIS listing: formats not in the folder are swapped for the one that is."""
+    k = keyword
+    if not files.get("svg"):
+        have = "png" if (files.get("print_png") or files.get("transparent_png")) else ""
+        for w in FORMAT_WORDS["svg"]:
+            k = re.sub(r"(?<![a-z0-9])" + re.escape(w) + r"(?![a-z0-9])", have, k, flags=re.I)
+    return " ".join(k.split())
+
+
+CUT_PHRASE = re.compile(r"(?i)(?:\b(?:for|with|on|and|or|your)\s+)?(?:a\s+)?\b(?:cricut|silhouette(?:\s+cameo)?|cameo|cut[\s-]?ready|cutting\s+files?|cut\s+files?|dxf|eps)\b(?:\s+(?:machines?|users?|files?|ready|compatible))?")
+
+
+def sanitize_copy(text: str, files: dict) -> str:
+    """Deterministic cleanup for formats not in the folder. svg -> png when png exists; cut-file phrases removed."""
+    if files.get("svg"):
+        return text
+    have_png = bool(files.get("print_png") or files.get("transparent_png"))
+    t = re.sub(r"(?i)(?<![a-z0-9])svgs?(?![a-z0-9])", "PNG" if have_png else "", text)
+    t = CUT_PHRASE.sub("", t)
+    t = re.sub(r"(?i)\ban PNG\b", "a PNG", t)
+    t = re.sub(r"(?i)\bPNG(,| and| or) PNG\b", "PNG", t)
+    t = re.sub(r"\s+([,.;:!?])", r"\1", t)          # " ," -> ","
+    t = re.sub(r"([,;:])\s*\1+", r"\1", t)           # ",," -> ","
+    t = re.sub(r"\(\s*\)", "", t)                      # empty parens
+    t = re.sub(r"[ \t]{2,}", " ", t)
+    t = re.sub(r"\s*\|\s*\|", " |", t)               # "| |" from a removed title segment
+    return t.strip(" ,|-")
+
+
+def rewrite_description(desc: str, words: list[str], files: dict, reasoning_budget, log) -> str | None:
+    """Ask the model to remove the forbidden format words from the description only. None if it cannot."""
+    system = ("You edit Etsy listing descriptions. Return ONLY a JSON object {\"description\": \"...\"}. "
+              "Remove every mention of the forbidden words and any sentence that only makes sense with them; keep everything else, "
+              "the same voice, length and paragraphing. Do not add new claims.")
+    user = json.dumps({"forbidden_words": words, "files_actually_included": formats_of(files), "description": desc}, indent=2)
+    for attempt in (1, 2, 3):
+        try:
+            raw = call_llm(system, user, None, log)
+            d = extract_json(raw).get("description", "").strip()
+            if len(d) >= 120 and not mentions(d, words):
+                return d
+            log(f"    description rewrite attempt {attempt} still mentions {mentions(d, words)}")
+        except Exception as e:
+            log(f"    description rewrite attempt {attempt} failed: {str(e)[:120]}")
+    return None
+
+
+def repair_tags(L: "Listing", files: dict, pool: list[str]) -> tuple["Listing", list[str]]:
+    """Drop tags naming formats not in the folder; backfill from clean pool tags so the count stays 13."""
+    bad = missing_format_words(files)
+    keep = [t for t in L.tags if not mentions(t, bad)]
+    dropped = [t for t in L.tags if mentions(t, bad)]
+    for t in pool:
+        if len(keep) >= TAG_COUNT: break
+        t = " ".join(t.lower().split())
+        if t and t not in keep and len(t) <= TAG_MAX_LEN and not mentions(t, bad) and re.fullmatch(r"[a-z0-9 \-&']+", t):
+            keep.append(t)
+    while len(keep) < TAG_COUNT:     # last resort: generic fillers that are always true
+        for f in ("digital download", "instant download", "printable design", "transparent png", "sublimation design", "shirt design", "commercial use"):
+            if len(keep) >= TAG_COUNT: break
+            if f not in keep and not mentions(f, bad): keep.append(f)
+        break
+    L.tags = keep[:TAG_COUNT]
+    return L, dropped
+
+
+def format_violations(L: "Listing", files: dict) -> list[str]:
+    """Words for formats the folder does not contain, in title / description / materials (tags are repaired separately)."""
+    text = " ".join([L.title, L.description] + L.materials)
+    return sorted(set(mentions(text, missing_format_words(files))))
 
 
 # ---------------------------------------------------------------- llm
@@ -216,7 +339,7 @@ def extract_json(text: str) -> dict:
         return json.loads(m.group(0))
 
 
-def write_listing(c: dict, reasoning_budget, log, entries) -> tuple[Listing | None, str, list[str]]:
+def write_listing(c: dict, reasoning_budget, log, entries, v: dict | None = None) -> tuple[Listing | None, str, list[str]]:
     system = load_system_prompt(c.get("niche", "default"))
     clean_tags, stripped = split_tags(c, entries)
     if stripped:
@@ -224,9 +347,15 @@ def write_listing(c: dict, reasoning_budget, log, entries) -> tuple[Listing | No
     allowed = allowed_phrases(c, entries)
     if allowed:
         log(f"    keyword itself matches blocklist ({', '.join(sorted(allowed))}) — approved on card, allowed through")
-    user = build_user_prompt(c, clean_tags)
+    if v:
+        bad_words = missing_format_words(v.get("files") or {})
+        before = len(clean_tags)
+        clean_tags = [t for t in clean_tags if not mentions(t, bad_words)]
+        if len(clean_tags) < before:
+            log(f"    {before - len(clean_tags)} buyer tag(s) dropped from the prompt (name formats not included: {bad_words[:4]}...)")
+    user = build_user_prompt(c, clean_tags, v)
     last_err = ""
-    for attempt in (1, 2):
+    for attempt in (1, 2, 3):
         raw = call_llm(system, user if attempt == 1 else user + f"\n\nYour previous output failed validation: {last_err}\nFix it and return the corrected JSON only.", reasoning_budget, log)
         try:
             obj = extract_json(raw)
@@ -240,6 +369,29 @@ def write_listing(c: dict, reasoning_budget, log, entries) -> tuple[Listing | No
             last_err = "blocklist phrase in output: " + "; ".join(bad)
             log(f"    attempt {attempt} WARDEN recheck failed: {last_err[:200]}")
             continue
+        if v:
+            files_ = v.get("files") or {}
+            L, dropped = repair_tags(L, files_, clean_tags)
+            if dropped:
+                log(f"    tags repaired: dropped {dropped}")
+            bad_words = missing_format_words(files_)
+            if mentions(L.title, bad_words):
+                L.title = " ".join(sanitize_copy(L.title, files_).split())[:TITLE_MAX]; log(f"    title sanitized -> {L.title}")
+            L.materials = [m for m in (sanitize_copy(m, files_) for m in L.materials) if m.strip()] or ["digital file"]
+            if mentions(L.description, bad_words):
+                new = rewrite_description(L.description, mentions(L.description, bad_words), files_, reasoning_budget, log)
+                if new:
+                    L.description = new; log("    description rewritten by the model (format words removed)")
+                else:
+                    L.description = sanitize_copy(L.description, files_); log("    description sanitized mechanically (fallback)")
+                if "AI" not in L.description and "ai tools" not in L.description.lower():
+                    L.description += "\n\n" + DISCLOSURE
+            fv = format_violations(L, files_)
+            if fv:
+                last_err = (f"The title, description or materials mention {fv}, but those formats are NOT included. "
+                            f"Remove every one of these words: {missing_format_words(v.get('files') or {})}. Only these are included: {formats_of(v.get('files') or {})}")
+                log(f"    attempt {attempt} format check failed in title/description: {fv}")
+                continue
         return L, "", stripped
     return None, last_err, stripped
 
@@ -250,7 +402,7 @@ def main():
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--redo", action="store_true")
     ap.add_argument("--reasoning", type=int, default=None, help="thinking budget in tokens (default: server setting, off)")
-    ap.add_argument("--statuses", default="approved,hov_star")
+    ap.add_argument("--variant", default="", help="only this variant_id")
     args = ap.parse_args()
 
     OUT.mkdir(exist_ok=True)
@@ -264,28 +416,33 @@ def main():
     except Exception as e:
         sys.exit(f"llama-server not reachable at {LLM_BASE_URL}: {e}")
 
-    concepts = json.loads((QUEUE / "01-concepts.json").read_text())["queue"]
-    want = set(args.statuses.split(","))
-    todo = [c for c in concepts if c.get("status") in want]
+    concepts = {c["concept_id"]: c for c in json.loads((QUEUE / "01-concepts.json").read_text())["queue"]}
+    designs = json.loads((QUEUE / "03-designs.json").read_text())["designs"] if (QUEUE / "03-designs.json").exists() else []
+    todo = []
+    for d in designs:
+        for v in d.get("variants", []):
+            if v.get("status") == "approved" and v.get("files") and (not args.variant or v["variant_id"] == args.variant):
+                todo.append((concepts.get(d["concept_id"], {"concept_id": d["concept_id"], "keyword": d["keyword"], "tag_bank": [], "digital": d.get("digital", True)}), d, v))
 
     lpath = QUEUE / "05-listings.json"
     existing = json.loads(lpath.read_text()) if lpath.exists() else {"generated": None, "listings": []}
-    done_ids = {l["concept_id"] for l in existing["listings"]}
+    done_ids = {l.get("variant_id") for l in existing["listings"] if l.get("variant_id")}
     if not args.redo:
-        todo = [c for c in todo if c["concept_id"] not in done_ids]
+        todo = [t for t in todo if t[2]["variant_id"] not in done_ids]
     if args.limit:
         todo = todo[: args.limit]
 
-    log(f"[{datetime.now():%Y-%m-%d %H:%M}] SCRIBE: {len(todo)} concept(s) to write  model={LLM_MODEL}  reasoning={'server default' if args.reasoning is None else args.reasoning}  blocklist={len(entries)} entries")
+    log(f"[{datetime.now():%Y-%m-%d %H:%M}] SCRIBE: {len(todo)} approved design(s) to write  model={LLM_MODEL}  reasoning={'server default' if args.reasoning is None else args.reasoning}  blocklist={len(entries)} entries")
     if not todo:
-        log("nothing to do (approve or star concepts in BENCH first, or use --redo)")
+        log("nothing to do (approve designs in BENCH /designs and run studio.py files first, or use --redo)")
         return
 
     ok = fail = 0
-    for c in todo:
-        log(f"  {c['concept_id']}  {c['keyword']}")
-        listing, err, stripped = write_listing(c, args.reasoning, log, entries)
-        rec = {"concept_id": c["concept_id"], "keyword": c["keyword"], "niche": c.get("niche", "default"),
+    for c, d, v in todo:
+        log(f"  {v['variant_id']}  {c['keyword']}  [{v.get('name')}: {v.get('style')}]  files={formats_of(v.get('files') or {})}")
+        listing, err, stripped = write_listing(c, args.reasoning, log, entries, v)
+        rec = {"variant_id": v["variant_id"], "concept_id": c["concept_id"], "keyword": c["keyword"], "niche": c.get("niche", "default"),
+               "digital": c.get("digital", True), "price_target": c.get("price_target"), "files": v.get("files"),
                "written_at": datetime.now().isoformat(timespec="seconds"), "warden_stripped_tags": stripped}
         if listing:
             rec.update(listing.model_dump()); rec["status"] = "ready"
@@ -294,7 +451,7 @@ def main():
         else:
             rec.update({"status": "needs_copy", "error": err}); fail += 1
             log(f"    PARKED needs_copy")
-        existing["listings"] = [l for l in existing["listings"] if l["concept_id"] != c["concept_id"]] + [rec]
+        existing["listings"] = [l for l in existing["listings"] if l.get("variant_id") != v["variant_id"]] + [rec]
         existing["generated"] = datetime.now().isoformat(timespec="minutes")
         lpath.write_text(json.dumps(existing, indent=2))
 

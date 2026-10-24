@@ -1,17 +1,33 @@
 #!/usr/bin/env python3
 """
-herald-rev1-2026-10-22.py
+herald-rev3-2026-10-24.py
 Elanel Agent Factory — HERALD (Agent 7: publish + watch)
 Created: 2026-10-22 03:05 PDT  (rev1)
+rev3 2026-10-24 01:25 PDT — Etsy rejected rev2's file names (rule from the 400: 3-70 chars, letters, numbers,
+  hyphens, underscores, periods). Names are now a 40-char slug + suffix, capped at 70. The draft is recorded in
+  07-published.json the moment it is created (complete=false) and a half-finished draft is RESUMED on the next run
+  (images/files that already uploaded are skipped), so a crash can never create a duplicate listing.
+rev2 2026-10-24 01:20 PDT — a listing is a DESIGN with FILES:
+  publish reads SCRIBE rev4 records (keyed by variant_id, with STUDIO's files) and for each one:
+    1. createDraftListing  POST /shops/{shop_id}/listings   type=download, state=draft, quantity 999
+    2. uploadListingImage  POST /shops/{shop_id}/listings/{id}/images   multipart 'image', rank, alt_text
+         image 1: the design on white (2000 px JPG, built from STUDIO's print PNG)
+         image 2: the design on charcoal (how it reads on a dark garment)
+    3. uploadListingFile   POST /shops/{shop_id}/listings/{id}/files    multipart 'file' + 'name' + rank
+         svg (if any), print PNG, transparent PNG   (skips any file over 20 MB and says so)
+  Verified 2026-10-24 against Etsy's published OpenAPI (www.etsy.com/openapi/generated/oas/3.0.0.json):
+    uploadListingImage: image(binary), listing_image_id, rank(default 1), overwrite, is_watermarked, alt_text(<=500)
+    uploadListingFile : file(binary), listing_file_id, name(string), rank(default 1)
+    createDraftListing: type enum physical|download|both; required quantity,title,description,price,who_made,when_made,taxonomy_id
+    state: setting a draft to active publishes it and requires an image — HERALD never does this on its own.
+  taxonomy <words>  searches Etsy's LIVE seller taxonomy tree for a category and prints id + full path.
+                    Set ETSY_TAXONOMY_DIGITAL=<id> in .env (required; rev1 guessed a category, rev2 refuses to).
 
-rev1 scope: Etsy only.
   auth     one-time OAuth 2.0 PKCE; stores access + refresh tokens in .env
   whoami   prints user id, shop id, shop name; writes ETSY_SHOP_ID to .env
-  test     creates ONE draft listing (state=draft) from the first 'ready' row
-           in queue/05-listings.json so you can see it in Shop Manager; never activates
-  publish  creates drafts for every 'ready' listing not yet published (still draft)
-  stats    pulls views/favorites per listing for the shop -> out/stats/weekly-<date>.json
-Later revs: images, digital files, video upload, Adobe SFTP, Merch automation, kill loop.
+  test     publishes ONE ready design as a draft (images + files) so you can see it in Shop Manager
+  publish  every ready design not yet published (still draft)
+  stats    views/favorites per active listing -> out/stats/weekly-<date>.json
 
 Auth facts (from https://developers.etsy.com/documentation/essentials/authentication, read 2026-10-22):
   authorize  GET  https://www.etsy.com/oauth/connect  ?response_type=code&client_id=KEYSTRING&redirect_uri=...&scope=a%20b&state=...&code_challenge=...&code_challenge_method=S256
@@ -25,6 +41,7 @@ Auth facts (from https://developers.etsy.com/documentation/essentials/authentica
 Usage (from ~/elanel-factory, venv active):
   python3 agents/herald.py auth
   python3 agents/herald.py whoami
+  python3 agents/herald.py taxonomy clip art          # find the category id, put it in .env
   python3 agents/herald.py test
   python3 agents/herald.py publish
   python3 agents/herald.py stats
@@ -44,6 +61,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlparse
 
 import httpx
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 ENV = ROOT / ".env"
@@ -170,23 +188,36 @@ def shipping_profile_id(c: httpx.Client, shop_id: str) -> int | None:
     return res[0]["shipping_profile_id"] if res else None
 
 
-def taxonomy_id_for(c: httpx.Client, digital: bool) -> int:
-    """Best-effort default: 'Digital Prints' style node for digital, generic 'Clothing' for physical.
-    Etsy's seller taxonomy is large; rev2 maps per niche. These are placeholders you can override in .env."""
-    e = env_read()
-    if e.get("ETSY_TAXONOMY_ID"):
-        return int(e["ETSY_TAXONOMY_ID"])
-    r = c.get("/seller-taxonomy/nodes"); r.raise_for_status()
-    nodes = r.json().get("results", [])
-    want = "paper & party supplies" if digital else "clothing"
+def walk_taxonomy(nodes, path=()):
     for n in nodes:
-        if n["name"].lower() == want:
-            return n["id"]
-    return nodes[0]["id"]
+        here = path + (n["name"],)
+        yield n["id"], here
+        yield from walk_taxonomy(n.get("children") or [], here)
+
+
+def do_taxonomy(words: list[str]):
+    """Search Etsy's live seller taxonomy. Prints id and full path for every node whose path contains all words."""
+    q = [w.lower() for w in words]
+    if not q:
+        sys.exit("usage: herald.py taxonomy <word> [word ...]   e.g. taxonomy clip art")
+    with client() as c:
+        r = c.get("/seller-taxonomy/nodes"); r.raise_for_status()
+    hits = [(i, " > ".join(p)) for i, p in walk_taxonomy(r.json().get("results", [])) if all(w in " > ".join(p).lower() for w in q)]
+    for i, p in hits[:60]:
+        print(f"{i:>6}  {p}")
+    print(f"{len(hits)} match(es). Put the one you want in .env as ETSY_TAXONOMY_DIGITAL=<id>")
+
+
+def taxonomy_id_for(digital: bool) -> int:
+    e = env_read()
+    key = "ETSY_TAXONOMY_DIGITAL" if digital else "ETSY_TAXONOMY_PHYSICAL"
+    if not e.get(key):
+        sys.exit(f"{key} is not set in .env. Find it: python3 agents/herald.py taxonomy clip art   (then add {key}=<id> to .env)")
+    return int(e[key])
 
 
 def create_draft(c: httpx.Client, shop_id: str, L: dict, price: float) -> dict:
-    digital = bool(L.get("digital", True))
+    digital = bool(L.get("digital", True))      # decided upstream by SCOUT; never re-inferred from materials
     body = {
         "quantity": 999 if digital else 10,
         "title": L["title"],
@@ -194,7 +225,7 @@ def create_draft(c: httpx.Client, shop_id: str, L: dict, price: float) -> dict:
         "price": round(float(price), 2),
         "who_made": L.get("who_made", "i_did"),
         "when_made": L.get("when_made", "2020_2026"),
-        "taxonomy_id": taxonomy_id_for(c, digital),
+        "taxonomy_id": taxonomy_id_for(digital),
         "tags": L["tags"][:13],
         "materials": L["materials"][:13],
         "is_supply": bool(L.get("is_supply", False)),
@@ -212,6 +243,55 @@ def create_draft(c: httpx.Client, shop_id: str, L: dict, price: float) -> dict:
     return r.json()
 
 
+MAX_FILE_BYTES = 20 * 1024 * 1024     # Etsy digital file limit per file
+IMG_PX = 2000
+
+
+def listing_images(files: dict, slug: str) -> list[tuple[str, Path]]:
+    """Build the listing photos from STUDIO's print PNG: on white, and on charcoal. Returns [(alt, path)]."""
+    src = OUT / (files.get("print_png") or files.get("transparent_png"))
+    art = Image.open(src).convert("RGBA")
+    art.thumbnail((IMG_PX - 200, IMG_PX - 200), Image.LANCZOS)
+    outdir = OUT / "listing-images" / slug; outdir.mkdir(parents=True, exist_ok=True)
+    shots = []
+    for name, bg in (("on-white", (255, 255, 255)), ("on-charcoal", (38, 38, 42))):
+        canvas = Image.new("RGB", (IMG_PX, IMG_PX), bg)
+        canvas.paste(art, ((IMG_PX - art.width) // 2, (IMG_PX - art.height) // 2), art)
+        p = outdir / f"{name}.jpg"; canvas.save(p, quality=90); shots.append((name.replace("-", " "), p))
+    return shots
+
+
+def upload_image(c: httpx.Client, shop_id: str, listing_id: int, path: Path, rank: int, alt: str) -> dict:
+    with open(path, "rb") as f:
+        r = c.post(f"/shops/{shop_id}/listings/{listing_id}/images",
+                   files={"image": (path.name, f, "image/jpeg")}, data={"rank": str(rank), "alt_text": alt[:500]})
+    if r.status_code not in (200, 201):
+        raise RuntimeError(f"image upload failed {r.status_code}: {r.text[:300]}")
+    return r.json()
+
+
+def upload_file(c: httpx.Client, shop_id: str, listing_id: int, path: Path, name: str, rank: int) -> dict:
+    with open(path, "rb") as f:
+        r = c.post(f"/shops/{shop_id}/listings/{listing_id}/files",
+                   files={"file": (name, f, "application/octet-stream")}, data={"name": name, "rank": str(rank)})
+    if r.status_code not in (200, 201):
+        raise RuntimeError(f"file upload failed {r.status_code}: {r.text[:300]}")
+    return r.json()
+
+
+def slugify(s: str, n: int = 40) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")[:n].strip("-")
+
+
+def etsy_filename(slug: str, suffix: str) -> str:
+    """Etsy: 3-70 chars, letters/numbers/hyphens/underscores/periods only."""
+    name = f"{slug}{suffix}"
+    if len(name) > 70:
+        name = slug[: 70 - len(suffix)].strip("-") + suffix
+    name = re.sub(r"[^A-Za-z0-9._-]", "-", name)
+    return name if len(name) >= 3 else f"design{suffix}"
+
+
 def do_publish(limit: int | None):
     e = env_read()
     shop_id = e.get("ETSY_SHOP_ID") or sys.exit("run whoami first")
@@ -219,26 +299,61 @@ def do_publish(limit: int | None):
     data = json.loads(lp.read_text())
     pub_path = QUEUE / "07-published.json"
     pub = json.loads(pub_path.read_text()) if pub_path.exists() else {"generated": None, "published": []}
-    done = {p["concept_id"] for p in pub["published"]}
-    todo = [l for l in data["listings"] if l.get("status") == "ready" and l["concept_id"] not in done]
+    by_variant = {p.get("variant_id"): p for p in pub["published"] if p.get("variant_id")}
+    todo = [l for l in data["listings"] if l.get("status") == "ready" and l.get("variant_id") and l.get("files")
+            and not by_variant.get(l["variant_id"], {}).get("complete")]
     if limit:
         todo = todo[:limit]
     if not todo:
-        print("nothing ready to publish"); return
-    concepts = {c["concept_id"]: c for c in json.loads((QUEUE / "01-concepts.json").read_text())["queue"]}
+        print("nothing ready to publish (approve designs, run studio.py files, then scribe.py)"); return
+    taxonomy_id_for(True)   # fail early, before any draft is created
+
+    def save():
+        pub["generated"] = datetime.now().isoformat(timespec="minutes"); pub_path.write_text(json.dumps(pub, indent=2))
+
     with client() as c:
         for L in todo:
-            cc = concepts.get(L["concept_id"], {}); price = cc.get("price_target") or 4.99; L["digital"] = cc.get("digital", True)
-            print(f"  creating draft: {L['title'][:70]}...")
-            res = create_draft(c, shop_id, L, price)
-            rec = {"concept_id": L["concept_id"], "listing_id": res["listing_id"], "state": res.get("state"),
-                   "url": res.get("url"), "published_at": datetime.now().isoformat(timespec="seconds"),
-                   "marketplaces": ["etsy"]}
-            pub["published"].append(rec)
-            pub["generated"] = datetime.now().isoformat(timespec="minutes")
-            pub_path.write_text(json.dumps(pub, indent=2))
-            print(f"    listing_id={res['listing_id']}  state={res.get('state')}  {res.get('url')}")
-    print(f"done — {len(todo)} draft(s). Open Shop Manager > Listings > Drafts to see them. Nothing was activated.")
+            price = L.get("price_target") or 4.99
+            files = L["files"]; slug = slugify(L["title"])
+            rec = by_variant.get(L["variant_id"])
+            if rec and rec.get("listing_id"):
+                print(f"  {L['variant_id']}\n    resuming draft {rec['listing_id']} ({len(rec.get('images', []))} images, {len(rec.get('files', []))} files already up)")
+            else:
+                print(f"  {L['variant_id']}\n    draft: {L['title'][:80]}")
+                res = create_draft(c, shop_id, L, price)
+                rec = {"variant_id": L["variant_id"], "concept_id": L["concept_id"], "listing_id": res["listing_id"], "state": res.get("state"),
+                       "url": res.get("url"), "published_at": datetime.now().isoformat(timespec="seconds"),
+                       "marketplaces": ["etsy"], "images": [], "files": [], "skipped_files": [], "complete": False}
+                pub["published"].append(rec); by_variant[L["variant_id"]] = rec; save()   # recorded BEFORE any upload
+                print(f"    listing_id={rec['listing_id']}  state={res.get('state')}")
+            lid = rec["listing_id"]
+            have_img = {i["rank"] for i in rec.get("images", [])}
+            for rank, (alt, path) in enumerate(listing_images(files, slug), start=1):
+                if rank in have_img: continue
+                im = upload_image(c, shop_id, lid, path, rank, f"{L['title'][:400]} ({alt})")
+                rec["images"].append({"rank": rank, "listing_image_id": im.get("listing_image_id")}); save()
+                print(f"    image {rank}: {path.name} -> {im.get('listing_image_id')}")
+            uploads = []
+            if files.get("svg"):
+                uploads.append((OUT / files["svg"], etsy_filename(slug, ".svg")))
+            if files.get("print_png"):
+                uploads.append((OUT / files["print_png"], etsy_filename(slug, f"-{files.get('print_px')}px.png")))
+            if files.get("transparent_png"):
+                uploads.append((OUT / files["transparent_png"], etsy_filename(slug, "-transparent.png")))
+            have_files = {f["name"] for f in rec.get("files", [])}
+            rank = len(rec.get("files", [])) + 1
+            for path, name in uploads:
+                if name in have_files: continue
+                size = path.stat().st_size
+                if size > MAX_FILE_BYTES:
+                    rec["skipped_files"].append({"name": name, "bytes": size, "why": "over 20 MB Etsy limit"}); save()
+                    print(f"    SKIP {name}: {size/1048576:.1f} MB over the 20 MB limit"); continue
+                fr = upload_file(c, shop_id, lid, path, name, rank)
+                rec["files"].append({"rank": rank, "name": name, "listing_file_id": fr.get("listing_file_id"), "bytes": size}); save()
+                print(f"    file {rank}: {name} ({size/1048576:.1f} MB) -> {fr.get('listing_file_id')}"); rank += 1
+            rec["complete"] = True; save()
+            print(f"    {rec.get('url')}")
+    print(f"done — {len(todo)} draft(s) with images and files. Shop Manager > Listings > Drafts. Nothing was activated.")
 
 
 # ---------------------------------------------------------------- stats
@@ -268,5 +383,5 @@ def do_stats():
 # ---------------------------------------------------------------- cli
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "help"
-    {"auth": do_auth, "whoami": do_whoami, "test": lambda: do_publish(1),
+    {"auth": do_auth, "whoami": do_whoami, "test": lambda: do_publish(1), "taxonomy": lambda: do_taxonomy(sys.argv[2:]),
      "publish": lambda: do_publish(None), "stats": do_stats}.get(cmd, lambda: print(__doc__))()
