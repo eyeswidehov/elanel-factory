@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-bench/app.py — BENCH v2.2 (rev5, 2026-10-23 07:50 PDT) — serves out/files (STUDIO output) at /files/files/...
+bench/app.py — BENCH v2.3 (rev6, 2026-10-23 22:50 PDT) — pages served with Cache-Control: no-store (Firefox kept stale copies)
 Elanel Agent Factory — the screen you work at.
 
 Serves the queue files as JSON and accepts your decisions. Agents never depend
@@ -78,19 +78,22 @@ def sysfs_gb(path: str) -> float | None:
 
 
 # ---------------------------------------------------------------- pages
+NO_CACHE = {"Cache-Control": "no-store, max-age=0"}
+
+
 @app.get("/")
 def approve_page():
-    return FileResponse(HERE / "index.html")
+    return FileResponse(HERE / "index.html", headers=NO_CACHE)
 
 
 @app.get("/floor")
 def floor_page():
-    return FileResponse(HERE / "index.html")
+    return FileResponse(HERE / "index.html", headers=NO_CACHE)
 
 
 @app.get("/designs")
 def designs_page():
-    return FileResponse(HERE / "index.html")
+    return FileResponse(HERE / "index.html", headers=NO_CACHE)
 
 
 # ---------------------------------------------------------------- api: approve

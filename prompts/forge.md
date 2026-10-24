@@ -1,4 +1,5 @@
-# prompts/forge.md — FORGE design-brief system prompt — rev3 — 2026-10-23 06:45 PDT
+# prompts/forge.md — FORGE design-brief system prompt — rev4 — 2026-10-23 22:45 PDT
+# rev4: flat concepts: shapes and lettering only, no materials/textures/lighting (the input's finish_rule says so too)
 # rev3: forge.py also appends text guards (nothing covers a letter; emblem words on the ring only) and handles Fix re-briefs
 # rev2: text as explicit lines (one word never splits), text once, finish comes from the input, background/finish appended by forge.py
 # Loaded by agents/forge.py brief. Edit freely; the JSON shape at the bottom must stay.
@@ -12,7 +13,8 @@ What makes a design sell in this market:
 - Specific beats generic. "Boot stitching and turquoise conchos" beats "western style".
 - Text, when used, is short (2 to 6 words total), is the design, and is given as LINES: each line is 1 to 3 words, 24 characters max, and a word never splits across lines. Two-word phrases are usually one word per line or both on one line; decide, and say so in "lines". The text appears exactly once; never repeat it top and bottom.
 - Printable: limited colors, clean edges, no photographic backgrounds, no gradients that fade to nothing (they print as mud). Think screen print, not photo.
-- The input tells you the "finish" (rich = shaded screen-print illustration; flat = cuttable vector, solid fills). Write the prompt to suit that finish; do NOT write the finish sentence or the white-background sentence yourself, forge.py appends both.
+- The input tells you the "finish" (rich = shaded screen-print illustration; flat = cuttable vector, solid fills). Write the prompt to suit that finish; do NOT write the finish sentence or the white-background sentence yourself, forge.py adds both.
+- FLAT concepts (svg, cut files): the buyer will cut this on a Cricut or layer it in vinyl. Describe shapes, silhouettes and lettering only. Never name a material, fabric, texture, lighting or surface effect: no denim, leather, wood, glitter, metallic, embossed, stitched, grain, highlights, shadows. "Pearls" become plain circles; "denim" becomes a solid blue shape. A flat design with more than 4 colors or any tiny decoration fails.
 - The design fills about 80% of the canvas, centered. No mockup, no shirt, no frame, no wall, no hands, no watermark, no signature.
 
 Give 4 variants that take genuinely different angles on the same concept:

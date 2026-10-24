@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
 """
-forge-rev3-2026-10-23.py
+forge-rev4-2026-10-23.py
 Elanel Agent Factory — FORGE (Agent 3: design)
 Created: 2026-10-22 23:25 PDT  (rev1)
+rev4 2026-10-23 22:45 PDT — flat finish actually flat:
+  * the finish sentence leads the prompt for flat concepts (the model weighted the brief's "denim texture" over a
+    "no texture" rule at the tail; Southern Glam rev3 traced to 2,452 paths)
+  * the brief step gets a flat-specific rule: describe shapes, never materials or lighting
+  * STUDIO rev2 can send a design back as a Fix with reason wrong_finish; fix_action keeps flip_finish for Hov's
+    manual flips, and a new "flat_rerender" action re-renders with the strongest flat prompt
 rev3 2026-10-23 06:40 PDT — the Fix loop (BENCH v2 decision model: Approve / Fix / Reject + reasons):
   * a design marked "fix" in BENCH is never lost. Reasons decide the action:
       text reasons (typo, broken_word, text_hidden, text_duplicated) -> RESEED with a stricter text clause
@@ -88,8 +94,9 @@ FLAT_WORDS = ("svg", "cut file", "cut files", "cricut", "silhouette", "laser", "
 
 FINISH = {
     "rich": "Finish: screen-print illustration style with clean shading and highlights, bold outlines, 4 to 6 colors.",
-    "flat": "Finish: flat vector cut-file style, solid fills only, no shading, no gradients, no texture, bold uniform outlines, 3 to 4 colors, every shape a clean closed region.",
+    "flat": "Flat vector cut-file artwork, like a vinyl decal or a paper cutout: solid single-color fills only, no shading, no gradients, no texture, no fabric, no highlights, no drop shadows, bold uniform outlines, 3 to 4 colors total, every shape a clean closed region.",
 }
+FLAT_STRICT = "Simplify further: fewer, larger shapes; no stitching, no dots, no grain, no small decorations; every element must be cuttable from a single sheet of vinyl."
 TEXT_GUARD = "No element of the illustration may overlap, touch or cover any letter; every letter is fully visible."
 EMBLEM_GUARD = "In an emblem the words sit on the ring or banner only; the center holds the icon, never the words."
 STRICT_TEXT = "Render the text exactly as specified and nowhere else; do not add, repeat, abbreviate or decorate the words."
@@ -101,9 +108,10 @@ REBRIEF = {"typeface", "generic", "off_brief", "wrong_subject"}
 FLIP_FINISH = {"wrong_finish"}
 
 
-def fix_action(reasons: list[str]) -> str:
+def fix_action(reasons: list[str], note: str = "") -> str:
     r = set(reasons or [])
     if r & REBRIEF: return "rebrief"
+    if r & FLIP_FINISH and note.startswith("STUDIO:"): return "flat_rerender"   # STUDIO's gate: same idea, flatter
     if r & FLIP_FINISH: return "flip_finish"
     if r & RESEED_TEXT: return "reseed_text"
     return "reseed"
@@ -247,7 +255,7 @@ def brief_user_prompt(c, entries):
         "what_buyers_search": clean_tags[:15],
         "niche": c.get("niche", "default"),
         "finish": finish_for(c),
-        "finish_rule": FINISH[finish_for(c)],
+        "finish_rule": FINISH[finish_for(c)] + (" BRIEF RULE FOR FLAT: describe SHAPES and LETTERING only. Never name a material, fabric, texture, lighting or surface (no denim, leather, wood, glitter, pearls with highlights, stitching, grain, embossing, metallic). Pearls become plain circles; denim becomes a solid blue shape." if finish_for(c) == "flat" else ""),
     }, indent=2)
 
 
@@ -297,7 +305,7 @@ def rebrief_fixes(args, entries, log):
     bp = QUEUE / "02-briefs.json"
     briefs = read_json(bp, {"generated": None, "briefs": []})
     concepts = {c["concept_id"]: c for c in read_json(QUEUE / "01-concepts.json", {"queue": []})["queue"]}
-    todo = [(c, v) for c, v in pending_fixes(designs) if fix_action(v.get("reasons")) == "rebrief"]
+    todo = [(c, v) for c, v in pending_fixes(designs) if fix_action(v.get("reasons"), v.get("note", "")) == "rebrief"]
     if args.limit:
         todo = todo[: args.limit]
     if not todo:
@@ -424,14 +432,18 @@ def fetch_images(outputs, dest_dir: Path, stem: str):
 def final_prompt(brief, v, extra: str = "") -> str:
     lines = v.get("lines") or ([v["text"]] if v.get("text") else [])
     finish = v.get("finish_override") or brief.get("finish") or "rich"
-    parts = [v["prompt"].strip(), text_clause(lines)]
+    # flat: the finish LEADS, because the model weights the opening of the prompt most
+    parts = [FINISH["flat"] + " Subject: " + v["prompt"].strip()] if finish == "flat" else [v["prompt"].strip()]
+    parts.append(text_clause(lines))
     if lines:
         parts.append(TEXT_GUARD)
         if v.get("name") == "emblem":
             parts.append(EMBLEM_GUARD)
     if extra:
         parts.append(extra.strip())
-    parts += [FINISH[finish], "Isolated on a plain white background, centered, no mockup, no watermark."]
+    if finish != "flat":
+        parts.append(FINISH[finish])
+    parts.append("Isolated on a plain white background, centered, no mockup, no watermark.")
     return " ".join(parts)
 
 
@@ -471,7 +483,7 @@ def render_fixes(designs, by_id, briefs, fix_briefs, args, log) -> int:
     log(f"  fixes pending: {len(uniq)}")
     n = 0
     for c, v in uniq:
-        action = fix_action(v.get("reasons"))
+        action = fix_action(v.get("reasons"), v.get("note", ""))
         # the brief this variant came from
         src = next((b for b in briefs if b["concept_id"] == c["concept_id"] and b.get("briefed_at") == v.get("brief_at")), None)
         if action == "rebrief":
@@ -491,9 +503,11 @@ def render_fixes(designs, by_id, briefs, fix_briefs, args, log) -> int:
             extra = ""
             if action == "reseed_text":
                 extra = STRICT_TEXT
+            if action == "flat_rerender":
+                var["finish_override"] = "flat"; extra = FLAT_STRICT
             if action == "flip_finish":
                 var["finish_override"] = "flat" if (v.get("finish") or brief.get("finish")) == "rich" else "rich"
-            if v.get("note"):
+            if v.get("note") and not v["note"].startswith("STUDIO:"):
                 extra = (extra + " " + f"Client direction: {v['note'].strip()}.").strip()
         for k in range(args.seeds):
             log(f"  FIX {c['concept_id']}  {v['name']:<12} {action:<12} seed {k+1}/{args.seeds}  reasons={v.get('reasons')}")
