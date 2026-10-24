@@ -1,8 +1,26 @@
 #!/usr/bin/env python3
 """
-herald-rev4-2026-10-24.py
+herald-rev8-2026-10-24.py
 Elanel Agent Factory — HERALD (Agent 7: publish + watch)
 Created: 2026-10-22 03:05 PDT  (rev1)
+rev8 2026-10-24 11:00 PDT — Etsy (live 400): a US destination needs EITHER shipping_carrier_id + mail_class OR
+  min/max delivery days. `herald.py carriers` prints Etsy's carrier list (GET /shipping-carriers?origin_country_iso=US);
+  put SHIP_US_CARRIER_ID and SHIP_US_MAIL_CLASS in .env (or SHIP_US_MIN_DAYS / SHIP_US_MAX_DAYS), then setup-physical.
+rev7 2026-10-24 10:55 PDT — readiness state response field is readiness_state_id (live response, not guessed).
+rev6 2026-10-24 10:30 PDT — scopes: setup-physical needs shops_w and ship needs transactions_w (the 403 said so).
+  Re-run `herald.py auth` once after installing this; the old token keeps working for listings until then.
+rev5 2026-10-24 10:40 PDT — PHYSICAL listings (verified 2026-10-24 against Etsy's OpenAPI, read in full on the box):
+  setup-physical   one-time: POST /shops/{id}/readiness-state-definitions (made_to_order, PROCESSING_MIN..MAX days)
+                   and POST /shops/{id}/shipping-profiles (US, origin SHIP_ORIGIN_ZIP, primary/secondary cost from .env).
+                   Writes ETSY_READINESS_STATE_ID and ETSY_SHIPPING_PROFILE_US to .env. Refuses to create twice.
+  partners         GET /shops/{id}/production-partners (created in Shop Manager; listed here; POD listings need one)
+  properties <tax> GET /seller-taxonomy/nodes/{tax}/properties?supports_variations=true  (size/color ids for a category)
+  ship <receipt_id> <tracking> [carrier]   POST /shops/{id}/receipts/{receipt_id}/tracking  (closes a sold order)
+  publish          physical listing records (digital=false) now carry shipping_profile_id, readiness_state_id,
+                   production_partner_ids (from the record's "partner" name), the category from the record's
+                   "taxonomy_id", and variations via PUT /listings/{id}/inventory built from the record's "variations".
+  International destinations: not yet (needs createShopShippingProfileDestination read + Hov's rates).
+  POD ship-from: per supplier facility, set when RELAY is built; never Hov's ZIP.
 rev4 2026-10-24 05:25 PDT — unattended-safe: one listing failing (physical with no shipping profile, an Etsy 4xx,
   a missing file) is recorded as failed in 07-published.json with the reason and the run CONTINUES to the next
   listing. Physical listings are skipped up front with "PRESS not built" until the physical path exists.
@@ -76,7 +94,7 @@ API = "https://openapi.etsy.com/v3/application"
 AUTH_URL = "https://www.etsy.com/oauth/connect"
 TOKEN_URL = "https://api.etsy.com/v3/public/oauth/token"
 REDIRECT = "https://localhost:3003/callback"   # must match the app's registered callback exactly
-SCOPES = "listings_r listings_w shops_r transactions_r"
+SCOPES = "listings_r listings_w shops_r shops_w transactions_r transactions_w"   # rev6: shops_w for shipping profiles / readiness states, transactions_w for tracking
 
 
 # ---------------------------------------------------------------- .env
@@ -184,12 +202,127 @@ def do_whoami():
 
 
 # ---------------------------------------------------------------- listings
-def shipping_profile_id(c: httpx.Client, shop_id: str) -> int | None:
-    r = c.get(f"/shops/{shop_id}/shipping-profiles")
-    if r.status_code != 200:
-        return None
+# ---------------------------------------------------------------- physical setup (one-time)
+def do_setup_physical():
+    e = env_read()
+    shop_id = e.get("ETSY_SHOP_ID") or sys.exit("run whoami first")
+    need = ["SHIP_ORIGIN_ZIP", "PROCESSING_MIN_DAYS", "PROCESSING_MAX_DAYS", "SHIP_US_FIRST_ITEM", "SHIP_US_ADDITIONAL_ITEM"]
+    missing = [k for k in need if not e.get(k)]
+    if missing:
+        sys.exit(f"add to .env first: {', '.join(missing)}   (e.g. SHIP_ORIGIN_ZIP=91737 PROCESSING_MIN_DAYS=5 PROCESSING_MAX_DAYS=7 SHIP_US_FIRST_ITEM=0 SHIP_US_ADDITIONAL_ITEM=0)")
+    with client() as c:
+        if e.get("ETSY_READINESS_STATE_ID"):
+            print(f"readiness state already set: {e['ETSY_READINESS_STATE_ID']} (delete the line in .env to recreate)")
+        else:
+            body = {"readiness_state": "made_to_order", "min_processing_time": int(e["PROCESSING_MIN_DAYS"]),
+                    "max_processing_time": int(e["PROCESSING_MAX_DAYS"]), "processing_time_unit": "days"}
+            r = c.post(f"/shops/{shop_id}/readiness-state-definitions", data=body)
+            if r.status_code not in (200, 201):
+                sys.exit(f"readiness state failed {r.status_code}: {r.text[:400]}")
+            rid = r.json().get("readiness_state_id") or r.json().get("readiness_state_definition_id") or r.json().get("id")   # Etsy returns readiness_state_id (seen live 2026-10-24)
+            if not rid:
+                sys.exit(f"readiness state created but no id in response: {r.text[:300]}")
+            env_set(ETSY_READINESS_STATE_ID=str(rid)); print(f"readiness state created: {rid}  (made_to_order, {body['min_processing_time']}-{body['max_processing_time']} days)")
+        if e.get("ETSY_SHIPPING_PROFILE_US"):
+            print(f"US shipping profile already set: {e['ETSY_SHIPPING_PROFILE_US']}")
+        else:
+            body = {"title": "Elanel — made to order, US", "origin_country_iso": "US", "origin_postal_code": e["SHIP_ORIGIN_ZIP"],
+                    "primary_cost": float(e["SHIP_US_FIRST_ITEM"]), "secondary_cost": float(e["SHIP_US_ADDITIONAL_ITEM"]),
+                    "min_processing_time": int(e["PROCESSING_MIN_DAYS"]), "max_processing_time": int(e["PROCESSING_MAX_DAYS"]),
+                    "processing_time_unit": "business_days", "destination_country_iso": "US"}
+            if e.get("SHIP_US_CARRIER_ID") and e.get("SHIP_US_MAIL_CLASS"):
+                body["shipping_carrier_id"] = int(e["SHIP_US_CARRIER_ID"]); body["mail_class"] = e["SHIP_US_MAIL_CLASS"]
+            elif e.get("SHIP_US_MIN_DAYS") and e.get("SHIP_US_MAX_DAYS"):
+                body["min_delivery_days"] = int(e["SHIP_US_MIN_DAYS"]); body["max_delivery_days"] = int(e["SHIP_US_MAX_DAYS"])
+            else:
+                sys.exit("Etsy needs a delivery estimate for US: run `herald.py carriers`, then add SHIP_US_CARRIER_ID= and SHIP_US_MAIL_CLASS= to .env (or SHIP_US_MIN_DAYS= / SHIP_US_MAX_DAYS=)")
+            r = c.post(f"/shops/{shop_id}/shipping-profiles", data=body)
+            if r.status_code not in (200, 201):
+                sys.exit(f"shipping profile failed {r.status_code}: {r.text[:400]}")
+            sid = r.json().get("shipping_profile_id")
+            env_set(ETSY_SHIPPING_PROFILE_US=str(sid)); print(f"US shipping profile created: {sid}  (free={float(e['SHIP_US_FIRST_ITEM'])==0})")
+    print("done. International destinations: pending rates + a verified read of createShopShippingProfileDestination.")
+
+
+def do_carriers():
+    with client() as c:
+        r = c.get("/shipping-carriers", params={"origin_country_iso": "US"}); r.raise_for_status()
+    for car in r.json().get("results", []):
+        print(f"  carrier {car.get('shipping_carrier_id'):>6}  {car.get('name')}")
+        for mc in car.get("domestic_classes") or []:
+            print(f"      mail_class {mc.get('mail_class_key')}   {mc.get('name')}")
+    print("Put the carrier id and the mail_class key in .env as SHIP_US_CARRIER_ID= and SHIP_US_MAIL_CLASS=, then run setup-physical.")
+
+
+def do_partners():
+    e = env_read(); shop_id = e.get("ETSY_SHOP_ID") or sys.exit("run whoami first")
+    with client() as c:
+        r = c.get(f"/shops/{shop_id}/production-partners"); r.raise_for_status()
     res = r.json().get("results", [])
-    return res[0]["shipping_profile_id"] if res else None
+    for p in res:
+        print(f"  {p.get('production_partner_id'):>10}  {p.get('partner_name')}  ({p.get('location')})")
+    print(f"{len(res)} production partner(s). Create them in Shop Manager > Settings > Production partners; the catalog names one per POD product.")
+
+
+def do_properties(args: list[str]):
+    if not args: sys.exit("usage: herald.py properties <taxonomy_id>")
+    with client() as c:
+        r = c.get(f"/seller-taxonomy/nodes/{int(args[0])}/properties", params={"supports_variations": "true"}); r.raise_for_status()
+    for p in r.json().get("results", []):
+        vals = p.get("possible_values") or []
+        print(f"  property {p.get('property_id')}  {p.get('name')}  scales={[s.get('scale_id') for s in (p.get('selected_values') or [])][:3]}  values={len(vals)}  e.g. {[v.get('name') for v in vals[:6]]}")
+
+
+def do_ship(args: list[str]):
+    if len(args) < 2: sys.exit("usage: herald.py ship <receipt_id> <tracking_code> [carrier_name]")
+    e = env_read(); shop_id = e.get("ETSY_SHOP_ID") or sys.exit("run whoami first")
+    body = {"tracking_code": args[1], "carrier_name": args[2] if len(args) > 2 else "usps", "send_bcc": True}
+    with client() as c:
+        r = c.post(f"/shops/{shop_id}/receipts/{int(args[0])}/tracking", data=body)
+    if r.status_code not in (200, 201): sys.exit(f"ship failed {r.status_code}: {r.text[:300]}")
+    print(f"receipt {args[0]} marked shipped, tracking {args[1]} ({body['carrier_name']}); buyer notified")
+
+
+def variation_properties(c: httpx.Client, taxonomy_id: int) -> dict:
+    """{property name lower: {id, values:{name lower: (value_id, scale_id)}}} for the category."""
+    r = c.get(f"/seller-taxonomy/nodes/{taxonomy_id}/properties", params={"supports_variations": "true"}); r.raise_for_status()
+    out = {}
+    for p in r.json().get("results", []):
+        vals = {}
+        for v in p.get("possible_values") or []:
+            vals[str(v.get("name", "")).lower()] = (v.get("value_id"), v.get("scale_id"))
+        out[str(p.get("name", "")).lower()] = {"id": p.get("property_id"), "values": vals}
+    return out
+
+
+def put_inventory(c: httpx.Client, listing_id: int, taxonomy_id: int, variations: dict, readiness_state_id: int) -> dict:
+    """variations = {"axes": ["Size", "Primary color"], "products": [{"size": "L", "primary color": "Black", "price": 24.99, "quantity": 10, "sku": "..."}]}
+    Values are matched to Etsy's own value ids when the category offers them; otherwise sent as free text (value_ids []).
+    Prices differ per product -> price_on_property lists the axes that change price (all axes, simplest honest choice)."""
+    props = variation_properties(c, taxonomy_id)
+    axes = [a.lower() for a in variations["axes"]]
+    for a in axes:
+        if a not in props:
+            raise RuntimeError(f"category {taxonomy_id} has no variation property named '{a}'; it offers {list(props)}")
+    products = []
+    for pr in variations["products"]:
+        pv = []
+        for a in axes:
+            val = str(pr[a]); vid, scale = props[a]["values"].get(val.lower(), (None, None))
+            entry = {"property_id": props[a]["id"], "property_name": variations["axes"][axes.index(a)], "values": [val], "value_ids": [vid] if vid else []}
+            if scale: entry["scale_id"] = scale
+            pv.append(entry)
+        products.append({"sku": pr.get("sku", ""), "property_values": pv,
+                         "offerings": [{"price": round(float(pr["price"]), 2), "quantity": int(pr.get("quantity", 10)), "is_enabled": True, "readiness_state_id": readiness_state_id}]})
+    prices = {round(float(pr["price"]), 2) for pr in variations["products"]}
+    body = {"products": products,
+            "price_on_property": [props[a]["id"] for a in axes] if len(prices) > 1 else [],
+            "quantity_on_property": [], "sku_on_property": [props[a]["id"] for a in axes] if any(pr.get("sku") for pr in variations["products"]) else [],
+            "readiness_state_on_property": []}
+    r = c.put(f"/listings/{listing_id}/inventory", json=body)
+    if r.status_code not in (200, 201):
+        raise RuntimeError(f"inventory failed {r.status_code}: {r.text[:400]}")
+    return r.json()
 
 
 def walk_taxonomy(nodes, path=()):
@@ -212,11 +345,13 @@ def do_taxonomy(words: list[str]):
     print(f"{len(hits)} match(es). Put the one you want in .env as ETSY_TAXONOMY_DIGITAL=<id>")
 
 
-def taxonomy_id_for(digital: bool) -> int:
+def taxonomy_id_for(digital: bool, L: dict | None = None) -> int:
     e = env_read()
+    if L and L.get("taxonomy_id"):
+        return int(L["taxonomy_id"])          # physical: the catalog names the category per product
     key = "ETSY_TAXONOMY_DIGITAL" if digital else "ETSY_TAXONOMY_PHYSICAL"
     if not e.get(key):
-        sys.exit(f"{key} is not set in .env. Find it: python3 agents/herald.py taxonomy clip art   (then add {key}=<id> to .env)")
+        sys.exit(f"{key} is not set in .env. Find it: python3 agents/herald.py taxonomy <words>   (then add {key}=<id> to .env)")
     return int(e[key])
 
 
@@ -229,7 +364,7 @@ def create_draft(c: httpx.Client, shop_id: str, L: dict, price: float) -> dict:
         "price": round(float(price), 2),
         "who_made": L.get("who_made", "i_did"),
         "when_made": L.get("when_made", "2020_2026"),
-        "taxonomy_id": taxonomy_id_for(digital),
+        "taxonomy_id": taxonomy_id_for(digital, L),
         "tags": L["tags"][:13],
         "materials": L["materials"][:13],
         "is_supply": bool(L.get("is_supply", False)),
@@ -237,10 +372,17 @@ def create_draft(c: httpx.Client, shop_id: str, L: dict, price: float) -> dict:
         "type": "download" if digital else "physical",
     }
     if not digital:
-        sp = shipping_profile_id(c, shop_id)
-        if not sp:
-            raise RuntimeError("physical listing needs a shipping profile — create one in Shop Manager first")
-        body["shipping_profile_id"] = sp
+        e = env_read()
+        sp, rs = e.get("ETSY_SHIPPING_PROFILE_US"), e.get("ETSY_READINESS_STATE_ID")
+        if not sp or not rs:
+            raise RuntimeError("physical listing needs ETSY_SHIPPING_PROFILE_US and ETSY_READINESS_STATE_ID — run: herald.py setup-physical")
+        body["shipping_profile_id"] = int(sp); body["readiness_state_id"] = int(rs)
+        if L.get("partner"):
+            r = c.get(f"/shops/{shop_id}/production-partners"); r.raise_for_status()
+            match = [p for p in r.json().get("results", []) if str(p.get("partner_name", "")).lower() == str(L["partner"]).lower()]
+            if not match:
+                raise RuntimeError(f"production partner '{L['partner']}' not found in Shop Manager > Settings > Production partners")
+            body["production_partner_ids"] = [match[0]["production_partner_id"]]
     r = c.post(f"/shops/{shop_id}/listings", data=body)
     if r.status_code not in (200, 201):
         raise RuntimeError(f"create failed {r.status_code}: {r.text[:400]}")
@@ -320,8 +462,8 @@ def do_publish(limit: int | None):
         for L in todo:
             price = L.get("price_target") or 4.99
             files = L["files"]; slug = slugify(L["title"])
-            if not L.get("digital", True):
-                print(f"  {L['variant_id']}\n    SKIP physical listing: PRESS / shipping profile not built yet"); skipped += 1; continue
+            if not L.get("digital", True) and not (env_read().get("ETSY_SHIPPING_PROFILE_US") and env_read().get("ETSY_READINESS_STATE_ID")):
+                print(f"  {L['variant_id']}\n    SKIP physical listing: run herald.py setup-physical first"); skipped += 1; continue
             rec = by_variant.get(L["variant_id"])
             if rec and rec.get("failed"):
                 rec.pop("failed", None); rec.pop("error", None)   # retry
@@ -351,6 +493,10 @@ def publish_one(c, shop_id, L, price, files, slug, rec, pub, by_variant, save):
                 pub["published"].append(rec); by_variant[L["variant_id"]] = rec; save()   # recorded BEFORE any upload
                 print(f"    listing_id={rec['listing_id']}  state={res.get('state')}")
             lid = rec["listing_id"]
+            if not L.get("digital", True) and L.get("variations") and not rec.get("inventory"):
+                inv = put_inventory(c, lid, taxonomy_id_for(False, L), L["variations"], int(env_read()["ETSY_READINESS_STATE_ID"]))
+                rec["inventory"] = {"products": len(inv.get("products", [])), "at": datetime.now().isoformat(timespec="seconds")}; save()
+                print(f"    variations: {rec['inventory']['products']} products ({' x '.join(L['variations']['axes'])})")
             have_img = {i["rank"] for i in rec.get("images", [])}
             for rank, (alt, path) in enumerate(listing_images(files, slug), start=1):
                 if rank in have_img: continue
@@ -358,11 +504,13 @@ def publish_one(c, shop_id, L, price, files, slug, rec, pub, by_variant, save):
                 rec["images"].append({"rank": rank, "listing_image_id": im.get("listing_image_id")}); save()
                 print(f"    image {rank}: {path.name} -> {im.get('listing_image_id')}")
             uploads = []
-            if files.get("svg"):
+            if not L.get("digital", True):
+                uploads = []                                  # physical: no digital files on the listing
+            elif files.get("svg"):
                 uploads.append((OUT / files["svg"], etsy_filename(slug, ".svg")))
-            if files.get("print_png"):
+            if L.get("digital", True) and files.get("print_png"):
                 uploads.append((OUT / files["print_png"], etsy_filename(slug, f"-{files.get('print_px')}px.png")))
-            if files.get("transparent_png"):
+            if L.get("digital", True) and files.get("transparent_png"):
                 uploads.append((OUT / files["transparent_png"], etsy_filename(slug, "-transparent.png")))
             have_files = {f["name"] for f in rec.get("files", [])}
             rank = len(rec.get("files", [])) + 1
@@ -407,4 +555,5 @@ def do_stats():
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "help"
     {"auth": do_auth, "whoami": do_whoami, "test": lambda: do_publish(1), "taxonomy": lambda: do_taxonomy(sys.argv[2:]),
-     "publish": lambda: do_publish(None), "stats": do_stats}.get(cmd, lambda: print(__doc__))()
+     "publish": lambda: do_publish(None), "stats": do_stats, "setup-physical": do_setup_physical, "partners": do_partners,
+     "properties": lambda: do_properties(sys.argv[2:]), "ship": lambda: do_ship(sys.argv[2:]), "carriers": do_carriers}.get(cmd, lambda: print(__doc__))()
