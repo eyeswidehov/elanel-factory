@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-studio-rev5-2026-10-24.py
+studio-rev6-2026-10-24.py
 Elanel Agent Factory — STUDIO (Agent 6: print files, later mockups and video)
 Created: 2026-10-23 07:30 PDT  (rev1 — the "files" step only)
 rev4 2026-10-24 11:30 PDT — REAL UPSCALER for raster print files. RealESRGAN_x4plus (BSD-3, xinntao; the popular
@@ -11,6 +11,13 @@ rev4 2026-10-24 11:30 PDT — REAL UPSCALER for raster print files. RealESRGAN_x
   Output per rich / png-only design: design-upscaled-<W>px.png (4x, transparent, for the press; ~17 in at 300 DPI)
   and design-3600.png (downsampled, transparent, for Etsy digital files). Falls back to 2x Lanczos with a note when
   ComfyUI is unreachable or the model is missing. Runs any time: the upscaler is 64 MB and fits beside llama-server.
+rev6 2026-10-24 13:20 PDT — MODEL UPSCALER REMOVED. Measured on the real box 2026-10-24 (tools/upscale_compare.py,
+  tools/size_test.py): no enlarger makes a 1328 render press-grade — RealESRGAN x4plus/anime_6B/x4v3 invented texture
+  (cracked denim), Lanczos was soft. A native 2048 render (FORGE rev6) plus 2x Lanczos (4096 px, 13.7 in at 300 DPI) is.
+  So STUDIO's raster print files are now: design-press-<W>px.png = 2x Lanczos of the trimmed render (transparent) and
+  design-3600.png = the Etsy copy (never enlarged past the press file). "upscale" in the record is always "lanczos_2x";
+  press_px tells PRESS/HERALD what they really have (a legacy 1328 render gives 2656 px = 8.9 in; a 2048 render 4096).
+  No ComfyUI call: STUDIO runs any time, beside llama-server. The three .pth files and comfy/extra_model_paths.yaml are gone.
 rev5 2026-10-24 11:45 PDT — fix: /object_info reports V3 nodes (UpscaleModelLoader is one) as ["COMBO", {"options": [..]}]
   and legacy nodes as [[..], {}] (comfy_api/latest/_io.py add_to_dict_v1 vs server.py node_info). rev4 read element 0
   and saw the word "COMBO", so every design fell back to Lanczos on the real box. Both shapes parsed now.
@@ -32,7 +39,8 @@ Turns an APPROVED design (BENCH decision on a FORGE render) into shippable files
       preview.jpg             1000 px on white, for listings and BENCH
   rich finish (png / sublimation / DTF concepts):
       design-transparent.png  background removed, original size
-      design-2656.png         2x Lanczos upscale, transparent  (STUDIO rev2 replaces this with a real upscaler)
+      design-press-<W>px.png  2x Lanczos of the trimmed render, transparent (rev6: the press file; 4096 px from a 2048 render)
+      design-3600.png         Etsy digital copy (<= 3600 px, never enlarged past the press file)
       preview.jpg
 
 Reads:  queue/03-designs.json (variants with status approved), out/designs/<concept>/<file>.png
@@ -66,8 +74,6 @@ OUT = ROOT / "out"
 FILES = OUT / "files"
 
 PRINT_PX = 3600          # 12 in at 300 dpi
-COMFY_URL = __import__("os").environ.get("COMFY_URL", "http://localhost:8188").rstrip("/")
-UPSCALE_MODEL = "RealESRGAN_x4plus.pth"
 PATH_BUDGET = 150        # a cut file is tens of paths; above this it is a picture, not a cut file
 FIDELITY_MIN = 0.95      # fraction of pixels the SVG must reproduce (within COLOR_TOL); the clean test badge scores 0.98, a trace that lost its pearls 0.90
 COLOR_TOL = 60           # per-pixel |dR|+|dG|+|dB| counted as "same"
@@ -171,66 +177,19 @@ def fidelity(svg: str, rgba: Image.Image) -> float:
     return same / 65536
 
 
-# ---------------------------------------------------------------- upscaler (ComfyUI, RealESRGAN x4)
-def comfy_upscale(rgba: Image.Image, stem: str, log, timeout=300) -> Image.Image | None:
-    """4x upscale of the artwork (flattened on white) through ComfyUI; alpha re-derived at full size. None on any failure."""
-    import io, json as _json, uuid
-    try:
-        import httpx
-        r = httpx.get(f"{COMFY_URL}/object_info/UpscaleModelLoader", timeout=5); r.raise_for_status()
-        spec = r.json()["UpscaleModelLoader"]["input"]["required"]["model_name"]
-        models = spec[1].get("options", []) if isinstance(spec[0], str) else spec[0]   # V3 ["COMBO",{options}] | legacy [[..],{}]
-        if UPSCALE_MODEL not in models:
-            log(f"    upscale: {UPSCALE_MODEL} not in ComfyUI's upscale_models {models[:3]}; using Lanczos"); return None
-        flat = Image.new("RGB", rgba.size, "white"); flat.paste(rgba, mask=rgba.split()[3])
-        buf = io.BytesIO(); flat.save(buf, "PNG"); buf.seek(0)
-        up = httpx.post(f"{COMFY_URL}/upload/image", files={"image": (f"{stem}.png", buf, "image/png")},
-                        data={"subfolder": "elanel", "overwrite": "true"}, timeout=60); up.raise_for_status()
-        name = up.json()["name"]; sub = up.json().get("subfolder", "")
-        g = {"1": {"class_type": "LoadImage", "inputs": {"image": f"{sub}/{name}" if sub else name}},
-             "2": {"class_type": "UpscaleModelLoader", "inputs": {"model_name": UPSCALE_MODEL}},
-             "3": {"class_type": "ImageUpscaleWithModel", "inputs": {"upscale_model": ["2", 0], "image": ["1", 0]}},
-             "4": {"class_type": "SaveImage", "inputs": {"images": ["3", 0], "filename_prefix": f"studio/{stem}"}}}
-        pr = httpx.post(f"{COMFY_URL}/prompt", json={"prompt": g, "client_id": f"studio-{uuid.uuid4()}"}, timeout=30)
-        if pr.status_code != 200:
-            log(f"    upscale: ComfyUI rejected graph: {pr.text[:200]}"); return None
-        pid = pr.json()["prompt_id"]; t0 = time.time()
-        while time.time() - t0 < timeout:
-            h = httpx.get(f"{COMFY_URL}/history/{pid}", timeout=10).json()
-            if pid in h:
-                st = h[pid].get("status") or {}
-                if st.get("status_str") == "error":
-                    log(f"    upscale: ComfyUI error {_json.dumps(st.get('messages'))[:200]}"); return None
-                if st.get("completed") or h[pid].get("outputs"):
-                    break
-            time.sleep(2)
-        else:
-            log("    upscale: timed out"); return None
-        imgs = [im for o in h[pid]["outputs"].values() for im in o.get("images", []) if im.get("type") == "output"]
-        if not imgs:
-            log("    upscale: no output image"); return None
-        im = imgs[0]
-        v = httpx.get(f"{COMFY_URL}/view", params={"filename": im["filename"], "subfolder": im.get("subfolder", ""), "type": "output"}, timeout=120)
-        v.raise_for_status()
-        big = Image.open(io.BytesIO(v.content)).convert("RGB")
-        return remove_background(big)
-    except Exception as e:
-        log(f"    upscale: {type(e).__name__}: {str(e)[:160]}; using Lanczos"); return None
-
-
+# ---------------------------------------------------------------- raster print files (2x Lanczos; rev6)
 def raster_print_files(rgba: Image.Image, dest: Path, stem: str, log) -> dict:
-    """design-upscaled-<W>px.png (4x via model, or 2x Lanczos fallback) + design-3600.png. Returns record fields."""
+    """design-press-<W>px.png (2x Lanczos of the trimmed render, transparent) + design-3600.png (Etsy copy). Returns record fields."""
     t0 = time.time()
-    big = comfy_upscale(rgba, stem, log)
-    method = "realesrgan_x4plus" if big is not None else "lanczos_2x"
-    if big is None:
-        big = rgba.resize((rgba.width * 2, rgba.height * 2), Image.LANCZOS)
-    big.save(dest / f"design-upscaled-{big.width}px.png")
+    for old in dest.glob("design-upscaled-*px.png"):   # rev4/rev5 model-upscaled files: superseded, remove
+        old.unlink()
+    big = rgba.resize((rgba.width * 2, rgba.height * 2), Image.LANCZOS)
+    big.save(dest / f"design-press-{big.width}px.png")
     small = big.copy(); small.thumbnail((PRINT_PX, PRINT_PX), Image.LANCZOS)
     small.save(dest / f"design-{PRINT_PX}.png")
-    log(f"    raster: {method} -> {big.size} in {time.time()-t0:.1f}s; etsy copy {small.size}")
+    log(f"    raster: lanczos_2x -> {big.size} ({big.width/300:.1f} in at 300 DPI) in {time.time()-t0:.1f}s; etsy copy {small.size}")
     return {"print_png": rel(dest / f"design-{PRINT_PX}.png"), "print_px": small.width,
-            "press_png": rel(dest / f"design-upscaled-{big.width}px.png"), "press_px": big.width, "upscale": method}
+            "press_png": rel(dest / f"design-press-{big.width}px.png"), "press_px": big.width, "upscale": "lanczos_2x"}
 
 
 def preview(rgba: Image.Image, size=1000) -> Image.Image:

@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """
-forge-rev5-2026-10-24.py
+forge-rev6-2026-10-24.py
 Elanel Agent Factory — FORGE (Agent 3: design)
 Created: 2026-10-22 23:25 PDT  (rev1)
+rev6 2026-10-24 13:15 PDT — render at 2048 natively (square 2048x2048, portrait 1536x2048). Measured 2026-10-24: a 1328
+  render enlarged by any upscaler (RealESRGAN x4plus / anime_6B / x4v3, or Lanczos) was not press-grade — the models
+  invented texture, Lanczos was soft. A 2048 native render fits the EVO-X2 (llama down) and takes ~50 s vs 24 s; its
+  2x Lanczos copy (4096 px, 13.7 in at 300 DPI) is press-grade. A design is NOT the same picture at another size
+  (same seed, different composition), so the size is fixed here, before Hov approves anything. Timeout 900 s.
 rev5 2026-10-24 00:15 PDT — reason needs_svg (Hov asks for a cut file) -> flat_rerender; STUDIO no longer hands back on its own
 rev4 2026-10-23 22:45 PDT — flat finish actually flat:
   * the finish sentence leads the prompt for flat concepts (the model weighted the brief's "denim texture" over a
@@ -89,7 +94,7 @@ LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "http://localhost:8080/v1")
 LLM_MODEL = os.environ.get("LLM_MODEL", "qwen3.6-35b-a3b")
 COMFY_URL = os.environ.get("COMFY_URL", "http://localhost:8188").rstrip("/")
 
-SIZES = {"square": (1328, 1328), "portrait": (1024, 1360)}
+SIZES = {"square": (2048, 2048), "portrait": (1536, 2048)}   # rev6: native press resolution; multiples of 16
 VARIANT_NAMES = ["typographic", "illustrative", "emblem", "wildcard"]
 FLAT_WORDS = ("svg", "cut file", "cut files", "cricut", "silhouette", "laser", "dxf", "cut-ready", "cutting")
 
@@ -563,7 +568,7 @@ def cmd_render(args):
     if args.limit:
         todo = todo[: args.limit]
     n_imgs = sum(len(m) for _, m in todo) * args.seeds
-    log(f"[{datetime.now():%Y-%m-%d %H:%M}] FORGE render: {len(todo)} concept(s), {n_imgs} image(s) ({args.seeds} seed/variant)  comfy={COMFY_URL}  ~{(150 + max(0, n_imgs-1)*24)//60} min (150 s cold load, then ~24 s each)")
+    log(f"[{datetime.now():%Y-%m-%d %H:%M}] FORGE render: {len(todo)} concept(s), {n_imgs} image(s) ({args.seeds} seed/variant)  comfy={COMFY_URL}  ~{(150 + n_imgs*50)//60} min (150 s cold load, then ~50 s each at 2048)")
     if not todo:
         log("nothing to render (run forge.py brief first; --reseed re-rolls existing briefs)"); return
 
@@ -603,7 +608,7 @@ def main():
     r.add_argument("--reseed", action="store_true", help="re-roll variants that already have renders for this brief")
     r.add_argument("--seeds", type=int, default=2, help="renders per variant (default 2)")
     r.add_argument("--concept", default="", help="only this concept_id")
-    r.add_argument("--variants", default=""); r.add_argument("--timeout", type=int, default=600)
+    r.add_argument("--variants", default=""); r.add_argument("--timeout", type=int, default=900)
     args = ap.parse_args()
     if args.cmd == "brief":
         if args.reasoning == 0: args.reasoning = None
