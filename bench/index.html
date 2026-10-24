@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BENCH</title>
-<!-- BENCH v2.7 — rev12 — 2026-10-24 03:30 PDT — LENS score + flags on design cards; variants sorted by score within a concept. rev11 02:50 PDT — opportunity + demand on concept cards, sort chips. rev10 02:30 PDT — niche + status filters on Approve and Designs. rev9 00:15 PDT — 'png only' note on cards; needs_svg chip. rev8 07:50 PDT — shows STUDIO files (svg / print png) on approved design cards. rev7 06:10 PDT — Reject saves at once (reasons optional); only Fix waits for a reason. rev6 06:20 PDT — Elanel Agent Factory — decision model: Approve / Fix / Reject + reason chips + note; Star removed; rubric on the page -->
+<!-- BENCH v2.9 — rev14 — 2026-10-24 05:30 PDT — concept reasons of their own; score scale on the Approve page; band labels on cards. rev13 05:20 PDT — Floor shows FOREMAN's latest report. rev12 03:30 PDT — LENS score + flags on design cards; variants sorted by score within a concept. rev11 02:50 PDT — opportunity + demand on concept cards, sort chips. rev10 02:30 PDT — niche + status filters on Approve and Designs. rev9 00:15 PDT — 'png only' note on cards; needs_svg chip. rev8 07:50 PDT — shows STUDIO files (svg / print png) on approved design cards. rev7 06:10 PDT — Reject saves at once (reasons optional); only Fix waits for a reason. rev6 06:20 PDT — Elanel Agent Factory — decision model: Approve / Fix / Reject + reason chips + note; Star removed; rubric on the page -->
 <style>
   :root{
     --bg:#0f0b16; --panel:#19122a; --line:#2b2140; --ink:#efeaf7; --quiet:#a79cc0;
@@ -34,6 +34,7 @@
   .opp{position:absolute;top:12px;right:12px;font:700 18px ui-monospace,monospace;color:var(--peridot);text-align:right;line-height:1.15}
   .opp small{display:block;font:11px system-ui,sans-serif;color:var(--quiet);letter-spacing:.04em}
   .opp .dem{color:var(--gold)}
+  .opp .band{font:10px system-ui,sans-serif;color:var(--quiet);text-transform:uppercase;letter-spacing:.06em}
   .tags{margin-top:8px;display:flex;flex-wrap:wrap;gap:4px}
   .tag{font-size:11px;color:var(--quiet);border:1px solid var(--line);border-radius:999px;padding:1px 8px}
   .status{margin-top:10px;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
@@ -120,6 +121,7 @@ const meta = document.getElementById('meta');
 // ---------------------------------------------------------------- Approve
 let items = [], sel = 0;
 let allItems = [], fNiche = 'all', fStatus = 'all', sortBy = 'opportunity';
+let CREASONS = {}, SCALE = null;
 
 function filterBar(list, nicheOf, statusOf, onChange){
   const niches = ['all', ...new Set(list.map(nicheOf))];
@@ -139,7 +141,7 @@ function applyFilter(){
 async function loadConcepts(){
   if(!Object.keys(REASONS).length){ try{ REASONS = (await (await fetch('/api/designs')).json()).reasons || {}; }catch(_){} }
   const r = await fetch('/api/concepts'); const d = await r.json();
-  allItems = d.queue || []; applyFilter();
+  allItems = d.queue || []; CREASONS = d.reasons || {}; SCALE = d.scale || null; applyFilter();
   meta.textContent = d.generated ? `SCOUT run ${d.generated} · ${allItems.length} concepts` : 'no SCOUT run yet';
   renderApprove();
 }
@@ -149,7 +151,7 @@ function renderApprove(){
   main.innerHTML = `<p class="help"><span class="kbd">←</span><span class="kbd">→</span>move
     <span class="kbd">A</span>approve <span class="kbd">R</span>reject
     <span class="kbd">U</span>undo to pending · reasons are optional here; they steer SCOUT</p>` +
-    filterBar(allItems, c=>c.niche||'default', cstatus, 'setFilter') + `<div class="grid" id="grid"></div>`;
+    scaleHtml() + filterBar(allItems, c=>c.niche||'default', cstatus, 'setFilter') + `<div class="grid" id="grid"></div>`;
   if(!items.length){ document.getElementById('grid').innerHTML = '<div class="empty">nothing matches this filter</div>'; return; }
   const g = document.getElementById('grid');
   items.forEach((c,i)=>{
@@ -157,7 +159,7 @@ function renderApprove(){
     el.className = 'card' + (i===sel?' sel':'') + (c.warden && c.warden.flagged ? ' flagged' : '');
     el.dataset.i = i;
     el.innerHTML = `
-      <div class="opp"><small>opportunity</small>${(c.opportunity ?? 0).toFixed(2)}<small>demand</small><span class="dem">${c.demand == null ? '—' : c.demand.toFixed(1)}</span></div>
+      <div class="opp"><small>opportunity</small>${(c.opportunity ?? 0).toFixed(2)}<span class="band">${band('opportunity', c.opportunity)}</span><small>demand</small><span class="dem">${c.demand == null ? '—' : c.demand.toFixed(1)}</span><span class="band">${c.demand == null ? '' : band('demand', c.demand)}</span></div>
       <h3>${esc(c.keyword)}</h3>
       <div class="row"><span>price <b>${c.price_target ?? '—'}</b></span><span>${c.digital ? 'digital' : 'physical'}</span><span>niche <b>${esc(c.niche||'default')}</b></span></div>
       <div class="tags">${tagsHtml(c)}</div>
@@ -176,6 +178,18 @@ function renderApprove(){
 }
 
 function cstatus(c){ return c.status === 'hov_star' ? 'approved' : c.status; }
+
+function band(which, v){
+  if(!SCALE || v == null) return '';
+  for(const [name, lo, hi] of SCALE[which].bands){ if(v >= lo && (hi == null || v < hi)) return name; }
+  return '';
+}
+function scaleHtml(){
+  if(!SCALE) return '';
+  const row = which => `<tr><td><b>${which}</b></td><td style="color:var(--quiet)">${esc(SCALE[which].formula)}</td>${SCALE[which].bands.map(([n,lo,hi])=>`<td><b>${n}</b> ${hi==null ? lo+'+' : lo+'–'+hi}</td>`).join('')}</tr>`;
+  return `<details class="rubric"><summary>Score scale — what opportunity and demand mean</summary><table>${row('opportunity')}${row('demand')}</table>
+    <div style="margin-top:8px">High on both → run at it first. High demand, low opportunity → big crowded market; you win on execution. High opportunity, low demand → uncontested but small. Low on both → skip. Bands were cut on the first 16 keywords (2026-10-24); they get re-cut as the data grows.</div></details>`;
+}
 
 async function decide(i, status, keep){
   const c = items[i]; if(!c) return;
@@ -198,7 +212,7 @@ document.addEventListener('keydown', e=>{
   else if(k==='r') decide(sel,'hov_rejected');
   else if(k==='u') decide(sel,'pending_trademark');
   else if(k==='enter'){ const c = items[sel]; if(c && c._panel) closePanel('c', sel); }
-  else if(/^[1-9]$/.test(k)){ const c = items[sel]; if(c && c._panel){ const ch = chipsFor(c._panel)[+k-1]; if(ch) toggleReason('c', sel, ch[0]); e.preventDefault(); } }
+  else if(/^[1-9]$/.test(k)){ const c = items[sel]; if(c && c._panel){ const ch = chipsFor(c._panel,'c')[+k-1]; if(ch) toggleReason('c', sel, ch[0]); e.preventDefault(); } }
 });
 
 // ---------------------------------------------------------------- Designs (FORGE output)
@@ -263,26 +277,29 @@ let REASONS = {};
 const GROUPS = {approved:['plus'], fix:['text','look','fit'], hov_rejected:['fit','look','text'], pending_trademark:[]};
 const NEEDS_REASON = {fix:true};
 
-function chipsFor(status){
+const CGROUPS = {approved:['plus'], hov_rejected:['minus'], pending_trademark:[]};
+function chipsFor(status, kind){
+  if(kind==='c'){ const g = CGROUPS[status] || []; return Object.entries(CREASONS).filter(([k,[grp]]) => g.includes(grp)); }
   const groups = GROUPS[status] || [];
   return Object.entries(REASONS).filter(([k,[g]]) => groups.includes(g)).sort((a,b)=>groups.indexOf(a[1][0])-groups.indexOf(b[1][0]));
 }
 
 function panelHtml(kind, i, o){
   if(!o._panel) return '';
-  const status = o._panel, chips = chipsFor(status), on = new Set(o._reasons || []);
-  const title = status==='approved' ? 'Why (optional) — teaches LENS what you like' :
+  const status = o._panel, chips = chipsFor(status, kind), on = new Set(o._reasons || []);
+  const title = kind==='c' ? (status==='approved' ? 'Why (optional) — steers SCOUT toward more like this' : 'Why (optional) — steers SCOUT away from this') :
+                status==='approved' ? 'Why (optional) — teaches LENS what you like' :
                 status==='fix' ? 'What to fix (pick at least one) — FORGE acts on these' : 'Why (optional) — teaches LENS what to avoid';
   return `<div class="panel" onclick="event.stopPropagation()">
     <div class="ptitle">${title}</div>
     <div class="chips">${chips.map(([k,[g,label]],n)=>`<span class="chip ${on.has(k)?'on':''}" onclick="toggleReason('${kind}',${i},'${k}')"><span class="n">${n+1}</span>${esc(label)}</span>`).join('')}</div>
-    <input placeholder="note for FORGE, e.g. 'condensed slab serif with inline highlight'" value="${esc(o._note||'')}" oninput="setNote('${kind}',${i},this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();closePanel('${kind}',${i});}">
+    <input placeholder="${kind==='c' ? 'note, e.g. who buys this and where you would sell it' : "note for FORGE, e.g. 'condensed slab serif with inline highlight'"}" value="${esc(o._note||'')}" oninput="setNote('${kind}',${i},this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();closePanel('${kind}',${i});}">
     <div class="prow"><button onclick="closePanel('${kind}',${i})">Done</button><span style="color:var(--quiet);font-size:12px">${NEEDS_REASON[status] && !on.size ? 'not saved until you pick a reason' : 'saved'}</span></div>
   </div>`;
 }
 
 function reasonsLine(o){
-  const rs = (o.reasons||[]).map(k => (REASONS[k]||[0,k])[1]);
+  const rs = (o.reasons||[]).map(k => ((REASONS[k]||CREASONS[k])||[0,k])[1]);
   if(!rs.length && !o.note) return '';
   return `<div class="reasons">${rs.length ? rs.map(esc).join(' · ') : ''}${o.note ? ` <i>“${esc(o.note)}”</i>` : ''}</div>`;
 }
@@ -372,12 +389,13 @@ document.addEventListener('keydown', e=>{
   else if(k==='u') ddecide(dsel,'pending_lens');
   else if(k==='z'){ const im = main.querySelector('.dcard.sel img'); if(im) zoom(im.src); }
   else if(k==='enter'){ const v = dflat[dsel] && dflat[dsel].v; if(v && v._panel) closePanel('d', dsel); }
-  else if(/^[1-9]$/.test(k)){ const v = dflat[dsel] && dflat[dsel].v; if(v && v._panel){ const ch = chipsFor(v._panel)[+k-1]; if(ch) toggleReason('d', dsel, ch[0]); e.preventDefault(); } }
+  else if(/^[1-9]$/.test(k)){ const v = dflat[dsel] && dflat[dsel].v; if(v && v._panel){ const ch = chipsFor(v._panel,'d')[+k-1]; if(ch) toggleReason('d', dsel, ch[0]); e.preventDefault(); } }
 });
 
 // ---------------------------------------------------------------- Floor
 async function loadFloor(){
   const r = await fetch('/api/floor'); const d = await r.json();
+  const rep = await (await fetch('/api/report')).json();
   meta.textContent = d.now;
   const g = d.gpu, pct = (g.gtt_used_gb && g.gtt_total_gb) ? Math.round(100*g.gtt_used_gb/g.gtt_total_gb) : 0;
   const q = Object.entries(d.queues).map(([n,v])=>`<div class="tile"><div class="k">${esc(n)}</div><div class="v">${v.total}</div>
@@ -390,7 +408,9 @@ async function loadFloor(){
       <div class="tile"><div class="k">Services</div><div style="margin-top:8px">${Object.entries(d.services).map(([n,s])=>`<span class="svc ${s}">${n}: ${s}</span>`).join('')}</div></div>
       ${q}
     </div>
-    <div class="k" style="color:var(--quiet);font-size:12px;margin:0 0 6px">LOG TAIL</div>
+    <div class="k" style="color:var(--quiet);font-size:12px;margin:0 0 6px">FOREMAN — LATEST REPORT ${rep.mtime ? '· ' + esc(rep.mtime) : ''}</div>
+    <pre style="max-height:none;color:var(--ink)">${rep.text ? esc(rep.text) : 'no FOREMAN run yet — python3 agents/foreman.py run'}</pre>
+    <div class="k" style="color:var(--quiet);font-size:12px;margin:14px 0 6px">LOG TAIL</div>
     <pre>${d.log_tail.length ? d.log_tail.map(esc).join('\n') : 'no logs in out/ yet'}</pre>`;
 }
 

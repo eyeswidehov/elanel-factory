@@ -1,0 +1,17 @@
+# foreman.timer — Elanel Agent Factory — rev1 — 2026-10-24 05:20 PDT
+# WHEN the factory runs. Change OnCalendar to suit you (systemd calendar syntax, local time):
+#   *-*-* 02:00:00      every night at 2:00 am
+#   *-*-* 02,14:00:00   2:00 am and 2:00 pm
+#   Mon..Fri 23:30      weeknights at 11:30 pm
+# After editing: systemctl --user daemon-reload && systemctl --user restart foreman.timer
+# See what's scheduled: systemctl --user list-timers
+[Unit]
+Description=Elanel Agent Factory — run FOREMAN on a schedule
+
+[Timer]
+OnCalendar=*-*-* 02:00:00
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

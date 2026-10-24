@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-bench/app.py — BENCH v2.4 (rev7, 2026-10-24 00:15 PDT) — reason needs_svg ("needs cut file"), Hov asks for a flat re-render on purpose
+bench/app.py — BENCH v2.9 (rev9, 2026-10-24 05:30 PDT) — concept reasons (steer SCOUT) separate from design reasons (steer FORGE/LENS); score scale served to the page
 Elanel Agent Factory — the screen you work at.
 
 Serves the queue files as JSON and accepts your decisions. Agents never depend
@@ -48,6 +48,16 @@ REASONS = {   # code -> (group, label). FORGE maps codes to actions; LENS learns
     "wrong_subject": ("fit", "wrong subject"), "needs_svg": ("fit", "needs cut file (svg)"),
     "idea": ("plus", "the idea"), "lettering": ("plus", "the lettering"), "subject": ("plus", "the subject"),
     "attitude": ("plus", "the attitude"), "composition_good": ("plus", "the composition"), "color_good": ("plus", "the color"),
+}
+CONCEPT_REASONS = {   # for keywords on the Approve page; these steer SCOUT, not FORGE
+    "know_buyer": ("plus", "I know this buyer"), "my_line": ("plus", "my product line"), "low_competition": ("plus", "low competition"),
+    "big_market": ("plus", "big market"), "seasonal": ("plus", "seasonal, now"), "can_press": ("plus", "I can press this"),
+    "generic": ("minus", "too generic"), "tm_risk": ("minus", "trademark risk"), "not_my_niche": ("minus", "not my niche"),
+    "price_low": ("minus", "price too low"), "saturated": ("minus", "saturated"), "cant_produce": ("minus", "can't produce it"),
+}
+SCALE = {   # calibrated on the 2026-10-24 run of 16 keywords; re-cut after a few hundred
+    "opportunity": {"formula": "median favorites/day x 1000 / ln(supply)", "bands": [["weak", 0, 0.5], ["modest", 0.5, 1.5], ["solid", 1.5, 3], ["strong", 3, 6], ["hot", 6, None]]},
+    "demand": {"formula": "top-quartile favorites/day x 1000", "bands": [["weak", 0, 100], ["modest", 100, 250], ["solid", 250, 500], ["strong", 500, 1000], ["hot", 1000, None]]},
 }
 
 (OUT / "designs").mkdir(parents=True, exist_ok=True)
@@ -100,6 +110,8 @@ def designs_page():
 @app.get("/api/concepts")
 def concepts():
     data = read_json(QUEUE / "01-concepts.json", {"generated": None, "queue": []})
+    data["reasons"] = CONCEPT_REASONS
+    data["scale"] = SCALE
     return data
 
 
@@ -116,6 +128,9 @@ def decide(d: Decision):
         raise HTTPException(400, f"status must be one of {sorted(VALID)}")
     if d.status == "hov_star":
         d.status = "approved"
+    bad = [r for r in d.reasons if r not in CONCEPT_REASONS]
+    if bad:
+        raise HTTPException(400, f"unknown concept reasons {bad}")
     p = QUEUE / "01-concepts.json"
     data = read_json(p, None)
     if data is None:
@@ -223,7 +238,7 @@ def floor():
 
     # services (best effort; systemd user units may not exist yet)
     services = {}
-    for unit in ("llama-server", "comfyui", "bench"):
+    for unit in ("llama-server", "comfyui", "bench", "foreman.timer"):
         try:
             r = subprocess.run(["systemctl", "--user", "is-active", unit], capture_output=True, text=True, timeout=3)
             services[unit] = r.stdout.strip() or "unknown"
@@ -247,6 +262,12 @@ def floor():
         "services": services,
         "log_tail": tail,
     }
+
+
+@app.get("/api/report")
+def report():
+    p = OUT / "reports" / "latest.md"
+    return {"text": p.read_text() if p.exists() else "", "mtime": datetime.fromtimestamp(p.stat().st_mtime).isoformat(timespec="minutes") if p.exists() else None}
 
 
 @app.get("/api/health")

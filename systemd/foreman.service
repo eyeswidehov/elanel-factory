@@ -1,0 +1,11 @@
+# foreman.service — Elanel Agent Factory — rev1 — 2026-10-24 05:20 PDT
+# One FOREMAN cycle. Started by foreman.timer; can also be run by hand: systemctl --user start foreman
+[Unit]
+Description=Elanel Agent Factory — FOREMAN nightly cycle
+After=network.target llama-server.service comfyui.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/elanel-factory
+ExecStart=%h/elanel-factory/.venv/bin/python %h/elanel-factory/agents/foreman.py run
+TimeoutStartSec=4h
