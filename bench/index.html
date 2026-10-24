@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BENCH</title>
-<!-- BENCH v2.9 — rev14 — 2026-10-24 05:30 PDT — concept reasons of their own; score scale on the Approve page; band labels on cards. rev13 05:20 PDT — Floor shows FOREMAN's latest report. rev12 03:30 PDT — LENS score + flags on design cards; variants sorted by score within a concept. rev11 02:50 PDT — opportunity + demand on concept cards, sort chips. rev10 02:30 PDT — niche + status filters on Approve and Designs. rev9 00:15 PDT — 'png only' note on cards; needs_svg chip. rev8 07:50 PDT — shows STUDIO files (svg / print png) on approved design cards. rev7 06:10 PDT — Reject saves at once (reasons optional); only Fix waits for a reason. rev6 06:20 PDT — Elanel Agent Factory — decision model: Approve / Fix / Reject + reason chips + note; Star removed; rubric on the page -->
+<!-- BENCH v2.10 — rev15 — 2026-10-24 14:30 PDT — default view is "to decide" on both pages: decided, superseded and failed cards are hidden until you pick another status chip; a card you are deciding stays until its panel closes. rev14 05:30 PDT — concept reasons of their own; score scale on the Approve page; band labels on cards. rev13 05:20 PDT — Floor shows FOREMAN's latest report. rev12 03:30 PDT — LENS score + flags on design cards; variants sorted by score within a concept. rev11 02:50 PDT — opportunity + demand on concept cards, sort chips. rev10 02:30 PDT — niche + status filters on Approve and Designs. rev9 00:15 PDT — 'png only' note on cards; needs_svg chip. rev8 07:50 PDT — shows STUDIO files (svg / print png) on approved design cards. rev7 06:10 PDT — Reject saves at once (reasons optional); only Fix waits for a reason. rev6 06:20 PDT — Elanel Agent Factory — decision model: Approve / Fix / Reject + reason chips + note; Star removed; rubric on the page -->
 <style>
   :root{
     --bg:#0f0b16; --panel:#19122a; --line:#2b2140; --ink:#efeaf7; --quiet:#a79cc0;
@@ -120,21 +120,25 @@ const meta = document.getElementById('meta');
 
 // ---------------------------------------------------------------- Approve
 let items = [], sel = 0;
-let allItems = [], fNiche = 'all', fStatus = 'all', sortBy = 'opportunity';
+let allItems = [], fNiche = 'all', fStatus = 'todo', sortBy = 'opportunity';
+const TODO = new Set(['pending_lens', 'pending_trademark']);
+const HIDDEN = new Set(['superseded', 'render_failed']);           // only under 'all'
+function statusOk(st){ return fStatus==='todo' ? TODO.has(st) : fStatus==='all' ? true : st===fStatus; }
+function statusLabel(n){ return n==='todo' ? 'to decide' : n==='hov_rejected' ? 'rejected' : n.replace('_',' '); }
 let CREASONS = {}, SCALE = null;
 
 function filterBar(list, nicheOf, statusOf, onChange){
   const niches = ['all', ...new Set(list.map(nicheOf))];
-  const statuses = ['all', ...new Set(list.map(statusOf))];
+  const statuses = ['todo', ...[...new Set(list.map(statusOf))].filter(x => !TODO.has(x) && !HIDDEN.has(x)), 'all'];
   return `<div class="filters"><span class="lbl">niche</span>${niches.map(n=>`<span class="fchip ${fNiche===n?'on':''}" onclick="${onChange}('niche','${esc(n)}')">${esc(n)}</span>`).join('')}
-    <span class="lbl" style="margin-left:12px">status</span>${statuses.map(n=>`<span class="fchip ${fStatus===n?'on':''}" onclick="${onChange}('status','${esc(n)}')">${esc(n.replace('_',' '))}</span>`).join('')}
+    <span class="lbl" style="margin-left:12px">status</span>${statuses.map(n=>`<span class="fchip ${fStatus===n?'on':''}" onclick="${onChange}('status','${esc(n)}')">${esc(statusLabel(n))}</span>`).join('')}
     ${onChange==='setFilter' ? `<span class="lbl" style="margin-left:12px">sort</span><span class="fchip ${sortBy==='opportunity'?'on':''}" onclick="setSort('opportunity')">opportunity</span><span class="fchip ${sortBy==='demand'?'on':''}" onclick="setSort('demand')">demand</span>` : ''}
-    <span class="lbl" style="margin-left:auto">${list.length} shown</span></div>`;
+    <span class="lbl" style="margin-left:auto">${onChange==='setFilter' ? items.length : dflat.length} of ${list.length} shown</span></div>`;
 }
 function setSort(k){ sortBy = k; sel = 0; applyFilter(); renderApprove(); }
 function setFilter(kind, val){ if(kind==='niche') fNiche = val; else fStatus = val; sel = 0; applyFilter(); renderApprove(); }
 function applyFilter(){
-  items = allItems.filter(c => (fNiche==='all' || (c.niche||'default')===fNiche) && (fStatus==='all' || cstatus(c)===fStatus));
+  items = allItems.filter(c => (fNiche==='all' || (c.niche||'default')===fNiche) && (statusOk(cstatus(c)) || c._panel));
   items.sort((a,b) => ((b[sortBy] ?? 0) - (a[sortBy] ?? 0)));
 }
 
@@ -152,7 +156,7 @@ function renderApprove(){
     <span class="kbd">A</span>approve <span class="kbd">R</span>reject
     <span class="kbd">U</span>undo to pending · reasons are optional here; they steer SCOUT</p>` +
     scaleHtml() + filterBar(allItems, c=>c.niche||'default', cstatus, 'setFilter') + `<div class="grid" id="grid"></div>`;
-  if(!items.length){ document.getElementById('grid').innerHTML = '<div class="empty">nothing matches this filter</div>'; return; }
+  if(!items.length){ document.getElementById('grid').innerHTML = `<div class="empty">${fStatus==='todo' ? 'nothing left to decide — pick another status chip to see decided concepts' : 'nothing matches this filter'}</div>`; return; }
   const g = document.getElementById('grid');
   items.forEach((c,i)=>{
     const el = document.createElement('div');
@@ -221,7 +225,7 @@ function setDFilter(kind, val){ if(kind==='niche') fNiche = val; else fStatus = 
 function applyDFilter(){
   const ls = v => (v.lens && v.lens.score != null) ? v.lens.score : -1;
   dgroups = dAll.filter(g => fNiche==='all' || (g.niche||'default')===fNiche)
-                .map(g => ({...g, variants: (g.variants||[]).filter(v => fStatus==='all' || v.status===fStatus).sort((a,b)=>ls(b)-ls(a))}))
+                .map(g => ({...g, variants: (g.variants||[]).filter(v => statusOk(v.status) || v._panel).sort((a,b)=>ls(b)-ls(a))}))
                 .filter(g => g.variants.length);
   dflat = []; dgroups.forEach(g => g.variants.forEach(v => dflat.push({g, v})));
 }
@@ -243,7 +247,7 @@ function renderDesigns(){
     <span class="kbd">A</span>approve <span class="kbd">F</span>fix <span class="kbd">R</span>reject
     <span class="kbd">U</span>undo <span class="kbd">Z</span>zoom <span class="kbd">1-9</span>reasons <span class="kbd">Enter</span>done · Approve and Reject save at once; Fix saves when you pick a reason</p>
     ${rubricHtml()}` + filterBar(allV, x=>x.g.niche||'default', x=>x.v.status, 'setDFilter') +
-    (dflat.length ? '' : '<div class="empty">nothing matches this filter</div>') +
+    (dflat.length ? '' : `<div class="empty">${fStatus==='todo' ? 'nothing left to decide — pick another status chip to see decided designs' : 'nothing matches this filter'}</div>`) +
     dgroups.map(g => `<div class="dgroup"><h2>${esc(g.keyword)} <span class="meta" style="color:var(--quiet);font-weight:400;font-size:13px">· ${g.digital ? 'digital' : 'physical'} · ${esc(g.niche||'default')}</span></h2>
       <p class="sum">${esc(g.concept_summary||'')}</p>
       <div class="dgrid">${(g.variants||[]).map(v => { const i = idx++; return designCard(g, v, i); }).join('')}</div></div>`).join('');
@@ -305,7 +309,7 @@ function reasonsLine(o){
 }
 
 function objFor(kind, i){ return kind==='c' ? items[i] : (dflat[i] && dflat[i].v); }
-function rerender(kind){ kind==='c' ? renderApprove() : renderDesigns(); }
+function rerender(kind){ if(kind==='c'){ applyFilter(); renderApprove(); } else { applyDFilter(); renderDesigns(); } }   // re-filter: a decided card leaves the 'to decide' view
 
 async function saveDecision(kind, i){
   const o = objFor(kind, i); if(!o) return;
@@ -326,7 +330,9 @@ function setNote(kind, i, v){ const o = objFor(kind, i); o._note = v; clearTimeo
 function closePanel(kind, i){
   const o = objFor(kind, i); saveDecision(kind, i).then(()=>{
     o._panel = null;
-    if(kind==='c'){ if(sel < items.length-1) sel++; } else { if(dsel < dflat.length-1) dsel++; }
+    const stays = kind==='c' ? statusOk(cstatus(o)) : statusOk(o.status);   // under 'to decide' the card leaves and the next one slides into its slot
+    if(stays){ if(kind==='c'){ if(sel < items.length-1) sel++; } else { if(dsel < dflat.length-1) dsel++; } }
+    else { if(kind==='c'){ sel = Math.min(sel, Math.max(0, items.length-2)); } else { dsel = Math.min(dsel, Math.max(0, dflat.length-2)); } }
     rerender(kind);
   });
 }
