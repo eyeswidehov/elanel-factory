@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """
-herald-rev3-2026-10-24.py
+herald-rev4-2026-10-24.py
 Elanel Agent Factory — HERALD (Agent 7: publish + watch)
 Created: 2026-10-22 03:05 PDT  (rev1)
+rev4 2026-10-24 05:25 PDT — unattended-safe: one listing failing (physical with no shipping profile, an Etsy 4xx,
+  a missing file) is recorded as failed in 07-published.json with the reason and the run CONTINUES to the next
+  listing. Physical listings are skipped up front with "PRESS not built" until the physical path exists.
+  A failed listing is retried on the next run.
 rev3 2026-10-24 01:25 PDT — Etsy rejected rev2's file names (rule from the 400: 3-70 chars, letters, numbers,
   hyphens, underscores, periods). Names are now a 40-char slug + suffix, capped at 70. The draft is recorded in
   07-published.json the moment it is created (complete=false) and a half-finished draft is RESUMED on the next run
@@ -311,11 +315,31 @@ def do_publish(limit: int | None):
     def save():
         pub["generated"] = datetime.now().isoformat(timespec="minutes"); pub_path.write_text(json.dumps(pub, indent=2))
 
+    skipped = failed = 0
     with client() as c:
         for L in todo:
             price = L.get("price_target") or 4.99
             files = L["files"]; slug = slugify(L["title"])
+            if not L.get("digital", True):
+                print(f"  {L['variant_id']}\n    SKIP physical listing: PRESS / shipping profile not built yet"); skipped += 1; continue
             rec = by_variant.get(L["variant_id"])
+            if rec and rec.get("failed"):
+                rec.pop("failed", None); rec.pop("error", None)   # retry
+            try:
+                publish_one(c, shop_id, L, price, files, slug, rec, pub, by_variant, save)
+            except Exception as e:
+                failed += 1
+                rec = by_variant.get(L["variant_id"]) or {"variant_id": L["variant_id"], "concept_id": L["concept_id"], "marketplaces": ["etsy"], "complete": False}
+                rec["failed"] = True; rec["error"] = f"{type(e).__name__}: {str(e)[:300]}"; rec["failed_at"] = datetime.now().isoformat(timespec="seconds")
+                if rec not in pub["published"]: pub["published"].append(rec)
+                by_variant[L["variant_id"]] = rec; save()
+                print(f"    FAILED (will retry next run): {rec['error'][:200]}")
+    print(f"done — {len(todo) - skipped - failed} draft(s) complete, {skipped} skipped (physical), {failed} failed. Shop Manager > Listings > Drafts. Nothing was activated.")
+
+
+def publish_one(c, shop_id, L, price, files, slug, rec, pub, by_variant, save):
+    if True:
+        if True:
             if rec and rec.get("listing_id"):
                 print(f"  {L['variant_id']}\n    resuming draft {rec['listing_id']} ({len(rec.get('images', []))} images, {len(rec.get('files', []))} files already up)")
             else:
@@ -353,7 +377,6 @@ def do_publish(limit: int | None):
                 print(f"    file {rank}: {name} ({size/1048576:.1f} MB) -> {fr.get('listing_file_id')}"); rank += 1
             rec["complete"] = True; save()
             print(f"    {rec.get('url')}")
-    print(f"done — {len(todo)} draft(s) with images and files. Shop Manager > Listings > Drafts. Nothing was activated.")
 
 
 # ---------------------------------------------------------------- stats
