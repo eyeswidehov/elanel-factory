@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """
-lens-rev1-2026-10-24.py
+lens-rev2-2026-10-24.py
 Elanel Agent Factory — LENS (Agent 4: quality gate)
 Created: 2026-10-24 03:10 PDT  (rev1)
+rev2 2026-10-24 05:00 PDT — first run on 56 real renders: OCR cannot read arched/curved text (every emblem came back
+  empty) and rev1 called that a FAIL. An empty read is now "unsure" (Hov looks); a wrong read stays a fail.
 
 LENS checks every FORGE render against the two hard gates of the review rubric and gives it a 0-100 score so
 BENCH can show Hov the likely winners first and the obvious rejects last. LENS never decides. It annotates.
@@ -90,7 +92,7 @@ def check_text(path: Path, lines: list[str]) -> dict:
         return out
     expected = norm(" ".join(lines)); got = norm(" ".join(found))
     if not got:
-        out["gate"] = "fail"; out["flags"].append("text_missing"); out["match"] = 0; return out
+        out["gate"] = "unsure"; out["flags"].append("text_unreadable"); out["match"] = None; return out   # arched/script type; not evidence of a defect
     match = fuzz.ratio(expected, got)
     out["match"] = round(match)
     # a word split across fragments: "cow" + "girl" where "cowgirl" expected
@@ -113,7 +115,7 @@ def check_text(path: Path, lines: list[str]) -> dict:
         out["flags"].append("punctuation")
     if "broken_word" in out["flags"] or "text_duplicated" in out["flags"] or match < UNSURE:
         out["gate"] = "fail"
-        if match < UNSURE and "text_missing" not in out["flags"]: out["flags"].append("text_mismatch")
+        if match < UNSURE: out["flags"].append("text_mismatch")
     elif match < PASS or stray:
         out["gate"] = "unsure"
     return out
