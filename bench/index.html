@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BENCH</title>
-<!-- BENCH v2.5 — rev10 — 2026-10-24 02:30 PDT — niche + status filters on Approve and Designs. rev9 00:15 PDT — 'png only' note on cards; needs_svg chip. rev8 07:50 PDT — shows STUDIO files (svg / print png) on approved design cards. rev7 06:10 PDT — Reject saves at once (reasons optional); only Fix waits for a reason. rev6 06:20 PDT — Elanel Agent Factory — decision model: Approve / Fix / Reject + reason chips + note; Star removed; rubric on the page -->
+<!-- BENCH v2.6 — rev11 — 2026-10-24 02:50 PDT — opportunity + demand on concept cards, sort chips. rev10 02:30 PDT — niche + status filters on Approve and Designs. rev9 00:15 PDT — 'png only' note on cards; needs_svg chip. rev8 07:50 PDT — shows STUDIO files (svg / print png) on approved design cards. rev7 06:10 PDT — Reject saves at once (reasons optional); only Fix waits for a reason. rev6 06:20 PDT — Elanel Agent Factory — decision model: Approve / Fix / Reject + reason chips + note; Star removed; rubric on the page -->
 <style>
   :root{
     --bg:#0f0b16; --panel:#19122a; --line:#2b2140; --ink:#efeaf7; --quiet:#a79cc0;
@@ -31,7 +31,9 @@
   .card h3{margin:0 0 6px;font-size:16px;line-height:1.3}
   .row{display:flex;gap:10px;flex-wrap:wrap;color:var(--quiet);font-size:13px;margin:4px 0}
   .row b{color:var(--ink);font-weight:600}
-  .opp{position:absolute;top:12px;right:12px;font:700 20px ui-monospace,monospace;color:var(--peridot)}
+  .opp{position:absolute;top:12px;right:12px;font:700 18px ui-monospace,monospace;color:var(--peridot);text-align:right;line-height:1.15}
+  .opp small{display:block;font:11px system-ui,sans-serif;color:var(--quiet);letter-spacing:.04em}
+  .opp .dem{color:var(--gold)}
   .tags{margin-top:8px;display:flex;flex-wrap:wrap;gap:4px}
   .tag{font-size:11px;color:var(--quiet);border:1px solid var(--line);border-radius:999px;padding:1px 8px}
   .status{margin-top:10px;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
@@ -116,17 +118,22 @@ const meta = document.getElementById('meta');
 
 // ---------------------------------------------------------------- Approve
 let items = [], sel = 0;
-let allItems = [], fNiche = 'all', fStatus = 'all';
+let allItems = [], fNiche = 'all', fStatus = 'all', sortBy = 'opportunity';
 
 function filterBar(list, nicheOf, statusOf, onChange){
   const niches = ['all', ...new Set(list.map(nicheOf))];
   const statuses = ['all', ...new Set(list.map(statusOf))];
   return `<div class="filters"><span class="lbl">niche</span>${niches.map(n=>`<span class="fchip ${fNiche===n?'on':''}" onclick="${onChange}('niche','${esc(n)}')">${esc(n)}</span>`).join('')}
     <span class="lbl" style="margin-left:12px">status</span>${statuses.map(n=>`<span class="fchip ${fStatus===n?'on':''}" onclick="${onChange}('status','${esc(n)}')">${esc(n.replace('_',' '))}</span>`).join('')}
+    ${onChange==='setFilter' ? `<span class="lbl" style="margin-left:12px">sort</span><span class="fchip ${sortBy==='opportunity'?'on':''}" onclick="setSort('opportunity')">opportunity</span><span class="fchip ${sortBy==='demand'?'on':''}" onclick="setSort('demand')">demand</span>` : ''}
     <span class="lbl" style="margin-left:auto">${list.length} shown</span></div>`;
 }
+function setSort(k){ sortBy = k; sel = 0; applyFilter(); renderApprove(); }
 function setFilter(kind, val){ if(kind==='niche') fNiche = val; else fStatus = val; sel = 0; applyFilter(); renderApprove(); }
-function applyFilter(){ items = allItems.filter(c => (fNiche==='all' || (c.niche||'default')===fNiche) && (fStatus==='all' || cstatus(c)===fStatus)); }
+function applyFilter(){
+  items = allItems.filter(c => (fNiche==='all' || (c.niche||'default')===fNiche) && (fStatus==='all' || cstatus(c)===fStatus));
+  items.sort((a,b) => ((b[sortBy] ?? 0) - (a[sortBy] ?? 0)));
+}
 
 async function loadConcepts(){
   if(!Object.keys(REASONS).length){ try{ REASONS = (await (await fetch('/api/designs')).json()).reasons || {}; }catch(_){} }
@@ -149,7 +156,7 @@ function renderApprove(){
     el.className = 'card' + (i===sel?' sel':'') + (c.warden && c.warden.flagged ? ' flagged' : '');
     el.dataset.i = i;
     el.innerHTML = `
-      <div class="opp">${(c.opportunity ?? 0).toFixed(2)}</div>
+      <div class="opp"><small>opportunity</small>${(c.opportunity ?? 0).toFixed(2)}<small>demand</small><span class="dem">${c.demand == null ? '—' : c.demand.toFixed(1)}</span></div>
       <h3>${esc(c.keyword)}</h3>
       <div class="row"><span>price <b>${c.price_target ?? '—'}</b></span><span>${c.digital ? 'digital' : 'physical'}</span><span>niche <b>${esc(c.niche||'default')}</b></span></div>
       <div class="tags">${tagsHtml(c)}</div>

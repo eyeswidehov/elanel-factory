@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """
-scout-rev3-2026-10-24.py
+scout-rev4-2026-10-24.py
 Elanel Agent Factory — SCOUT (Agent 1: Demand)
-Created: 2026-10-19 08:00 PDT (rev1)  ·  rev2 2026-10-21 23:10 PDT  ·  rev3 2026-10-24 02:20 PDT
+Created: 2026-10-19 08:00 PDT (rev1)  ·  rev2 2026-10-21 23:10 PDT  ·  rev3 02:20 PDT  ·  rev4 2026-10-24 02:50 PDT
+rev4: TWO SCORES, because Hov chases both small uncontested keywords and big markets.
+  opportunity = median fav/day * 1000 / log(supply)   demand per unit of competition; favors small supply (unchanged)
+  demand      = top-quartile fav/day * 1000            how fast the WINNERS in this keyword earn favorites, supply ignored;
+                                                       physical categories (40k-660k listings, median listing earns nothing)
+                                                       stop reading as zero. BENCH shows both and sorts by either.
 rev3:
   * MERGES into queue/01-concepts.json instead of overwriting it. A keyword already in the queue keeps its
     concept_id, status, decision reasons/note and WARDEN flags; its market numbers and tag bank are refreshed.
@@ -150,11 +155,17 @@ def score_keyword(keyword: str, rows, supply: int):
     tags = Counter(t.lower() for l in rows for t in (l.get("tags") or []))
     fav_velocity = statistics.median(velocities)
     opportunity = fav_velocity * 1000 / max(math.log(supply + 2), 1)
+    vs = sorted(velocities, reverse=True)
+    top_q = vs[: max(1, len(vs) // 4)]                       # top quartile of sampled listings
+    top_velocity = statistics.mean(top_q)
+    demand = top_velocity * 1000
     return {
         "keyword": keyword,
         "supply": supply,
         "sampled": len(rows),
         "fav_velocity": round(fav_velocity, 4),
+        "top_velocity": round(top_velocity, 4),
+        "demand": round(demand, 2),
         "digital_share": round(digital / len(rows), 2),
         "price_median": round(statistics.median(prices), 2) if prices else None,
         "opportunity": round(opportunity, 2),
@@ -212,7 +223,7 @@ def merge_queue(existing: dict, results: list[dict], niche_of: dict, stamp: str,
         if r["opportunity"] < min_opp:
             stats["below_floor"] += 1; continue
         k = r["keyword"].lower()
-        fresh = {"keyword": r["keyword"], "opportunity": r["opportunity"], "supply": r["supply"], "fav_velocity": r["fav_velocity"],
+        fresh = {"keyword": r["keyword"], "opportunity": r["opportunity"], "demand": r["demand"], "supply": r["supply"], "fav_velocity": r["fav_velocity"], "top_velocity": r["top_velocity"],
                  "price_target": r["price_median"], "digital_share": r["digital_share"], "tag_bank": r["tags"],
                  "generic_tags": r.get("generic_tags", []), "round": r["round"], "last_scouted": now}
         c = by_kw.get(k)
@@ -274,7 +285,7 @@ def main():
             if sc:
                 sc["round"] = label; sc["niche"] = niche
                 results.append(sc)
-                print(f"  {sc['opportunity']:8.2f}  supply={supply:>7}  fav/day={sc['fav_velocity']:.3f}  digital={sc['digital_share']:.2f}  {kw}")
+                print(f"  opp {sc['opportunity']:7.2f}  demand {sc['demand']:7.1f}  supply={supply:>7}  digital={sc['digital_share']:.2f}  {kw}")
 
     for niche, kws in seed_sets:
         print(f"\nround 1 [{niche}]: {len(kws)} seeds")
@@ -298,9 +309,9 @@ def main():
     csv_path = OUT / f"demand-{stamp}-{hhmm}.csv"
     with open(csv_path, "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["opportunity", "keyword", "niche", "round", "supply", "fav_velocity", "digital_share", "price_median", "top_tags"])
+        w.writerow(["opportunity", "demand", "keyword", "niche", "round", "supply", "fav_velocity", "top_velocity", "digital_share", "price_median", "top_tags"])
         for r in results:
-            w.writerow([r["opportunity"], r["keyword"], r["niche"], r["round"], r["supply"], r["fav_velocity"],
+            w.writerow([r["opportunity"], r["demand"], r["keyword"], r["niche"], r["round"], r["supply"], r["fav_velocity"], r["top_velocity"],
                         r["digital_share"], r["price_median"], " | ".join(r["tags"][:10])])
 
     json_path = OUT / f"demand-{stamp}-{hhmm}.json"
