@@ -1,9 +1,21 @@
 #!/usr/bin/env python3
 """
-scout-rev2-2026-10-21.py
+scout-rev3-2026-10-24.py
 Elanel Agent Factory — SCOUT (Agent 1: Demand)
-Created: 2026-10-19 08:00 PDT (rev1)  ·  Revised: 2026-10-21 23:10 PDT (rev2)
-rev2: Seller-App auth (keystring:shared_secret), .env in factory root, writes queue/01-concepts.json
+Created: 2026-10-19 08:00 PDT (rev1)  ·  rev2 2026-10-21 23:10 PDT  ·  rev3 2026-10-24 02:20 PDT
+rev3:
+  * MERGES into queue/01-concepts.json instead of overwriting it. A keyword already in the queue keeps its
+    concept_id, status, decision reasons/note and WARDEN flags; its market numbers and tag bank are refreshed.
+    New keywords get new ids. Nothing Hov decided is ever lost by scouting again.
+  * SEED FOLDERS: --seeds seeds/hardgoods.txt  -> niche "hardgoods" on every concept it produces.
+    --seeds seeds/  runs every .txt in the folder. seeds.txt (old) -> niche "default".
+  * SUPPLY FLOOR (--min-supply, default 20): a keyword with fewer live listings than this is skipped; one lucky
+    listing with 1 favorite/day would otherwise top the board.
+  * TAG BANK CLEANING: tags that appear across most keywords in the run ("digital download", "instant download",
+    "commercial use") are generic; they are kept aside as generic_tags and left out of tag_bank so FORGE and
+    SCRIBE get the tags that define the niche.
+  * Etsy caps offset+limit at 100 on /listings/active; --top is capped to 100 (rev2 patch, now in code).
+  * out/demand-<date>-<HHMM>.csv/json so same-day runs don't overwrite each other.
 
 Reads live Etsy marketplace data through the official Open API v3 (api-key only,
 no OAuth, no scraping) and scores niches by demand vs. supply. Output is a ranked
@@ -19,8 +31,10 @@ What it measures per seed keyword:
 
 Usage:
   ETSY_KEYSTRING and ETSY_SHARED_SECRET in ~/elanel-factory/.env  (Seller App auth = keystring:secret)
-  python3 agents/scout.py --seeds seeds.txt
-  python3 agents/scout.py --seeds seeds.txt --top 100 --expand 2
+  python3 agents/scout.py --seeds seeds/digital.txt
+  python3 agents/scout.py --seeds seeds/ --expand 2        # every file in the folder, with tag snowball
+  python3 agents/scout.py --seeds seeds/hardgoods.txt --min-supply 50
+  python3 agents/scout.py --seeds seeds/digital.txt --dry-run   # score and print, do not touch the queue
 
   seeds.txt = one keyword phrase per line, e.g.
       dtf transfer ready to press
@@ -96,6 +110,7 @@ def ping(s: requests.Session):
 def search(s: requests.Session, keyword: str, limit: int):
     """Top listings by Etsy's own relevance score, plus total match count."""
     rows, offset, total = [], 0, None
+    limit = min(limit, 100)          # Etsy: offset + limit must be <= 100 on /listings/active
     while len(rows) < limit and offset < 100:
         page = min(100, limit - len(rows))
         r = s.get(f"{API}/listings/active",
@@ -154,72 +169,155 @@ def score_keyword(keyword: str, rows, supply: int):
 
 
 # ---------------------------------------------------------------- main
+def load_seed_files(arg: str) -> list[tuple[str, list[str]]]:
+    """[(niche, [keywords])]. A folder = every .txt in it; a file = one niche named after the file."""
+    p = Path(arg)
+    files = sorted(p.glob("*.txt")) if p.is_dir() else [p]
+    if not files:
+        sys.exit(f"no seed files in {p}")
+    out = []
+    for f in files:
+        if not f.exists():
+            sys.exit(f"seed file not found: {f}")
+        niche = "default" if f.stem == "seeds" else f.stem.lower()
+        kws = [ln.strip() for ln in f.read_text().splitlines() if ln.strip() and not ln.startswith("#")]
+        out.append((niche, kws))
+    return out
+
+
+def clean_tag_banks(results: list[dict], share: float = 0.6) -> list[str]:
+    """Tags present in >= share of all keyword tag banks are generic: pulled out of tag_bank into generic_tags."""
+    if len(results) < 3:
+        return []
+    counts = Counter(t for r in results for t in set(r["tags"]))
+    generic = {t for t, n in counts.items() if n / len(results) >= share}
+    for r in results:
+        kw = r["keyword"].lower()
+        r["generic_tags"] = [t for t in r["tags"] if t in generic]
+        r["tags"] = [t for t in r["tags"] if t not in generic and t != kw]
+    return sorted(generic)
+
+
+KEEP_ON_MERGE = ("concept_id", "status", "reasons", "note", "decided_at", "warden", "niche")
+
+
+def merge_queue(existing: dict, results: list[dict], niche_of: dict, stamp: str, min_opp: float) -> tuple[dict, dict]:
+    """Merge scored keywords into the queue. Decided concepts keep everything Hov and WARDEN wrote."""
+    by_kw = {c["keyword"].lower(): c for c in existing.get("queue", [])}
+    today = [c["concept_id"] for c in existing.get("queue", []) if c["concept_id"].startswith(stamp + "-")]
+    n = max([int(c.split("-")[-1]) for c in today] + [0])
+    stats = {"new": 0, "refreshed": 0, "kept_decided": 0, "below_floor": 0}
+    now = datetime.now().isoformat(timespec="minutes")
+    for r in results:
+        if r["opportunity"] < min_opp:
+            stats["below_floor"] += 1; continue
+        k = r["keyword"].lower()
+        fresh = {"keyword": r["keyword"], "opportunity": r["opportunity"], "supply": r["supply"], "fav_velocity": r["fav_velocity"],
+                 "price_target": r["price_median"], "digital_share": r["digital_share"], "tag_bank": r["tags"],
+                 "generic_tags": r.get("generic_tags", []), "round": r["round"], "last_scouted": now}
+        c = by_kw.get(k)
+        if c:
+            decided = c.get("status") not in (None, "pending_trademark")
+            # refresh market numbers; union the tag bank (old first, keep order); never touch decisions
+            old_tags = c.get("tag_bank") or []
+            fresh["tag_bank"] = old_tags + [t for t in r["tags"] if t not in old_tags]
+            fresh["tag_bank"] = fresh["tag_bank"][:40]
+            for key in KEEP_ON_MERGE:
+                if key in c: fresh[key] = c[key]
+            if decided:
+                fresh["digital"] = c.get("digital", r["digital_share"] >= 0.5); stats["kept_decided"] += 1
+            else:
+                fresh["digital"] = r["digital_share"] >= 0.5; stats["refreshed"] += 1
+            if "first_scouted" in c: fresh["first_scouted"] = c["first_scouted"]
+            c.clear(); c.update(fresh)
+        else:
+            n += 1
+            fresh.update({"concept_id": f"{stamp}-{n:03d}", "digital": r["digital_share"] >= 0.5,
+                          "niche": niche_of.get(k, "default"), "status": "pending_trademark", "first_scouted": now})
+            existing.setdefault("queue", []).append(fresh); by_kw[k] = fresh; stats["new"] += 1
+    existing["queue"].sort(key=lambda c: -(c.get("opportunity") or 0))
+    existing["generated"] = now
+    return existing, stats
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--seeds", required=True, help="text file, one keyword per line")
-    ap.add_argument("--top", type=int, default=100, help="listings sampled per keyword (max 200)")
+    ap.add_argument("--seeds", required=True, help="a seed file (niche = file name) or a folder of seed files")
+    ap.add_argument("--top", type=int, default=100, help="listings sampled per keyword (Etsy caps at 100)")
     ap.add_argument("--expand", type=int, default=0, help="snowball: score top N tags from each strong seed")
     ap.add_argument("--min-opportunity", type=float, default=0.0, help="floor for the concept queue")
+    ap.add_argument("--min-supply", type=int, default=20, help="skip keywords with fewer live listings than this")
+    ap.add_argument("--dry-run", action="store_true", help="score and print only; do not write the queue")
     args = ap.parse_args()
 
     key = load_key()
     s = session(key)
     ping(s)
 
-    seeds = [ln.strip() for ln in Path(args.seeds).read_text().splitlines() if ln.strip() and not ln.startswith("#")]
+    seed_sets = load_seed_files(args.seeds)
     OUT.mkdir(exist_ok=True); QUEUE.mkdir(exist_ok=True)
     stamp = datetime.now().strftime("%Y-%m-%d")
+    hhmm = datetime.now().strftime("%H%M")
 
-    results, seen = [], set()
+    results, seen, niche_of = [], set(), {}
 
-    def run_round(keywords, label):
+    def run_round(keywords, label, niche):
         for kw in keywords:
             k = kw.lower()
             if k in seen:
                 continue
-            seen.add(k)
-            rows, supply = search(s, kw, min(args.top, 100))
+            seen.add(k); niche_of[k] = niche
+            rows, supply = search(s, kw, args.top)
+            if supply < args.min_supply:
+                print(f"  {'skip':>8}  supply={supply:>7}  below floor {args.min_supply}  {kw}"); continue
             sc = score_keyword(kw, rows, supply)
             if sc:
-                sc["round"] = label
+                sc["round"] = label; sc["niche"] = niche
                 results.append(sc)
                 print(f"  {sc['opportunity']:8.2f}  supply={supply:>7}  fav/day={sc['fav_velocity']:.3f}  digital={sc['digital_share']:.2f}  {kw}")
 
-    print(f"\nround 1: {len(seeds)} seeds")
-    run_round(seeds, "seed")
+    for niche, kws in seed_sets:
+        print(f"\nround 1 [{niche}]: {len(kws)} seeds")
+        run_round(kws, "seed", niche)
 
     if args.expand:
         strong = sorted(results, key=lambda x: x["opportunity"], reverse=True)[: max(3, len(results) // 3)]
         expansions = []
         for r in strong:
-            expansions += [t for t in r["tags"][: args.expand] if t not in seen]
+            expansions += [(t, r["niche"]) for t in r["tags"][: args.expand] if t not in seen]
         print(f"\nround 2 (expand): {len(expansions)} tag-derived keywords")
-        run_round(expansions, "expand")
+        for t, niche in expansions:
+            run_round([t], "expand", niche)
 
     results.sort(key=lambda x: x["opportunity"], reverse=True)
+    generic = clean_tag_banks(results)
+    if generic:
+        print(f"\ngeneric tags set aside (in {int(0.6*100)}%+ of keywords): {', '.join(generic[:12])}{' ...' if len(generic) > 12 else ''}")
 
     # ---- write
-    csv_path = OUT / f"demand-{stamp}.csv"
+    csv_path = OUT / f"demand-{stamp}-{hhmm}.csv"
     with open(csv_path, "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["opportunity", "keyword", "round", "supply", "fav_velocity", "digital_share", "price_median", "top_tags"])
+        w.writerow(["opportunity", "keyword", "niche", "round", "supply", "fav_velocity", "digital_share", "price_median", "top_tags"])
         for r in results:
-            w.writerow([r["opportunity"], r["keyword"], r["round"], r["supply"], r["fav_velocity"],
+            w.writerow([r["opportunity"], r["keyword"], r["niche"], r["round"], r["supply"], r["fav_velocity"],
                         r["digital_share"], r["price_median"], " | ".join(r["tags"][:10])])
 
-    json_path = OUT / f"demand-{stamp}.json"
+    json_path = OUT / f"demand-{stamp}-{hhmm}.json"
     json_path.write_text(json.dumps({"generated": datetime.now().isoformat(timespec="minutes"), "results": results}, indent=2))
 
-    queue = [
-        {"concept_id": f"{stamp}-{i:03d}", "keyword": r["keyword"], "opportunity": r["opportunity"],
-         "price_target": r["price_median"], "digital": r["digital_share"] >= 0.5, "tag_bank": r["tags"],
-         "niche": "default", "status": "pending_trademark"}
-        for i, r in enumerate(results, 1) if r["opportunity"] >= args.min_opportunity
-    ]
-    q_path = QUEUE / "01-concepts.json"
-    q_path.write_text(json.dumps({"generated": datetime.now().isoformat(timespec="minutes"), "queue": queue}, indent=2))
+    if args.dry_run:
+        print(f"\ndry run: wrote {csv_path} and {json_path}; queue untouched ({len(results)} keywords scored)"); return
 
-    print(f"\nwrote {csv_path}, {json_path}, {q_path}  ({len(results)} keywords, {len(queue)} queued)")
+    q_path = QUEUE / "01-concepts.json"
+    existing = json.loads(q_path.read_text()) if q_path.exists() else {"generated": None, "queue": []}
+    before = len(existing.get("queue", []))
+    merged, stats = merge_queue(existing, results, niche_of, stamp, args.min_opportunity)
+    tmp = q_path.with_suffix(".tmp"); tmp.write_text(json.dumps(merged, indent=2)); tmp.replace(q_path)
+
+    print(f"\nwrote {csv_path}, {json_path}")
+    print(f"queue: {before} -> {len(merged['queue'])} concepts  (+{stats['new']} new, {stats['refreshed']} refreshed, {stats['kept_decided']} decided & kept, {stats['below_floor']} below opportunity floor)")
+    print("next: python3 agents/warden.py   (flags the new ones), then BENCH /")
     print("Read opportunity as demand-per-unit-of-competition. High supply + low fav_velocity = saturated; skip.")
 
 

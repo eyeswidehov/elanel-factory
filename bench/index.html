@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BENCH</title>
-<!-- BENCH v2.4 — rev9 — 2026-10-24 00:15 PDT — 'png only' note on cards; needs_svg chip. rev8 07:50 PDT — shows STUDIO files (svg / print png) on approved design cards. rev7 06:10 PDT — Reject saves at once (reasons optional); only Fix waits for a reason. rev6 06:20 PDT — Elanel Agent Factory — decision model: Approve / Fix / Reject + reason chips + note; Star removed; rubric on the page -->
+<!-- BENCH v2.5 — rev10 — 2026-10-24 02:30 PDT — niche + status filters on Approve and Designs. rev9 00:15 PDT — 'png only' note on cards; needs_svg chip. rev8 07:50 PDT — shows STUDIO files (svg / print png) on approved design cards. rev7 06:10 PDT — Reject saves at once (reasons optional); only Fix waits for a reason. rev6 06:20 PDT — Elanel Agent Factory — decision model: Approve / Fix / Reject + reason chips + note; Star removed; rubric on the page -->
 <style>
   :root{
     --bg:#0f0b16; --panel:#19122a; --line:#2b2140; --ink:#efeaf7; --quiet:#a79cc0;
@@ -21,6 +21,10 @@
   main{padding:16px;max-width:1100px;margin:0 auto}
   .kbd{display:inline-block;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:0 7px;font:12px ui-monospace,monospace;color:var(--quiet);margin-right:6px}
   .help{color:var(--quiet);font-size:13px;margin:0 0 14px}
+  .filters{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px;align-items:center}
+  .filters .lbl{color:var(--quiet);font-size:12px;margin-right:4px}
+  .fchip{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;cursor:pointer;color:var(--quiet)}
+  .fchip.on{border-color:var(--peridot);color:var(--peridot)}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;position:relative;outline:2px solid transparent;transition:outline .1s}
   .card.sel{outline-color:var(--purple)}
@@ -112,20 +116,33 @@ const meta = document.getElementById('meta');
 
 // ---------------------------------------------------------------- Approve
 let items = [], sel = 0;
+let allItems = [], fNiche = 'all', fStatus = 'all';
+
+function filterBar(list, nicheOf, statusOf, onChange){
+  const niches = ['all', ...new Set(list.map(nicheOf))];
+  const statuses = ['all', ...new Set(list.map(statusOf))];
+  return `<div class="filters"><span class="lbl">niche</span>${niches.map(n=>`<span class="fchip ${fNiche===n?'on':''}" onclick="${onChange}('niche','${esc(n)}')">${esc(n)}</span>`).join('')}
+    <span class="lbl" style="margin-left:12px">status</span>${statuses.map(n=>`<span class="fchip ${fStatus===n?'on':''}" onclick="${onChange}('status','${esc(n)}')">${esc(n.replace('_',' '))}</span>`).join('')}
+    <span class="lbl" style="margin-left:auto">${list.length} shown</span></div>`;
+}
+function setFilter(kind, val){ if(kind==='niche') fNiche = val; else fStatus = val; sel = 0; applyFilter(); renderApprove(); }
+function applyFilter(){ items = allItems.filter(c => (fNiche==='all' || (c.niche||'default')===fNiche) && (fStatus==='all' || cstatus(c)===fStatus)); }
 
 async function loadConcepts(){
   if(!Object.keys(REASONS).length){ try{ REASONS = (await (await fetch('/api/designs')).json()).reasons || {}; }catch(_){} }
   const r = await fetch('/api/concepts'); const d = await r.json();
-  items = d.queue || [];
-  meta.textContent = d.generated ? `SCOUT run ${d.generated} · ${items.length} concepts` : 'no SCOUT run yet';
+  allItems = d.queue || []; applyFilter();
+  meta.textContent = d.generated ? `SCOUT run ${d.generated} · ${allItems.length} concepts` : 'no SCOUT run yet';
   renderApprove();
 }
 
 function renderApprove(){
-  if(!items.length){ main.innerHTML = '<div class="empty">queue/01-concepts.json is empty. Run SCOUT.</div>'; return; }
+  if(!allItems.length){ main.innerHTML = '<div class="empty">queue/01-concepts.json is empty. Run SCOUT.</div>'; return; }
   main.innerHTML = `<p class="help"><span class="kbd">←</span><span class="kbd">→</span>move
     <span class="kbd">A</span>approve <span class="kbd">R</span>reject
-    <span class="kbd">U</span>undo to pending · reasons are optional here; they steer SCOUT</p><div class="grid" id="grid"></div>`;
+    <span class="kbd">U</span>undo to pending · reasons are optional here; they steer SCOUT</p>` +
+    filterBar(allItems, c=>c.niche||'default', cstatus, 'setFilter') + `<div class="grid" id="grid"></div>`;
+  if(!items.length){ document.getElementById('grid').innerHTML = '<div class="empty">nothing matches this filter</div>'; return; }
   const g = document.getElementById('grid');
   items.forEach((c,i)=>{
     const el = document.createElement('div');
@@ -177,24 +194,33 @@ document.addEventListener('keydown', e=>{
 });
 
 // ---------------------------------------------------------------- Designs (FORGE output)
-let dgroups = [], dflat = [], dsel = 0;
+let dgroups = [], dflat = [], dsel = 0, dAll = [];
+function setDFilter(kind, val){ if(kind==='niche') fNiche = val; else fStatus = val; dsel = 0; applyDFilter(); renderDesigns(); }
+function applyDFilter(){
+  dgroups = dAll.filter(g => fNiche==='all' || (g.niche||'default')===fNiche)
+                .map(g => ({...g, variants: (g.variants||[]).filter(v => fStatus==='all' || v.status===fStatus)}))
+                .filter(g => g.variants.length);
+  dflat = []; dgroups.forEach(g => g.variants.forEach(v => dflat.push({g, v})));
+}
 
 async function loadDesigns(){
   const r = await fetch('/api/designs'); const d = await r.json();
   REASONS = d.reasons || {};
-  dgroups = d.designs || [];
-  dflat = []; dgroups.forEach(g => (g.variants||[]).forEach(v => dflat.push({g, v})));
-  meta.textContent = d.generated ? `FORGE run ${d.generated} · ${dflat.length} designs in ${dgroups.length} concepts` : 'no FORGE run yet';
+  dAll = d.designs || []; applyDFilter();
+  const total = dAll.reduce((n,g)=>n+(g.variants||[]).length, 0);
+  meta.textContent = d.generated ? `FORGE run ${d.generated} · ${total} designs in ${dAll.length} concepts` : 'no FORGE run yet';
   renderDesigns();
 }
 
 function renderDesigns(){
-  if(!dflat.length){ main.innerHTML = '<div class="empty">queue/03-designs.json is empty. Approve concepts, then: forge.py brief → stop llama-server → forge.py render.</div>'; return; }
+  if(!dAll.length){ main.innerHTML = '<div class="empty">queue/03-designs.json is empty. Approve concepts, then: forge.py brief → stop llama-server → forge.py render.</div>'; return; }
   let idx = 0;
+  const allV = dAll.flatMap(g => (g.variants||[]).map(v => ({g, v})));
   main.innerHTML = `<p class="help"><span class="kbd">←</span><span class="kbd">→</span>move
     <span class="kbd">A</span>approve <span class="kbd">F</span>fix <span class="kbd">R</span>reject
     <span class="kbd">U</span>undo <span class="kbd">Z</span>zoom <span class="kbd">1-9</span>reasons <span class="kbd">Enter</span>done · Approve and Reject save at once; Fix saves when you pick a reason</p>
-    ${rubricHtml()}` +
+    ${rubricHtml()}` + filterBar(allV, x=>x.g.niche||'default', x=>x.v.status, 'setDFilter') +
+    (dflat.length ? '' : '<div class="empty">nothing matches this filter</div>') +
     dgroups.map(g => `<div class="dgroup"><h2>${esc(g.keyword)} <span class="meta" style="color:var(--quiet);font-weight:400;font-size:13px">· ${g.digital ? 'digital' : 'physical'} · ${esc(g.niche||'default')}</span></h2>
       <p class="sum">${esc(g.concept_summary||'')}</p>
       <div class="dgrid">${(g.variants||[]).map(v => { const i = idx++; return designCard(g, v, i); }).join('')}</div></div>`).join('');

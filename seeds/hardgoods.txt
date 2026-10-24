@@ -1,0 +1,10 @@
+# seeds/hardgoods.txt — SCOUT seeds, niche "hardgoods" (physical, you press it) — rev1 — 2026-10-24 02:35 PDT
+# One phrase per line, as a buyer types it. These produce digital=false concepts; the physical publish path
+# (PRESS, shipping profile) is not built yet, so approve them to build the backlog, they wait until it is.
+
+western graphic tee
+retro cowgirl shirt
+dog mom sweatshirt
+funny gym shirt
+teacher tee
+small business owner shirt

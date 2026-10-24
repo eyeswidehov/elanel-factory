@@ -1,0 +1,15 @@
+# seeds/digital.txt — SCOUT seeds, niche "digital" — rev1 — 2026-10-24 02:35 PDT
+# One phrase per line, written the way a BUYER types it into Etsy search. Lines starting with # are ignored.
+# Never delete a line you've tried; comment it out so you can see what's been run.
+# This is a starter list. Replace it with your own; your taste in what to chase beats mine.
+
+western boutique svg bundle
+sublimation png bundle
+teacher appreciation svg
+mama of boys svg
+nurse life png
+retro sunshine svg
+funny dog mom png
+coffee lover svg bundle
+fall porch sign svg
+softball mom png
