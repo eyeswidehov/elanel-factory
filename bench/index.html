@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BENCH</title>
-<!-- BENCH v2.2 — rev8 — 2026-10-23 07:50 PDT — shows STUDIO files (svg / print png) on approved design cards. rev7 06:10 PDT — Reject saves at once (reasons optional); only Fix waits for a reason. rev6 06:20 PDT — Elanel Agent Factory — decision model: Approve / Fix / Reject + reason chips + note; Star removed; rubric on the page -->
+<!-- BENCH v2.4 — rev9 — 2026-10-24 00:15 PDT — 'png only' note on cards; needs_svg chip. rev8 07:50 PDT — shows STUDIO files (svg / print png) on approved design cards. rev7 06:10 PDT — Reject saves at once (reasons optional); only Fix waits for a reason. rev6 06:20 PDT — Elanel Agent Factory — decision model: Approve / Fix / Reject + reason chips + note; Star removed; rubric on the page -->
 <style>
   :root{
     --bg:#0f0b16; --panel:#19122a; --line:#2b2140; --ink:#efeaf7; --quiet:#a79cc0;
@@ -213,7 +213,7 @@ function designCard(g, v, i){
       <div class="meta">${v.width||'?'}×${v.height||'?'} · seed ${v.seed ?? '—'} · ${v.render_seconds ?? '—'}s</div>
       <div class="status ${esc(v.status)}">${esc(String(v.status||'').replace('_',' '))}${v.fix_of ? ' · fix of an earlier render' : ''}</div>
       ${reasonsLine(v)}
-      ${v.files ? `<div class="files">files ready: ${v.files.svg ? `<a href="/files/${esc(v.files.svg)}" download>svg</a> · ` : ''}<a href="/files/${esc(v.files.print_png)}" download>png ${v.files.print_px}px</a>${v.files.colors ? ` · ${v.files.colors.length} colors` : ''}</div>` : (v.status==='approved' ? `<div class="files" style="color:var(--quiet)">approved · run studio.py files</div>` : '')}
+      ${v.files ? `<div class="files">files ready: ${v.files.svg ? `<a href="/files/${esc(v.files.svg)}" download>svg</a> · ` : ''}<a href="/files/${esc(v.files.print_png)}" download>png ${v.files.print_px}px</a>${v.files.colors ? ` · ${v.files.colors.length} colors` : ''}${v.files.png_only ? `<div style="color:var(--quiet);margin-top:2px">${esc(v.files.svg_note)}</div>` : ''}</div>` : (v.status==='approved' ? `<div class="files" style="color:var(--quiet)">approved · run studio.py files</div>` : '')}
       ${failed || v.status==='superseded' ? '' : `<div class="btns">
         <button class="${v.status==='approved'?'on':''}" onclick="ddecide(${i},'approved')">Approve</button>
         <button class="fixb ${v.status==='fix'?'on':''}" onclick="ddecide(${i},'fix')">Fix</button>

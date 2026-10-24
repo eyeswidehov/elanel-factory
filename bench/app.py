@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-bench/app.py — BENCH v2.3 (rev6, 2026-10-23 22:50 PDT) — pages served with Cache-Control: no-store (Firefox kept stale copies)
+bench/app.py — BENCH v2.4 (rev7, 2026-10-24 00:15 PDT) — reason needs_svg ("needs cut file"), Hov asks for a flat re-render on purpose
 Elanel Agent Factory — the screen you work at.
 
 Serves the queue files as JSON and accepts your decisions. Agents never depend
@@ -45,7 +45,7 @@ REASONS = {   # code -> (group, label). FORGE maps codes to actions; LENS learns
     "typeface": ("look", "typeface"), "composition": ("look", "composition"), "color": ("look", "color"),
     "too_busy": ("look", "too busy"), "too_plain": ("look", "too plain"),
     "generic": ("fit", "too generic"), "off_brief": ("fit", "off-brief"), "wrong_finish": ("fit", "wrong finish (flat/rich)"),
-    "wrong_subject": ("fit", "wrong subject"),
+    "wrong_subject": ("fit", "wrong subject"), "needs_svg": ("fit", "needs cut file (svg)"),
     "idea": ("plus", "the idea"), "lettering": ("plus", "the lettering"), "subject": ("plus", "the subject"),
     "attitude": ("plus", "the attitude"), "composition_good": ("plus", "the composition"), "color_good": ("plus", "the color"),
 }

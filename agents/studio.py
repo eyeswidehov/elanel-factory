@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """
-studio-rev2-2026-10-23.py
+studio-rev3-2026-10-24.py
 Elanel Agent Factory — STUDIO (Agent 6: print files, later mockups and video)
 Created: 2026-10-23 07:30 PDT  (rev1 — the "files" step only)
+rev3 2026-10-24 00:15 PDT — APPROVE MEANS SELL. rev2 threw approved designs back to FORGE when the SVG trace failed;
+  Hov had approved them as PNG products. Now: PNG files always (transparent + print size); SVG when the trace passes
+  the gate; a failed trace is recorded on the card as "png only" with the reason. Nothing is sent back automatically.
+  If Hov wants the cut file he presses Fix -> "needs cut file (svg)" (reason needs_svg), which triggers FORGE's flat re-render.
 rev2 2026-10-23 22:50 PDT — the cut-file gate. rev1 blessed a 2,452-path trace of a textured render as "ready".
   * a flat trace must come in under PATH_BUDGET paths after a second, coarser pass; otherwise the design is
     NOT ready: it is sent back to FORGE as a Fix (status fix, reason wrong_finish, note "STUDIO: ...") and FORGE
@@ -189,23 +193,25 @@ def make_files(src: Path, dest: Path, finish: str, log) -> dict:
             if paths_c <= PATH_BUDGET and fid_c >= FIDELITY_MIN:
                 break
         good = [c for c in candidates if c[3] <= PATH_BUDGET and c[4] >= FIDELITY_MIN]
-        if not good:
+        if good:
+            _, svg, colors, paths, fid = good[0]
+            out["fidelity"] = round(fid, 3)
+            (dest / "design.svg").write_text(svg)
+            (dest / f"design-{PRINT_PX}.png").write_bytes(rasterize(svg, PRINT_PX))
+            out.update({"svg": rel(dest / "design.svg"), "print_png": rel(dest / f"design-{PRINT_PX}.png"),
+                        "print_px": PRINT_PX, "colors": colors, "paths": len(re.findall(r"<path", svg)), "svg_kb": round(len(svg) / 1024, 1)})
+            log(f"    svg {out['svg_kb']} KB, {out['paths']} paths, {len(colors)} colors {colors}; print png {PRINT_PX}px")
+        else:
+            # no cut file from this render: PNG product only, say why on the card, do NOT send it back
             fine, coarse_ = candidates[0], candidates[-1]
-            (dest / "design-rejected.svg").write_text(fine[1])
-            why = (f"fine trace {fine[3]} paths (budget {PATH_BUDGET}); coarse trace {coarse_[3]} paths but fidelity {coarse_[4]:.2f} < {FIDELITY_MIN} (lost the artwork)"
-                   if coarse_[3] <= PATH_BUDGET else f"trace is {coarse_[3]} paths after simplification (budget {PATH_BUDGET})")
-            out.update({"status": "needs_flat_render", "paths": fine[3], "colors": fine[2], "reason": "STUDIO: " + why + "; render is not flat enough to cut"})
-            log(f"    NOT READY: {out['reason']}")
-            preview(rgba).save(dest / "preview.jpg", quality=88); out["preview"] = rel(dest / "preview.jpg")
-            out["made_at"] = datetime.now().isoformat(timespec="seconds"); out["seconds"] = round(time.time() - t0, 1)
-            return out
-        _, svg, colors, paths, fid = good[0]
-        out["fidelity"] = round(fid, 3)
-        (dest / "design.svg").write_text(svg)
-        (dest / f"design-{PRINT_PX}.png").write_bytes(rasterize(svg, PRINT_PX))
-        out.update({"svg": rel(dest / "design.svg"), "print_png": rel(dest / f"design-{PRINT_PX}.png"),
-                    "print_px": PRINT_PX, "colors": colors, "paths": len(re.findall(r"<path", svg)), "svg_kb": round(len(svg) / 1024, 1)})
-        log(f"    svg {out['svg_kb']} KB, {out['paths']} paths, {len(colors)} colors {colors}; print png {PRINT_PX}px")
+            (dest / "design-trace-attempt.svg").write_text(fine[1])
+            why = (f"trace {fine[3]} paths (budget {PATH_BUDGET}); simplified trace {coarse_[3]} paths but fidelity {coarse_[4]:.2f} < {FIDELITY_MIN}"
+                   if coarse_[3] <= PATH_BUDGET else f"trace {coarse_[3]} paths after simplification (budget {PATH_BUDGET})")
+            up = rgba.resize((rgba.width * 2, rgba.height * 2), Image.LANCZOS)
+            up.save(dest / f"design-{up.width}.png")
+            out.update({"print_png": rel(dest / f"design-{up.width}.png"), "print_px": up.width, "png_only": True,
+                        "svg_note": "png only: " + why + "; press Fix -> 'needs cut file (svg)' for a flatter re-render"})
+            log(f"    PNG ONLY: {out['svg_note']}")
     else:
         up = rgba.resize((rgba.width * 2, rgba.height * 2), Image.LANCZOS)
         up.save(dest / f"design-{up.width}.png")
@@ -249,27 +255,16 @@ def cmd_files(args):
             rec = make_files(OUT / v["file"], FILES / c["concept_id"] / v["variant_id"], finish, log)
             rec.update({"concept_id": c["concept_id"], "variant_id": v["variant_id"], "keyword": c.get("keyword"),
                         "niche": c.get("niche", "default"), "digital": c.get("digital", True)})
-            if rec["status"] == "needs_flat_render":
-                # hand it back to FORGE as a Fix; BENCH shows the reason; forge.py render re-renders flat-first
-                v["status"] = "fix"; v["reasons"] = ["wrong_finish"]; v["note"] = rec["reason"]
-                v["decided_at"] = datetime.now().isoformat(timespec="seconds"); v.pop("fix_state", None); v.pop("files", None)
-                with open(OUT / "design-decisions.jsonl", "a") as f:
-                    f.write(json.dumps({"ts": v["decided_at"], "concept_id": c["concept_id"], "variant_id": v["variant_id"], "name": v.get("name"),
-                                        "status": "fix", "reasons": ["wrong_finish"], "note": rec["reason"], "by": "STUDIO"}) + "\n")
-                fail += 1
-            else:
-                v["files"] = {k: rec[k] for k in ("svg", "print_png", "transparent_png", "preview", "colors", "print_px", "paths") if k in rec}
-                ok += 1
-                log(f"    OK {rec['seconds']}s -> out/files/{c['concept_id']}/{v['variant_id']}/")
+            v["files"] = {k: rec[k] for k in ("svg", "print_png", "transparent_png", "preview", "colors", "print_px", "paths", "png_only", "svg_note") if k in rec}
+            ok += 1
+            log(f"    OK {rec['seconds']}s -> out/files/{c['concept_id']}/{v['variant_id']}/")
             files["files"] = [f for f in files["files"] if f["variant_id"] != v["variant_id"]] + [rec]
         except Exception as e:
             fail += 1; log(f"    FAILED {type(e).__name__}: {str(e)[:300]}")
             files["files"] = [f for f in files["files"] if f["variant_id"] != v["variant_id"]] + [
                 {"concept_id": c["concept_id"], "variant_id": v["variant_id"], "status": "failed", "error": str(e)[:300]}]
         files["generated"] = datetime.now().isoformat(timespec="minutes"); write_json(fp, files); write_json(dp, designs)
-    log(f"done: {ok} ready, {fail} not ready (sent back to FORGE as Fix / failed) -> {fp}")
-    if fail:
-        log("next: systemctl --user stop llama-server && python3 agents/forge.py render   (re-renders the flat ones), then studio.py files again")
+    log(f"done: {ok} ready, {fail} failed -> {fp}")
 
 
 def cmd_test(args):

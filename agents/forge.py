@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-forge-rev4-2026-10-23.py
+forge-rev5-2026-10-24.py
 Elanel Agent Factory — FORGE (Agent 3: design)
 Created: 2026-10-22 23:25 PDT  (rev1)
+rev5 2026-10-24 00:15 PDT — reason needs_svg (Hov asks for a cut file) -> flat_rerender; STUDIO no longer hands back on its own
 rev4 2026-10-23 22:45 PDT — flat finish actually flat:
   * the finish sentence leads the prompt for flat concepts (the model weighted the brief's "denim texture" over a
     "no texture" rule at the tail; Southern Glam rev3 traced to 2,452 paths)
@@ -106,12 +107,14 @@ RESEED_TEXT = {"typo", "broken_word", "text_hidden", "text_duplicated"}
 RESEED_LOOK = {"composition", "color", "too_busy", "too_plain"}
 REBRIEF = {"typeface", "generic", "off_brief", "wrong_subject"}
 FLIP_FINISH = {"wrong_finish"}
+NEEDS_SVG = {"needs_svg"}
 
 
 def fix_action(reasons: list[str], note: str = "") -> str:
     r = set(reasons or [])
+    if r & NEEDS_SVG: return "flat_rerender"                                     # Hov wants the cut file: same idea, flatter
     if r & REBRIEF: return "rebrief"
-    if r & FLIP_FINISH and note.startswith("STUDIO:"): return "flat_rerender"   # STUDIO's gate: same idea, flatter
+    if r & FLIP_FINISH and note.startswith("STUDIO:"): return "flat_rerender"   # legacy STUDIO rev2 hand-backs
     if r & FLIP_FINISH: return "flip_finish"
     if r & RESEED_TEXT: return "reseed_text"
     return "reseed"
