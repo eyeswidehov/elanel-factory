@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-studio-rev4-2026-10-24.py
+studio-rev5-2026-10-24.py
 Elanel Agent Factory — STUDIO (Agent 6: print files, later mockups and video)
 Created: 2026-10-23 07:30 PDT  (rev1 — the "files" step only)
 rev4 2026-10-24 11:30 PDT — REAL UPSCALER for raster print files. RealESRGAN_x4plus (BSD-3, xinntao; the popular
@@ -11,6 +11,9 @@ rev4 2026-10-24 11:30 PDT — REAL UPSCALER for raster print files. RealESRGAN_x
   Output per rich / png-only design: design-upscaled-<W>px.png (4x, transparent, for the press; ~17 in at 300 DPI)
   and design-3600.png (downsampled, transparent, for Etsy digital files). Falls back to 2x Lanczos with a note when
   ComfyUI is unreachable or the model is missing. Runs any time: the upscaler is 64 MB and fits beside llama-server.
+rev5 2026-10-24 11:45 PDT — fix: /object_info reports V3 nodes (UpscaleModelLoader is one) as ["COMBO", {"options": [..]}]
+  and legacy nodes as [[..], {}] (comfy_api/latest/_io.py add_to_dict_v1 vs server.py node_info). rev4 read element 0
+  and saw the word "COMBO", so every design fell back to Lanczos on the real box. Both shapes parsed now.
 rev3 2026-10-24 00:15 PDT — APPROVE MEANS SELL. rev2 threw approved designs back to FORGE when the SVG trace failed;
   Hov had approved them as PNG products. Now: PNG files always (transparent + print size); SVG when the trace passes
   the gate; a failed trace is recorded on the card as "png only" with the reason. Nothing is sent back automatically.
@@ -175,7 +178,8 @@ def comfy_upscale(rgba: Image.Image, stem: str, log, timeout=300) -> Image.Image
     try:
         import httpx
         r = httpx.get(f"{COMFY_URL}/object_info/UpscaleModelLoader", timeout=5); r.raise_for_status()
-        models = r.json()["UpscaleModelLoader"]["input"]["required"]["model_name"][0]
+        spec = r.json()["UpscaleModelLoader"]["input"]["required"]["model_name"]
+        models = spec[1].get("options", []) if isinstance(spec[0], str) else spec[0]   # V3 ["COMBO",{options}] | legacy [[..],{}]
         if UPSCALE_MODEL not in models:
             log(f"    upscale: {UPSCALE_MODEL} not in ComfyUI's upscale_models {models[:3]}; using Lanczos"); return None
         flat = Image.new("RGB", rgba.size, "white"); flat.paste(rgba, mask=rgba.split()[3])
