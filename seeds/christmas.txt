@@ -1,0 +1,120 @@
+# seeds/christmas.txt — SCOUT seeds, niche "christmas" — rev5 — 2026-11-01 13:25 PST (was rev4)
+# rev5: pruned from the dry run 2026-11-01 12:57 (37 seeds + expand). Keep = opp >= 1.5 and demand >= 100, or demand >= 300; supply over 300k with low opp = a search term (dead).
+# rev4: rebuilt with elanel-niche-builder rev2: taste lines, phrase bank, digital-first anchors. rev3 backup in out/.
+# One keyword per line, the way a BUYER types it into Etsy search. Lines starting with # are ignored.
+# File name = niche label. digital/physical is decided by SCOUT from live listings, not by this file.
+# Text on these designs comes from seeds/phrases/christmas-phrases.txt.
+# Seasonal (rev3 rule, kept): physical designs made this year are inventory for Oct 2027; only digital can sell in 2026.
+#   Comment this whole file out on Dec 20; FOREMAN re-scouts when a seed file changes.
+# One niche on purpose: Christmas phrases (Merry and Bright, Naughty or Nice) fit family, funny, teacher, retro and religious
+#   concepts alike. If teacher or nurse Christmas grows, split it out or use list sections (ledger #9).
+# Kept out: the Grinch (Dr. Seuss Enterprises holds GRINCH registrations and sends C&Ds), Rudolph (registered; The Rudolph Co.
+#   sent a C&D over a beer label), character names used as such (Frosty, Charlie Brown, Buddy the Elf, Griswold), full movie
+#   quotes (Elf, Christmas Vacation, Home Alone), All I Want for Christmas Is You (full song title).
+# Peak season: searches peak in December; digital buyers (crafters pressing shirts) buy through about Dec 15.
+#   Listings were due by September; every day now counts, so digital lines first.
+
+# ---------------------------------------------- STYLE TASTE
+# Cozy and festive: script, chalk, groovy retro, varsity, western slab, showcard; mid-century, kitsch retro, farmhouse,
+#   woodcut, coquette bows, layered paper, kawaii, cute animals; wreaths and crests. No tech, neon, fashion or dark drama.
+# Flat-capable: sign_painter_script, seventies_groovy, varsity_arch, western_slab_distressed, victorian_showcard,
+#   mid_century_flat, farmhouse_cottagecore, linocut_woodcut, coquette_bows, paper_cut_layered, kawaii_chibi,
+#   anthropomorphic_animal, hand_drawn_wreath, national_park_crest.
+#@styles prefer: sign_painter_script, chalk_hand_lettered, seventies_groovy, varsity_arch, western_slab_distressed, victorian_showcard, mid_century_flat, kitsch_retro, farmhouse_cottagecore, linocut_woodcut, coquette_bows, paper_cut_layered, kawaii_chibi, anthropomorphic_animal, hand_drawn_wreath, national_park_crest
+#@styles avoid: cybercore_neon, surveillance_hud, brutalist_mono, anime_glow, blueprint_schematic, high_fashion_photoprint, distorted_portrait, tenebrism_spotlight, baroque_drama, graffiti_throwup, frutiger_aero, rave_gradient_blur
+
+# ---------------------------------------------- MEASURED (dry run 2026-11-01 12:57)
+christmas png
+# opp 33.67 demand 7647 supply 732159  (approved concept 2026-10-29-031)
+christmas ornament svg
+# opp 24.44 demand 2458 supply 65280  laser and cricut files (laser log)
+christmas svg
+# opp 16.52 demand 2063 supply 339874  (approved concept 2026-10-24-015)
+christmas door hanger svg
+# opp 9.79 demand 1312 supply 6701  laser files (laser log)
+nativity svg
+# opp 6.95 demand 916 supply 9135
+most likely to christmas svg
+# opp 3.26 demand 350 supply 1231  family set: pack the Most Likely To phrases
+christmas porch sign svg
+# opp 3.07 demand 302 supply 3040  (approved concept 2026-10-24-018)
+christmas 2026 svg
+# opp 2.8 demand 236 supply 3005  year line: refresh every January
+gingerbread svg
+# opp 2.53 demand 539 supply 11972
+christmas clipart
+# opp 2.44 demand 2106 supply 304722  (pack 16)
+merry christmas svg
+# opp 2.36 demand 642 supply 54187  (approved concept 2026-10-29-032)
+christmas gnome svg
+# opp 2.04 demand 237 supply 7055
+christian christmas svg
+# opp 1.58 demand 607 supply 11527
+santa png
+# opp 0.0 demand 5318 supply 182141  kept on demand
+retro christmas png
+# opp 0.9 demand 4038 supply 123357  kept on demand (approved concept 2026-10-24-038)
+christmas clipart bundle
+# opp 0.0 demand 1532 supply 94082  kept on demand (pack 16)
+christmas png bundle
+# opp 0.0 demand 1412 supply 131351  kept on demand (pack 10; approved concept 2026-10-24-041)
+christmas mama png
+# opp 0.0 demand 1071 supply 13237  kept on demand
+first christmas svg
+# opp 1.29 demand 671 supply 6853  kept on demand
+retro christmas svg
+# opp 0.56 demand 511 supply 24025  kept on demand
+coquette christmas png
+# opp 0.54 demand 478 supply 56465  kept on demand
+family christmas png
+# opp 0.93 demand 473 supply 37715  kept on demand
+christmas shirt svg
+# opp 0.4 demand 405 supply 84913  kept on demand
+western christmas png
+# opp 1.15 demand 353 supply 19417  kept on demand
+merry and bright svg
+# opp 0.93 demand 339 supply 6274  kept on demand
+christmas teacher png
+# opp 0.0 demand 328 supply 16834  kept on demand
+christmas porch sign
+# opp 1.33 demand 316 supply 40947  physical, digital 0.31; kept on demand (approved concept 2026-10-24-028): wood signs = laser
+funny christmas sweatshirt
+# opp 0.0 demand 660 supply 256828  physical (2027 stock); kept on demand (approved concept 2026-10-24-047)
+matching family christmas shirts
+# opp 0.0 demand 466 supply 226867  physical (2027 stock); kept on demand (approved concept 2026-10-29-034)
+christmas teacher shirt
+# opp 0.0 demand 355 supply 89497  physical (2027 stock); kept on demand (approved concept 2026-10-29-036)
+
+# --- from expand (measured, added by hand)
+merry christmas png
+# opp 2.88 demand 2095 supply 139587
+most likely to svg
+# opp 2.73 demand 414 supply 1682  tags came from Christmas listings; the line itself is all-season
+christmas sign svg
+# opp 1.31 demand 840 supply 32605  kept on demand; laser and cricut files
+funny christmas svg
+# opp 0.54 demand 322 supply 48135  kept on demand
+
+# ---------------------------------------------- BORDERLINE (commented; real but thin; uncomment to try)
+# christmas sublimation png         # opp 0.21 demand 652 supply 374854: 375k listings, a search term by the rule; Hov's call
+# funny christmas png               # opp 0.00 demand 249 supply 114446
+# christmas tree svg                # opp 0.55 demand 194 supply 49687
+# christmas trucker hat             # opp 0.41 demand 193 supply 43232 (physical, 2027 stock)
+# nurse christmas png               # opp 0.23 demand 137 supply 8940
+
+# ---------------------------------------------- PARKED (not this niche)
+# door hanger svg                   # dry run 2026-11-01 12:57: opp 22.87 demand 1968 supply 31296 (from expand): all-season laser/cricut files; a home-decor or laser niche
+
+# ---------------------------------------------- HOV'S
+# (add new keywords here; they get measured on the next dry run)
+
+# ---------------------------------------------- TO TEST (unmeasured)
+
+# ---------------------------------------------- DEAD (commented, with the number that killed it)
+# christmas crewneck                # dry run 2026-11-01 12:57: demand 2362 but supply 378k, opp 0.00: a search term (approved concept 2026-10-29-035: reject in BENCH?)
+# christmas sweatshirt              # dry run 2026-11-01 12:57: opp 0.00 demand 66 supply 1.0M
+# christmas ornament                # dry run 2026-11-01 12:57: supply 2.6M, opp 0.52 (from expand; physical ornaments: laser log)
+# ugly christmas sweater            # 2026-10-29: demand 82 (Hov rejected concept 2026-10-29-033)
+# christmas dog mom shirt           # 2026-10-29: demand 115 (Hov rejected concept 2026-10-29-037)
+# custom ugly christmas sweater     # dry run 2026-10-30 0001: demand 84
+# personalized family christmas shirts# dry run 2026-10-30 0001: demand 64

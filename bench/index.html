@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BENCH</title>
-<!-- BENCH v2.10 — rev15 — 2026-10-24 14:30 PDT — default view is "to decide" on both pages: decided, superseded and failed cards are hidden until you pick another status chip; a card you are deciding stays until its panel closes. rev14 05:30 PDT — concept reasons of their own; score scale on the Approve page; band labels on cards. rev13 05:20 PDT — Floor shows FOREMAN's latest report. rev12 03:30 PDT — LENS score + flags on design cards; variants sorted by score within a concept. rev11 02:50 PDT — opportunity + demand on concept cards, sort chips. rev10 02:30 PDT — niche + status filters on Approve and Designs. rev9 00:15 PDT — 'png only' note on cards; needs_svg chip. rev8 07:50 PDT — shows STUDIO files (svg / print png) on approved design cards. rev7 06:10 PDT — Reject saves at once (reasons optional); only Fix waits for a reason. rev6 06:20 PDT — Elanel Agent Factory — decision model: Approve / Fix / Reject + reason chips + note; Star removed; rubric on the page -->
+<!-- BENCH v2.11 — rev16 — 2026-10-30 20:40 PDT — product badge from catalog (SCOUT rev5 products[]); not-mine cards hidden by default, chip toggles. rev15 — 2026-10-24 14:30 PDT — default view is "to decide" on both pages: decided, superseded and failed cards are hidden until you pick another status chip; a card you are deciding stays until its panel closes. rev14 05:30 PDT — concept reasons of their own; score scale on the Approve page; band labels on cards. rev13 05:20 PDT — Floor shows FOREMAN's latest report. rev12 03:30 PDT — LENS score + flags on design cards; variants sorted by score within a concept. rev11 02:50 PDT — opportunity + demand on concept cards, sort chips. rev10 02:30 PDT — niche + status filters on Approve and Designs. rev9 00:15 PDT — 'png only' note on cards; needs_svg chip. rev8 07:50 PDT — shows STUDIO files (svg / print png) on approved design cards. rev7 06:10 PDT — Reject saves at once (reasons optional); only Fix waits for a reason. rev6 06:20 PDT — Elanel Agent Factory — decision model: Approve / Fix / Reject + reason chips + note; Star removed; rubric on the page -->
 <style>
   :root{
     --bg:#0f0b16; --panel:#19122a; --line:#2b2140; --ink:#efeaf7; --quiet:#a79cc0;
@@ -45,6 +45,9 @@
   .tmflag{margin-top:8px;padding:6px 8px;border:1px solid var(--red);border-radius:8px;color:var(--red);font-size:12px;line-height:1.4}
   .tmflag b{letter-spacing:.06em}
   .card.flagged{border-color:var(--red)}
+.pbadge{font-size:11px;padding:1px 6px;border-radius:4px;border:1px solid var(--quiet);cursor:help}
+.pb-no{border-color:var(--red);color:var(--red);font-weight:bold}
+.pb-unk{opacity:.6}
   .tag.hit{color:var(--red);border-color:var(--red)}
   .tag.more{border-style:dashed;cursor:pointer;color:var(--ink)}
   .tag.more:hover{border-color:var(--purple)}
@@ -126,6 +129,13 @@ const HIDDEN = new Set(['superseded', 'render_failed']);           // only under
 function statusOk(st){ return fStatus==='todo' ? TODO.has(st) : fStatus==='all' ? true : st===fStatus; }
 function statusLabel(n){ return n==='todo' ? 'to decide' : n==='hov_rejected' ? 'rejected' : n.replace('_',' '); }
 let CREASONS = {}, SCALE = null;
+let hideNotMine = true;   // rev16: not_mine concepts (catalog says Hov can't make it) hidden unless toggled
+function ptext(c){ const p = c.products || []; const h = p[0];
+  if (!h || h === 'no_catalog') return 'no catalog'; if (h === 'not_mine') return 'NOT MINE'; if (h === 'unclassified') return 'unclassified';
+  return p.length + (p.length === 1 ? ' product' : ' products'); }
+function pclass(c){ const h = (c.products || [])[0]; return h === 'not_mine' ? 'pb-no' : (!h || h === 'unclassified' || h === 'no_catalog') ? 'pb-unk' : 'pb-ok'; }
+function ptitle(c){ const p = c.products || []; return p.length && !['not_mine','unclassified','no_catalog'].includes(p[0]) ? p.join(', ') : 'from catalog/products.yaml keyword_classes'; }
+function toggleNotMine(){ hideNotMine = !hideNotMine; sel = 0; applyFilter(); renderApprove(); }
 
 function filterBar(list, nicheOf, statusOf, onChange){
   const niches = ['all', ...new Set(list.map(nicheOf))];
@@ -133,12 +143,13 @@ function filterBar(list, nicheOf, statusOf, onChange){
   return `<div class="filters"><span class="lbl">niche</span>${niches.map(n=>`<span class="fchip ${fNiche===n?'on':''}" onclick="${onChange}('niche','${esc(n)}')">${esc(n)}</span>`).join('')}
     <span class="lbl" style="margin-left:12px">status</span>${statuses.map(n=>`<span class="fchip ${fStatus===n?'on':''}" onclick="${onChange}('status','${esc(n)}')">${esc(statusLabel(n))}</span>`).join('')}
     ${onChange==='setFilter' ? `<span class="lbl" style="margin-left:12px">sort</span><span class="fchip ${sortBy==='opportunity'?'on':''}" onclick="setSort('opportunity')">opportunity</span><span class="fchip ${sortBy==='demand'?'on':''}" onclick="setSort('demand')">demand</span>` : ''}
+    ${onChange==='setFilter' ? `<span class="lbl" style="margin-left:12px">catalog</span><span class="fchip ${hideNotMine?'on':''}" onclick="toggleNotMine()">hide not-mine</span>` : ''}
     <span class="lbl" style="margin-left:auto">${onChange==='setFilter' ? items.length : dflat.length} of ${list.length} shown</span></div>`;
 }
 function setSort(k){ sortBy = k; sel = 0; applyFilter(); renderApprove(); }
 function setFilter(kind, val){ if(kind==='niche') fNiche = val; else fStatus = val; sel = 0; applyFilter(); renderApprove(); }
 function applyFilter(){
-  items = allItems.filter(c => (fNiche==='all' || (c.niche||'default')===fNiche) && (statusOk(cstatus(c)) || c._panel));
+  items = allItems.filter(c => (fNiche==='all' || (c.niche||'default')===fNiche) && (statusOk(cstatus(c)) || c._panel) && (!hideNotMine || (c.products||[])[0] !== 'not_mine'));
   items.sort((a,b) => ((b[sortBy] ?? 0) - (a[sortBy] ?? 0)));
 }
 
@@ -165,7 +176,7 @@ function renderApprove(){
     el.innerHTML = `
       <div class="opp"><small>opportunity</small>${(c.opportunity ?? 0).toFixed(2)}<span class="band">${band('opportunity', c.opportunity)}</span><small>demand</small><span class="dem">${c.demand == null ? '—' : c.demand.toFixed(1)}</span><span class="band">${c.demand == null ? '' : band('demand', c.demand)}</span></div>
       <h3>${esc(c.keyword)}</h3>
-      <div class="row"><span>price <b>${c.price_target ?? '—'}</b></span><span>${c.digital ? 'digital' : 'physical'}</span><span>niche <b>${esc(c.niche||'default')}</b></span></div>
+      <div class="row"><span>price <b>${c.price_target ?? '—'}</b></span><span>${c.digital ? 'digital' : 'physical'}</span><span class="pbadge ${pclass(c)}" title="${esc(ptitle(c))}">${ptext(c)}</span><span>niche <b>${esc(c.niche||'default')}</b></span></div>
       <div class="tags">${tagsHtml(c)}</div>
       ${c.warden && c.warden.flagged ? `<div class="tmflag"><b>TM FLAG</b> — ${c.warden.hits.map(h=>`'${esc(h.phrase)}' (${esc(h.reason)}) in ${h.found_in==='tag' ? 'tag' : 'keyword'}: <b>${esc(h.text)}</b>`).join('; ')}${c.warden.hits.some(h=>h.found_in==='tag') ? '<br>Flagged tags are stripped before SCRIBE writes the listing.' : ''}</div>` : ''}
       <div class="status ${cstatus(c)}">${cstatus(c).replace('_',' ')}</div>

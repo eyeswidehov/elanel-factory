@@ -1,0 +1,66 @@
+# seeds/bride.txt — SCOUT seeds, niche "bride" — rev2 — 2026-11-01 12:50 PST (was rev1)
+# rev2: pruned from the dry run 2026-11-01 11:59 (5 wedding niches + expand). Keep = opp >= 1.5 and demand >= 100, or demand >= 300.
+# rev1: split out of seeds/wedding.txt rev5 (Hov, 2026-11-01). Built with elanel-niche-builder rev2.
+# One keyword per line, the way a BUYER types it into Etsy search. Lines starting with # are ignored.
+# File name = niche label. digital/physical is decided by SCOUT from live listings, not by this file.
+# Scope: what the BRIDE herself wears or uses (bride, bride to be, future Mrs, Mrs, wifey, just engaged).
+#   Bridal party -> bridal-party.txt; bachelorette -> bachelorette.txt; couple and signage -> wedding.txt.
+# Text on these designs comes from seeds/phrases/bride-phrases.txt.
+# Kept out: song titles (Put a Ring On It, Diamonds Are a
+#   Girl's Best Friend), Bridezilla (TV show), Ring Pop (brand), Disney phrasing.
+# Peak season: ~37% of US engagements happen Nov–Feb, December the top month; weddings peak Jun–Aug about 15 months later.
+#   Bride-to-be and just-engaged listings live by mid-November; Mrs and bride lines sell into spring and summer.
+
+# ---------------------------------------------- STYLE TASTE
+# Romantic and polished: script, luxury serif, deco, showcard, bows, soft florals and grain, lace and laurel; plus one trendy
+#   chrome-bubble lettering. No punk, grunge, military, tech or garage looks.
+# Flat-capable: luxury_typography, sign_painter_script, victorian_showcard, monoline_minimal, art_deco_sunburst,
+#   tattoo_flash_banner, coquette_bows, single_line_drawing, filigree_lace, neoclassical_laurel, hand_drawn_wreath.
+#@styles prefer: luxury_typography, sign_painter_script, victorian_showcard, monoline_minimal, art_deco_sunburst, tattoo_flash_banner, y2k_chrome_bubble, coquette_bows, watercolor_botanical, grainy_blur, ethereal_layered, high_fashion_photoprint, single_line_drawing, filigree_lace, neoclassical_laurel, hand_drawn_wreath
+#@styles avoid: brutalist_mono, military_stencil, gothic_blackletter, punk_cutout, graffiti_throwup, punk_grunge, cybercore_neon, anime_glow, surveillance_hud, motor_club_patch, blueprint_schematic, steampunk_brass
+
+# ---------------------------------------------- MEASURED (dry run 2026-11-01 11:59)
+mrs sweatshirt
+# opp 2.32 demand 3431 supply 27788  digital 0.00
+future mrs sweatshirt
+# opp 1.47 demand 3732 supply 13345  digital 0.00
+bride sweatshirt
+# opp 0.1 demand 2958 supply 45821  physical; kept on demand (approved concept 2026-10-29-012)
+wifey sweatshirt
+# opp 0.1 demand 1826 supply 12535  physical; kept on demand
+mrs hat
+# opp 1.29 demand 705 supply 6180  physical
+bride hat
+# opp 0.51 demand 514 supply 51249  physical; kept on demand (approved concept 2026-10-29-010)
+bride crewneck
+# opp 0.0 demand 485 supply 18950  physical; kept on demand
+just engaged png
+# opp 1.94 demand 105 supply 292
+mrs est svg
+# opp 1.85 demand 195 supply 356
+future mrs svg
+# opp 1.54 demand 134 supply 1313
+
+# ---------------------------------------------- BORDERLINE (commented; real but thin; uncomment to try)
+# bride to be svg                   # opp 1.26 demand 175 supply 17232 (same search as bride svg)
+# bride svg                         # opp 0.62 demand 205 supply 17232
+# engaged sweatshirt                # opp 0.04 demand 191 supply 9648
+# bride to be shirt                 # opp 0.00 demand 178 supply 184132
+# fiance sweatshirt                 # opp 0.17 demand 140 supply 6855
+# bride png                         # opp 0.34 demand 125 supply 21937
+# wifey svg                         # opp 0.94 demand 125 supply 2629
+# bride trucker hat                 # opp 0.25 demand 123 supply 7628
+# just engaged                      # opp 1.07 demand 218 supply 21709 (from expand)
+
+# ---------------------------------------------- HOV'S
+# (add new keywords here; they get measured on the next dry run)
+
+# ---------------------------------------------- TO TEST (unmeasured)
+
+# ---------------------------------------------- DEAD (commented, with the number that killed it)
+# bride svg bundle                  # dry run 2026-11-01 11:59: opp 0.83 demand 99.6 (approved concept 2026-10-29-006: reject in BENCH?)
+# bride 2027 shirt                  # dry run 2026-11-01 11:59: opp 0.00 demand 23
+# engaged svg                       # dry run 2026-11-01 11:59: opp 1.10 demand 72 (from expand)
+# engagement svg                    # dry run 2026-11-01 11:59: opp 0.98 demand 61 (from expand)
+# wifey hoodie                      # dry run 2026-10-29 2329: demand 99
+# personalized bride hat            # dry run 2026-10-30 0001: demand 227 vs bride hat 513; buyers type the product

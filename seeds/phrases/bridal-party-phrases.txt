@@ -1,0 +1,46 @@
+# seeds/phrases/bridal-party-phrases.txt — FORGE text bank — niche "bridal-party" — rev1 — 2026-11-01 12:10 PST
+# One phrase per line, exactly as printed. 48 chars max. No commas or periods. Product words are rejected.
+# Everything above the "# --- mined" line is Hov's and is never changed by the phrase miner.
+# FORGE shows the brief model the first 24 (phrases sharing a word with the keyword first): best lines go at the top.
+# Kept out on purpose: song titles and lyrics; Always a Bridesmaid (also a film title: Hov's call); show names.
+# ---------------------------------------------- roles (the words buyers search and wear)
+Bridesmaid
+Maid of Honor
+Matron of Honor
+Mother of the Bride
+Mother of the Groom
+Flower Girl
+Junior Bridesmaid
+Team Bride
+Bride Tribe
+Bride Squad
+I Do Crew
+Bridal Party
+Bride's Crew
+# ---------------------------------------------- proposals
+Will You Be My Bridesmaid
+Will You Be My Maid of Honor
+Will You Be My Flower Girl
+I Can't Say I Do Without You
+# ---------------------------------------------- buyer language
+Bridesmaid Duty
+Maid of Honor Duties
+Professional Bridesmaid
+Here For the Bride
+Here For the Cake
+Here For the Champagne
+Bride's Best Friend
+Proud Mother of the Bride
+Proud Mother of the Groom
+Getting Ready Crew
+Flower Girl in Training
+# ---------------------------------------------- original (drafts: keep what you like, delete the rest)
+Ride or Bride
+Hair and Makeup Squad
+Bouquet Holder in Chief
+Official Tissue Holder
+Mama of the Bride
+Head Bridesmaid
+Bride's Right Hand
+Team Bride Forever
+# --- mined (the phrase miner writes below this line)

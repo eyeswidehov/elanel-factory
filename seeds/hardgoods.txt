@@ -1,10 +1,35 @@
-# seeds/hardgoods.txt — SCOUT seeds, niche "hardgoods" (physical, you press it) — rev1 — 2026-10-24 02:35 PDT
-# One phrase per line, as a buyer types it. These produce digital=false concepts; the physical publish path
-# (PRESS, shipping profile) is not built yet, so approve them to build the backlog, they wait until it is.
+# seeds/hardgoods.txt — SCOUT seeds, niche "hardgoods" — rev3 — 2026-10-24 21:05 PDT
+# The file name sets only the niche label. digital=True/False comes from SCOUT (digital_share >= 0.5 of
+# live listings, scout.py:243), not from this file. No route field exists in agents/ yet: every
+# digital=False concept is press (forge.py:265); HERALD holds physical drafts until the shipping profile
+# and readiness state exist (herald.py:465).
 
+# --- Hov's phrases (hypotheses). None given yet.
+
+# --- approved, scored 2026-10-24. opp 0.0 = median listing earns nothing; crowded. Active so they refresh.
 western graphic tee
-retro cowgirl shirt
 dog mom sweatshirt
+retro cowgirl shirt
 funny gym shirt
 teacher tee
 small business owner shirt
+
+# --- from top_tags. The demand was on the sweatshirt (dog mom sweatshirt: 1009, hot), not the tee.
+dog mom crewneck
+dog mama sweatshirt
+country girl shirt
+# gym humor shirt   # dry run 2046: demand 37.8
+weightlifting shirt
+# comfort colors tee   # dry run 2046: 2.4M listings, blank brand not a concept
+
+# --- caps. You own a cap press and nothing was seeded for it. My call, not from data.
+western trucker hat
+dog mom hat
+funny dad hat
+
+# --- seasonal physical, my call. Needs listings live by ~Nov 20 with 5–7 day processing (ledger #3).
+# funny christmas sweatshirt   # moved to seeds/christmas.txt 2026-10-29
+# family christmas shirts   # dry run 2046: demand 50.9, supply 377k
+
+# --- rev3 2026-10-30 00:05 PDT: from wedding expand (demand 990, cap press)
+personalized hat

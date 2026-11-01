@@ -1,0 +1,71 @@
+# seeds/wedding.txt — SCOUT seeds, niche "wedding" — rev7 — 2026-11-01 12:50 PST (was rev6)
+# rev7: pruned from the dry run 2026-11-01 11:59 (5 wedding niches + expand). Keep = opp >= 1.5 and demand >= 100, or demand >= 300.
+# rev6: split (Hov, 2026-11-01). This file is now the COUPLE and the DAY: Mr and Mrs, just married, honeymoon, hubby and
+#   wifey, signage. Bride -> bride.txt; bridesmaids, mothers, proposals -> bridal-party.txt; the trip -> bachelorette.txt;
+#   groom's side -> groomsmen.txt. rev5 backup: out/wedding.txt.bak-2026-11-01-1158-pre-split. Built with elanel-niche-builder rev2.
+# One keyword per line, the way a BUYER types it into Etsy search. Lines starting with # are ignored.
+# File name = niche label. digital/physical is decided by SCOUT from live listings, not by this file.
+# Text on these designs comes from seeds/phrases/wedding-phrases.txt.
+# Kept out (legal risk): The Honeymooners (TV show), song titles and lyrics, Disney phrasing. Not Hov's products: physical
+#   signs, robes, cups, boxes (sign TEMPLATES and SVG files are digital and fine).
+# Peak season: weddings Jun–Aug (~42%); signage and template buyers shop 2–6 months ahead, Mr and Mrs and honeymoon tees
+#   4–8 weeks ahead. Listings live by February.
+
+# ---------------------------------------------- STYLE TASTE
+# Elegant and timeless: luxury serif, script, monoline, showcard, deco, tattoo banner for the fun couple tees; line drawing,
+#   watercolor, layered paper (cricut signage), folk florals, etching, japandi; acanthus, wreath, laurel, lace.
+# Flat-capable: luxury_typography, sign_painter_script, monoline_minimal, victorian_showcard, art_deco_sunburst,
+#   tattoo_flash_banner, single_line_drawing, paper_cut_layered, folk_floral_symmetry, japandi_minimal, acanthus_ornament,
+#   hand_drawn_wreath, neoclassical_laurel, filigree_lace.
+#@styles prefer: luxury_typography, sign_painter_script, monoline_minimal, victorian_showcard, art_deco_sunburst, tattoo_flash_banner, single_line_drawing, watercolor_botanical, paper_cut_layered, folk_floral_symmetry, engraved_etching, japandi_minimal, acanthus_ornament, hand_drawn_wreath, neoclassical_laurel, filigree_lace
+#@styles avoid: graffiti_throwup, punk_grunge, punk_cutout, cybercore_neon, anime_glow, surveillance_hud, comic_halftone_pop, nineties_cartoon_cel, die_cut_sticker, kidcore_crayon, military_stencil, motor_club_patch
+
+# ---------------------------------------------- MEASURED (dry run 2026-11-01 11:59)
+mr and mrs svg
+# opp 2.48 demand 186 supply 4762  (approved concept 2026-10-29-001)
+hubby and wifey svg
+# opp 1.87 demand 178 supply 1191
+mr and mrs sweatshirts
+# opp 0.15 demand 1232 supply 7652  physical; kept on demand
+wedding seating chart template
+# opp 0.29 demand 674 supply 28291  digital template, not a FORGE render
+newlywed shirts
+# opp 0.0 demand 521 supply 21475  physical; kept on demand
+honeymoon shirts
+# opp 0.0 demand 504 supply 45230  physical; kept on demand
+just married shirt
+# opp 0.0 demand 504 supply 20183  physical; kept on demand
+wedding welcome sign template
+# opp 0.0 demand 442 supply 56062  digital template (approved concept 2026-10-29-015)
+mr and mrs shirts
+# opp 0.22 demand 430 supply 20588  physical; kept on demand
+wifey hubby hats
+# opp 0.51 demand 362 supply 490  physical
+
+# --- from expand (measured, added by hand)
+cake topper svg
+# opp 2.27 demand 702 supply 21412  files for laser and cricut owners (laser log)
+bride and groom svg
+# opp 1.54 demand 147 supply 5755
+
+# ---------------------------------------------- BORDERLINE (commented; real but thin; uncomment to try)
+# wedding cake topper svg           # opp 1.44 demand 197 supply 2257
+# wedding svg                       # opp 0.81 demand 146 supply 91122 (approved concept 2026-10-29-008)
+# hubby wifey shirts                # opp 0.31 demand 120 supply 9592
+# wedding sign svg                  # opp 0.89 demand 116 supply 13501 (approved concept 2026-10-29-005)
+# wedding png                       # opp 0.62 demand 100 supply 140420
+
+# ---------------------------------------------- LASER (commented; needs the engraver, see investor/laser-demand.csv)
+# wedding cake topper               # dry run 2026-11-01 11:59: opp 10.42 demand 6653 supply 114721 digital 0.00, median $28; 5/5 top listings acrylic/wood. Needs the laser.
+
+# ---------------------------------------------- HOV'S
+# (add new keywords here; they get measured on the next dry run)
+
+# ---------------------------------------------- TO TEST (unmeasured)
+
+# ---------------------------------------------- DEAD (commented, with the number that killed it)
+# unplugged ceremony sign svg       # dry run 2026-11-01 11:59: opp 0.74 demand 70
+# just married svg                  # dry run 2026-11-01 11:59: opp 0.98 demand 66
+# wedding invitation template       # dry run 2026-10-29 2329: 482k listings, opp 0.0
+# custom mr and mrs shirts          # dry run 2026-10-30 0001: demand 157; buyers type the product, not custom
+# custom wedding date shirt         # dry run 2026-10-30 0001: demand 204

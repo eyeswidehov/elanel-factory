@@ -1,0 +1,64 @@
+# seeds/phrases/christmas-phrases.txt — FORGE text bank — niche "christmas" — rev1 — 2026-11-01 13:05 PST
+# One phrase per line, exactly as printed. 48 chars max. No commas or periods. Product words are rejected.
+# Everything above the "# --- mined" line is Hov's and is never changed by the phrase miner.
+# FORGE shows the brief model the first 24 (phrases sharing a word with the keyword first): best lines go at the top.
+# Kept out on purpose: Grinch lines (Dr. Seuss Enterprises enforces GRINCH); Rudolph (registered, C&D history); character
+#   names (Frosty, Charlie Brown, Buddy the Elf, Griswold); full movie quotes (Elf, Christmas Vacation, Home Alone); All I Want
+#   for Christmas Is You. Short carol and song titles (Holly Jolly, Let It Snow, Santa Baby) are IN: common phrases, and
+#   the old carols are public domain.
+# ---------------------------------------------- core (the words buyers search and wear)
+Merry Christmas
+Merry and Bright
+Holly Jolly
+Tis the Season
+Ho Ho Ho
+Naughty or Nice
+Jingle All the Way
+Let It Snow
+Fa La La La La
+Joy to the World
+Christmas Vibes
+Christmas Crew
+Most Wonderful Time
+Merry Everything
+# ---------------------------------------------- family and funny
+Family Christmas 2026
+Our First Christmas
+Baby's First Christmas
+Naughty but Nice
+Nice Until Proven Naughty
+Dear Santa I Can Explain
+Santa's Favorite
+Running on Cookies
+Christmas Calories Don't Count
+Cookies for Santa
+Most Likely To Burn the Cookies
+Most Likely To Be on the Naughty List
+Most Likely To Fall Asleep Before Santa
+Most Likely To Open Presents Early
+Ugly Sweater Champion
+Mama Claus
+Christmas Mama
+Elf Squad
+# ---------------------------------------------- cozy and retro
+Hot Cocoa Season
+Cozy Season
+Sweater Weather
+Santa Baby
+Retro Christmas Vibes
+Meowy Christmas
+Merry Christmas Y'all
+Cowboy Christmas
+# ---------------------------------------------- faith (public domain carols)
+Jesus Is the Reason for the Season
+Oh Come Let Us Adore Him
+Silent Night
+O Holy Night
+Peace on Earth
+Comfort and Joy
+Believe
+# ---------------------------------------------- work
+Teacher of Little Elves
+Nurse Christmas Crew
+Feliz Navidad
+# --- mined (the phrase miner writes below this line)

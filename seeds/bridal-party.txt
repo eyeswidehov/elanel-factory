@@ -1,0 +1,65 @@
+# seeds/bridal-party.txt — SCOUT seeds, niche "bridal-party" — rev2 — 2026-11-01 12:50 PST (was rev1)
+# rev2: pruned from the dry run 2026-11-01 11:59 (5 wedding niches + expand). Keep = opp >= 1.5 and demand >= 100, or demand >= 300.
+# rev1: split out of seeds/wedding.txt rev5 (Hov, 2026-11-01). Built with elanel-niche-builder rev2.
+# One keyword per line, the way a BUYER types it into Etsy search. Lines starting with # are ignored.
+# File name = niche label. digital/physical is decided by SCOUT from live listings, not by this file.
+# Scope: the women around the bride: bridesmaids, maid/matron of honor, mothers of the bride and groom, flower girl, team
+#   bride, proposals. Groom's side -> groomsmen.txt; the party trip -> bachelorette.txt.
+# Text on these designs comes from seeds/phrases/bridal-party-phrases.txt.
+# Kept out (legal risk): song titles and lyrics, show names. Not Hov's products: proposal boxes, gift bags, robes, tumblers.
+# Peak season: proposals to bridesmaids follow engagements (Dec–Mar); getting-ready shirts sell into Apr–Aug weddings.
+
+# ---------------------------------------------- STYLE TASTE
+# Pretty but team-like: script and luxury serif, varsity and pennant for "team bride", groovy and deco, bows, florals,
+#   trinket grids, laurels and wreaths. No punk, grunge, military, tech or garage looks.
+# Flat-capable: luxury_typography, sign_painter_script, varsity_arch, tattoo_flash_banner, art_deco_sunburst, seventies_groovy,
+#   coquette_bows, folk_floral_symmetry, single_line_drawing, sports_pennant_seal, neoclassical_laurel, hand_drawn_wreath, filigree_lace.
+#@styles prefer: luxury_typography, sign_painter_script, varsity_arch, tattoo_flash_banner, art_deco_sunburst, seventies_groovy, coquette_bows, watercolor_botanical, trinket_grid, folk_floral_symmetry, single_line_drawing, sports_pennant_seal, neoclassical_laurel, hand_drawn_wreath, filigree_lace
+#@styles avoid: brutalist_mono, military_stencil, gothic_blackletter, punk_cutout, graffiti_throwup, punk_grunge, cybercore_neon, anime_glow, surveillance_hud, motor_club_patch, blueprint_schematic, steampunk_brass
+
+# ---------------------------------------------- MEASURED (dry run 2026-11-01 11:59)
+bridesmaid proposal
+# opp 49.91 demand 9877 supply 133902  digital 0.13; top listings are proposal boxes, cards, scrunchies, tumblers: needs a product angle (card PNG, tee)
+bridesmaid gifts
+# opp 1.84 demand 2568 supply 1093756  digital 0.00; mega-category (boxes, jewelry). Approved concept 2026-10-29-018
+bridesmaid shirts
+# opp 0.38 demand 1688 supply 95842  physical; kept on demand (approved concept 2026-10-29-013)
+flower girl shirt
+# opp 0.2 demand 387 supply 41215  physical; youth tee
+maid of honor shirt
+# opp 0.03 demand 362 supply 17404  physical; kept on demand
+matron of honor shirt
+# opp 0.32 demand 311 supply 3794  physical
+
+# --- from expand (measured, added by hand)
+junior bridesmaid
+# opp 1.62 demand 667 supply 8869  digital 0.04
+
+# ---------------------------------------------- BORDERLINE (commented; real but thin; uncomment to try)
+# bridal party shirts               # opp 0.04 demand 229 supply 131007
+# team bride shirts                 # opp 0.00 demand 193 supply 24240 (approved concept 2026-10-29-016)
+# mother of the bride shirt         # opp 0.23 demand 158 supply 8302 (Hov rejected concept 2026-10-29-011)
+# maid of honor svg                 # opp 0.82 demand 155 supply 1185
+# junior bridesmaid shirt           # opp 1.38 demand 154 supply 510
+# bridal party svg                  # opp 1.32 demand 146 supply 12971 (approved concept 2026-10-29-003)
+
+# ---------------------------------------------- HOV'S
+# (add new keywords here; they get measured on the next dry run)
+
+# ---------------------------------------------- TO TEST (unmeasured)
+
+# ---------------------------------------------- DEAD (commented, with the number that killed it)
+# bridesmaid proposal svg           # dry run 2026-11-01 11:59: opp 0.67 demand 94 (approved concept 2026-10-29-009: reject in BENCH?)
+# bridesmaid svg                    # dry run 2026-11-01 11:59: opp 0.96 demand 87 (approved concept 2026-10-29-019: reject in BENCH?)
+# maid of honor proposal svg        # dry run 2026-11-01 11:59: opp 0.73 demand 82
+# will you be my bridesmaid svg     # dry run 2026-11-01 11:59: opp 0.74 demand 77
+# bridesmaid sweatshirt             # dry run 2026-11-01 11:59: opp 0.00 demand 71
+# mother of the groom shirt         # dry run 2026-11-01 11:59: opp 0.43 demand 56
+# flower girl svg                   # dry run 2026-11-01 11:59: opp 0.63 demand 51
+# bride tribe shirts                # dry run 2026-11-01 11:59: opp 0.00 demand 38
+# bridesmaid gift                   # dry run 2026-11-01 11:59: supply 1.09M, opp 0.49 (from expand; same search as bridesmaid gifts)
+# bridal shower gift                # dry run 2026-11-01 11:59: supply 684k, opp 0.36 (from expand; search term)
+# bridesmaid gift bag               # dry run 2026-11-01 11:59: demand 2958 but not a product Hov makes (from expand)
+# custom bridal party shirts        # dry run 2026-10-30 0001: demand 46
+# personalized bridesmaid shirts    # dry run 2026-10-30 0001: demand 183; buyers type the product, not personalized
+# bridal party gifts                # 2026-10-29: opp 0.39 (gifts is a mega-category)

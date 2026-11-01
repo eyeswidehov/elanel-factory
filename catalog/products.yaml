@@ -1,0 +1,119 @@
+# catalog/products.yaml — rev3 — 2026-10-30 20:20 PDT — fleece gains sweater; not_mine gains porch sign, decor
+# A sellable product = one garment + a location set + a price band + a route.
+# Bands are [low, high] USD. low = floor at 35% margin from garments.yaml costs with real PillowLA
+# transfer costs (85% nest); high = provisional ceiling until the price_median command is run against
+# the queue. Plus upcharges are grossed up for fees+margin, not raw blank differences.
+# route: press (Hov, in-house) | download | pod.   personalization: optional questions HERALD may add.
+# Sources: bands and upcharges agreed with Hov 2026-10-30 07:40–08:41. [prov] = provisional high.
+
+meta:
+  rev: 1
+  updated: "2026-10-30T08:55:00-07:00"
+  default_processing_days: [5, 7]            # business days, made to order [hov]
+  default_route: press
+  shipping_policy: "US free (built into price); international charged (rates TBD)"   # [hov]
+
+products:
+
+  # ---------------------------------------------------------------- tees
+  cc_front_tee:
+    garment: CC1717
+    locations: [full_front]
+    price: [38, 44]                           # low 38 (validator 08:58: floor 38.15); high 44 [prov]
+    plus_upcharge: {2XL: 3, 3XL: 4}
+    personalization: optional
+
+  cc_front_back_tee:
+    garment: CC1717
+    locations: [full_front, full_back]
+    price: [47, 54]                           # validator: floor 46.50; [prov]
+    plus_upcharge: {2XL: 3, 3XL: 4}
+
+  gildan_front_tee:
+    garment: G64000
+    locations: [full_front]
+    price: [30, 34]                           # low 30 (validator: floor 30.18); high 34 [prov]
+    plus_upcharge: {2XL: 3, 3XL: 5, 4XL: 5, 5XL: 5}   # 3XL+ at +5 = Hov's call (30% on that size)
+    personalization: optional
+
+  gildan_front_back_tee:
+    garment: G64000
+    locations: [full_front, full_back]
+    price: [39, 44]                           # validator: floor 38.53; [prov]
+    plus_upcharge: {2XL: 3, 3XL: 5, 4XL: 5, 5XL: 5}
+
+  youth_front_tee:
+    garment: G64000B
+    locations: [full_front]
+    price: [25, 30]                           # low 25; high 30 [prov]
+    plus_upcharge: {}
+
+  # ---------------------------------------------------------------- crews
+  cc_crew:
+    garment: CC1566
+    locations: [full_front]
+    price: [63, 68]                           # low 63; high 68 [prov]; wedding/gift blank, not a volume blank
+    plus_upcharge: {2XL: 6}
+    personalization: optional
+
+  gildan_crew:
+    garment: G18000
+    locations: [full_front]
+    price: [42, 48]                           # low 42; high 48 = Hov's number
+    plus_upcharge: {2XL: 2, 3XL: 5, 4XL: 5, 5XL: 5}
+    personalization: optional
+
+  gildan_crew_sleeve:
+    garment: G18000
+    locations: [full_front, sleeve]
+    price: [44, 50]                           # +~1 transfer; [prov]
+    plus_upcharge: {2XL: 2, 3XL: 5, 4XL: 5, 5XL: 5}
+
+  youth_crew:
+    garment: G18000B
+    locations: [full_front]
+    price: [35, 40]                           # low 35; high 40 [prov]
+    plus_upcharge: {}
+
+  # ---------------------------------------------------------------- hoodie
+  gildan_hoodie:
+    garment: G18500
+    locations: [full_front]
+    price: [48, 52]                           # low 48; high 52 [prov]. OPEN: buyer-pays shipping on hoodies would drop low to ~40
+    plus_upcharge: {2XL: 6, 3XL: 11, 4XL: 11, 5XL: 11}
+
+  # ---------------------------------------------------------------- caps
+  richardson_trucker:
+    garment: R112
+    locations: [front_panel]
+    price: [27, 35]                           # low 27 (cap costs); high 35 = Hov's number
+    plus_upcharge: {}
+    keyword_lane: "trucker hat, richardson 112"   # buyers name the 112
+
+  otto_foam_trucker:
+    garment: OTTO39165
+    locations: [front_panel]
+    price: [22, 28]                           # low 21 rounded to 22; high 28 [prov]
+    plus_upcharge: {}
+    keyword_lane: "foam trucker hat, mesh back trucker hat"   # buyers name the product, never the brand
+
+  # ---------------------------------------------------------------- digital (unchanged; here so SCOUT maps every concept to something)
+  digital_png:
+    garment: none
+    locations: [full_front]
+    route: download
+    digital: true
+  digital_svg_bundle:
+    garment: none
+    locations: [full_front]
+    route: download
+    digital: true
+
+# ---------------------------------------------------------------- keyword -> product mapping hints for SCOUT
+# A concept is "makeable" if any word in its keyword maps to a product class Hov sells.
+# Everything else (hat as in cowgirl hat, box, card, robe, tumbler, tote) is flagged "not my product" on BENCH.
+keyword_classes:
+  tee:     [shirt, tee, t-shirt, tshirt]
+  fleece:  [sweatshirt, crewneck, crew neck, hoodie, hooded, sweater]
+  cap:     [trucker hat, trucker cap, foam trucker, mesh back, snapback, richardson, "dad hat", hat, cap]
+  not_mine: [cowgirl hat, cowboy hat, felt hat, straw hat, box, card, robe, tumbler, tote, bag, mug, porch sign, decor, koozie, sticker, decal, earring]

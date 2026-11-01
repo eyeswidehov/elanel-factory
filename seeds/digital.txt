@@ -1,15 +1,49 @@
-# seeds/digital.txt — SCOUT seeds, niche "digital" — rev1 — 2026-10-24 02:35 PDT
-# One phrase per line, written the way a BUYER types it into Etsy search. Lines starting with # are ignored.
-# Never delete a line you've tried; comment it out so you can see what's been run.
-# This is a starter list. Replace it with your own; your taste in what to chase beats mine.
+# seeds/digital.txt — SCOUT seeds, niche "digital" — rev3 — 2026-10-24 21:05 PDT
+# One phrase per line, the way a BUYER types it into Etsy search. Lines starting with # are ignored.
+# Active lines are re-scored every run: numbers refresh, decisions are kept (merge). Comment a line out
+# only when its concept is dead (rejected) so it never returns. Run with --expand 2: each strong seed
+# snowballs its top two tags, so this file carries anchors, not the long tail.
 
+# --- Hov's phrases (hypotheses). None given yet. Add here; they run first.
+
+# --- approved, scored under rev4. Active so they refresh.
 western boutique svg bundle
-sublimation png bundle
-teacher appreciation svg
-mama of boys svg
+fall porch sign svg
 nurse life png
+sublimation png bundle
+mama of boys svg
 retro sunshine svg
 funny dog mom png
+teacher appreciation svg
 coffee lover svg bundle
-fall porch sign svg
 softball mom png
+
+# --- approved before rev4 (old seeds.txt), no demand score yet. Here so the next run scores them.
+denim pearls svg
+coffee shop merch design bundle
+cricut svg bundle commercial use
+cafe branding kit
+western glam png
+laser engraving svg files
+dtf design bundle
+streetwear graphic png
+
+# --- from top_tags of solid-or-better concepts, not yet keywords (demand-2026-10-24 csv)
+glam svg bundle
+boutique logo png
+boy mama svg
+# blessed mama svg   # dry run 2046: demand 53.4
+nurse shirt png
+hello fall svg
+# christmas png bundle   # moved to seeds/christmas.txt 2026-10-29
+dog mom svg
+
+# --- seasonal, my call, not from data. Only worth it if digital drafts go live before Nov 20 (ledger #3).
+# christmas porch sign svg   # moved to seeds/christmas.txt
+# retro christmas png   # moved to seeds/christmas.txt
+
+# --- already in the queue awaiting your decision (pending_trademark); not re-seeded until decided
+# commercial use svg
+# gym motivation printable wall art
+# --- dead (hov_rejected). Stays commented.
+# commercial use

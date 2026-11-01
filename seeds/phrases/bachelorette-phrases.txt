@@ -1,0 +1,55 @@
+# seeds/phrases/bachelorette-phrases.txt — FORGE text bank — niche "bachelorette" — rev1 — 2026-11-01 12:10 PST
+# One phrase per line, exactly as printed. 48 chars max. No commas or periods. Product words are rejected.
+# Everything above the "# --- mined" line is Hov's and is never changed by the phrase miner.
+# FORGE shows the brief model the first 24 (phrases sharing a word with the keyword first): best lines go at the top.
+# Kept out on purpose: Drunk in Love (song title); crude lines (Hov's call). Let's Go Girls and Brides Gone Wild added
+#   2026-11-01 12:30 on Hov's call (a three-word lyric is not copyrightable; the GIRLS GONE WILD clothing registration was
+#   cancelled in 2015). Bridechella added 12:35 on Hov's call, knowing Goldenvoice enforces "-chella" names (Filmchella,
+#   Afrochella): if Etsy gets an IP complaint, pull it here first.
+# ---------------------------------------------- core (the words buyers search and wear)
+Let's Go Girls
+Bride Squad
+Bride Tribe
+Bach Club
+Bride
+Babe
+Bride Babe
+Bachelorette
+Bachelorette Weekend
+Bach Weekend
+Last Rodeo
+Last Disco
+Last Fling Before the Ring
+Bride or Die
+# ---------------------------------------------- themes (rodeo, disco, beach, city)
+Final Fiesta
+Last Splash
+Last Bash
+Last Ride
+Disco Bride
+Cowgirl Bride
+Nash Bash
+Let's Get Nauti
+Mermaid Off Duty
+Beach Please
+Sip Sip Hooray
+Sun Sand and a Bride
+# ---------------------------------------------- buyer language
+Here For the Bride
+Party Like a Bride
+Before the Veil
+Bride Vibes
+Final Fling
+Last Hoorah
+Squad Goals
+I Do Crew
+Brides Gone Wild
+Bridechella
+# ---------------------------------------------- original (drafts: keep what you like, delete the rest)
+Veil Yeah
+One Last Rodeo
+Disco Till I Do
+Bride's Last Dance
+Shots Before Vows
+Saddle Up Bride Squad
+# --- mined (the phrase miner writes below this line)

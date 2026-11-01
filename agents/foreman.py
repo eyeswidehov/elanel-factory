@@ -1,8 +1,25 @@
 #!/usr/bin/env python3
 """
-foreman-rev1-2026-10-24.py
+foreman-rev4-2026-10-31.py
 Elanel Agent Factory — FOREMAN (the supervisor)
 Created: 2026-10-24 05:10 PDT  (rev1)
+rev4 2026-10-31 06:45 PDT — SCRIBE moved after STUDIO. It ran in the text window BEFORE files existed, so a design
+  approved today got files tonight and a listing tomorrow night (two nights to an Etsy draft). llama-server is back
+  up after the image window closes, so SCRIBE now runs once, after STUDIO, and HERALD drafts the same night.
+rev3 2026-10-31 06:40 PDT — render cap and dormant awareness (Hov, 06:26: 15 concepts per night):
+  * `forge render` is called with --limit RENDER_LIMIT (default 15, flag --render-limit). 69 concepts were waiting
+    (~550 renders, ~7.7 h); the cap keeps a cycle inside the 8 h budget and the morning queue judgeable. The rest
+    waits for the next night; the report shows what is left.
+  * fix requests with fix_state.status "dormant_prestyle" (tools/dormant_prestyle.py) are not counted as pending,
+    so a night with nothing styled to render does not open the image window for them.
+rev2 2026-10-31 05:50 PDT — three fixes from the 10-29 post-mortem (cycle started 21:24, killed at exactly 01:24 by
+  systemd's TimeoutStartSec=4h; lock left behind; no LENS, no report):
+  * SIGTERM/SIGINT are caught and raised as SystemExit, so `finally` runs: the lock is removed and a report is written
+    that says the cycle was interrupted and at which step. (Python ignores `finally` on a default SIGTERM.)
+  * The lock is PID-aware: a lock whose PID is no longer alive is stale and is replaced, whatever its age. A live PID
+    still refuses. The old "6 hours" rule is gone — it blocked the 10-30 02:00 run behind a dead process.
+  * The report is written from `finally`, so an interrupted or crashed cycle still leaves out/reports/latest.md.
+  systemd/foreman.service rev2 raises TimeoutStartSec to 8h (the 10-29 cycle needed more than 4h for 87 renders).
 
 FOREMAN runs one factory cycle unattended, in the only order the box's memory allows, and writes a report Hov
 reads in the morning. It owns the two windows (llama-server up = text window; llama-server down = image window)
@@ -14,13 +31,13 @@ One cycle:
     1. scout      when --scout, or a seeds/*.txt changed since the last scout, or 7 days passed
     2. warden     flags new concepts                          never blocks
     3. forge brief  briefs for approved concepts + re-briefs for Fix requests that need the LLM
-    4. scribe     listings for approved designs that have files
   IMAGE WINDOW  (llama-server stopped, only if there is something to render)
     5. forge render  new briefs + pending fixes (2 seeds/variant)
        then POST /free to ComfyUI, llama-server back up
   ANY TIME
     6. lens       scores new renders
     7. studio files  files for approved designs
+    7b. scribe    listings for approved designs that now have files (llama-server is up again; rev4)
     8. herald publish  Etsy DRAFTS for ready listings (never activates); --no-publish to skip
     9. herald stats    Sundays only (active listings' views/favorites)
   REPORT        out/reports/foreman-<date>.md  + the same text printed; BENCH Floor shows the latest
@@ -41,6 +58,7 @@ The systemd timer (systemd/foreman.timer) runs `run` on the schedule Hov sets; s
 import argparse
 import json
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -48,6 +66,35 @@ from datetime import datetime
 from pathlib import Path
 
 import httpx
+
+
+class Interrupted(SystemExit):
+    """Raised from the signal handler so `finally` blocks run (lock removed, report written)."""
+    def __init__(self, signame):
+        super().__init__(f"interrupted by {signame}"); self.signame = signame
+
+
+def _on_signal(signum, frame):
+    raise Interrupted(signal.Signals(signum).name)
+
+
+def pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def lock_holder(lock: Path):
+    """(pid or None, alive) for an existing lock file."""
+    try:
+        pid = int(lock.read_text().strip())
+    except Exception:
+        return None, False
+    return pid, pid_alive(pid)
 
 ROOT = Path(__file__).resolve().parent.parent
 AGENTS = ROOT / "agents"
@@ -68,6 +115,7 @@ def load_env():
 load_env()
 STATE = OUT / "foreman-state.json"
 SCOUT_EVERY_DAYS = 7
+RENDER_LIMIT = 15          # rev3: concepts per cycle (Hov, 2026-10-31); 4 variants x 2 seeds x ~50 s ≈ 100 min
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "http://localhost:8080/v1")
 COMFY_URL = os.environ.get("COMFY_URL", "http://localhost:8188").rstrip("/")
 
@@ -176,7 +224,7 @@ def pending_counts():
         "concepts_flagged_pending": sum(1 for c in concepts if c.get("status") == "pending_trademark" and (c.get("warden") or {}).get("flagged")),
         "briefs_unrendered": sum(1 for b in briefs if b.get("status") == "ready" and b.get("briefed_at") not in rendered_briefs),
         "designs_pending": sum(1 for v in variants if v.get("status") == "pending_lens"),
-        "designs_fix": sum(1 for v in variants if v.get("status") == "fix" and not (v.get("fix_state") or {}).get("status") in ("rendered",)),
+        "designs_fix": sum(1 for v in variants if v.get("status") == "fix" and not (v.get("fix_state") or {}).get("status") in ("rendered", "dormant_prestyle")),   # rev3
         "designs_approved_no_files": sum(1 for v in variants if v.get("status") == "approved" and not v.get("files")),
         "listings_ready": sum(1 for l in listings if l.get("status") == "ready" and l.get("variant_id")),
         "listings_parked": sum(1 for l in listings if l.get("status") == "needs_copy"),
@@ -212,14 +260,20 @@ def cmd_status():
 
 # ---------------------------------------------------------------- the cycle
 def cmd_run(args):
-    if LOCK.exists() and time.time() - LOCK.stat().st_mtime < 6 * 3600:
-        sys.exit(f"another FOREMAN cycle is running (lock {LOCK}, {int((time.time()-LOCK.stat().st_mtime)/60)} min old). Delete the lock if it is stale.")
+    if LOCK.exists():
+        pid, alive = lock_holder(LOCK)
+        if alive:
+            sys.exit(f"another FOREMAN cycle is running (pid {pid}, lock {LOCK}, {int((time.time()-LOCK.stat().st_mtime)/60)} min old).")
+        print(f"stale lock from pid {pid} ({int((time.time()-LOCK.stat().st_mtime)/3600)} h old, process gone) — replacing it")
     LOCK.write_text(str(os.getpid()))
+    signal.signal(signal.SIGTERM, _on_signal)      # rev2: systemd stop/timeout -> clean exit through `finally`
+    signal.signal(signal.SIGINT, _on_signal)       #       Ctrl-C the same way
     cy = Cycle(args.dry_run)
     log = cy.log
     before = pending_counts()
     log(f"[{cy.started:%Y-%m-%d %H:%M}] FOREMAN cycle start {'(DRY RUN) ' if args.dry_run else ''}scout={args.scout} render={not args.no_render} publish={not args.no_publish}")
     log(f"  before: {json.dumps(before)}")
+    interrupted = None
     try:
         # ---- text window
         if cy.text_window():
@@ -232,7 +286,6 @@ def cmd_run(args):
                 log(f"  scout not due ({why})")
             cy.agent("warden")
             cy.agent("forge", "brief", needs="llama", summary_tail=2)
-            cy.agent("scribe", needs="llama")
         else:
             cy.steps.append(("text window", "FAILED", 0, "llama-server never came up"))
         # ---- image window
@@ -243,34 +296,57 @@ def cmd_run(args):
         elif not want_render:
             log("\n  nothing to render; image window not opened")
         elif cy.image_window():
-            cy.agent("forge", "render", needs="comfy", summary_tail=2)
+            cy.agent("forge", "render", "--limit", str(args.render_limit), needs="comfy", summary_tail=2)   # rev3: cap per cycle
             cy.close_image_window()
         else:
             cy.steps.append(("image window", "FAILED", 0, "ComfyUI never came up")); cy.text_window()
         # ---- any time
         cy.agent("lens")
         cy.agent("studio", "files")
+        if not cy.text_window():                                   # rev4: llama back up (no-op if it never went down)
+            cy.steps.append(("scribe", "skipped", 0, "llama-server not reachable after the image window"))
+        else:
+            cy.agent("scribe", needs="llama")
         if args.no_publish:
             log("\n  publish skipped (--no-publish)")
         else:
             cy.agent("herald", "publish", summary_tail=1)
         if datetime.now().weekday() == 6:
             cy.agent("herald", "stats")
+    except Interrupted as e:
+        interrupted = e.signame
+        log(f"\n  !! cycle interrupted by {e.signame} at step {len(cy.steps)+1}; writing the report and releasing the lock")
+        if not cy.dry and not llama_up():
+            log("  (image window was open; llama-server left down — start it: systemctl --user start llama-server)")
+    except Exception as e:
+        interrupted = f"{type(e).__name__}: {str(e)[:200]}"
+        log(f"\n  !! cycle crashed: {interrupted}")
     finally:
         LOCK.unlink(missing_ok=True)
-    after = pending_counts()
-    cy.report(before, after, args)
+        try:
+            after = pending_counts()
+            cy.report(before, after, args, interrupted)    # rev2: a report is written even when the cycle did not finish
+        except Exception as e:
+            log(f"  !! could not write the report: {e}")
+    if interrupted:
+        sys.exit(1)
 
 
-def _report(self, before, after, args):
+def _report(self, before, after, args, interrupted=None):
     took = datetime.now() - self.started
     L = []
     L.append(f"# FOREMAN report — {self.started:%Y-%m-%d %H:%M} → {datetime.now():%H:%M}  ({int(took.total_seconds()//60)} min){'  DRY RUN' if self.dry else ''}")
     L.append("")
+    if interrupted:
+        L.append(f"## CYCLE DID NOT FINISH — {interrupted}")
+        L.append(f"Stopped after step {len(self.steps)} of the plan. Steps below are what completed; the pipeline counts are real.")
+        L.append("")
     L.append("## Needs you")
     L.append(f"- **{after['concepts_pending']} concepts** to approve on BENCH ({after['concepts_flagged_pending']} carry a TM flag)")
     L.append(f"- **{after['designs_pending']} designs** to judge ({after['lens_fail']} failed a LENS gate; those sort last)")
     L.append(f"- **{after['drafts_on_etsy']} drafts** on Etsy (Shop Manager → Drafts); nothing was activated")
+    if after["briefs_unrendered"]:
+        L.append(f"- {after['briefs_unrendered']} styled brief(s) still waiting to render (cap {getattr(args, 'render_limit', RENDER_LIMIT)} concepts per night)")
     if after["listings_parked"]:
         L.append(f"- {after['listings_parked']} listings parked (needs_copy): SCRIBE could not write honest copy; see out/scribe log")
     L.append("")
@@ -286,7 +362,7 @@ def _report(self, before, after, args):
         L.append(f"- {label}: {before[k]} → {after[k]}")
     text = "\n".join(L)
     p = REPORTS / f"foreman-{self.started:%Y-%m-%d-%H%M}.md"
-    p.write_text(text + f"\n\n_generated {datetime.now():%Y-%m-%d %H:%M} PDT by FOREMAN rev1_\n")
+    p.write_text(text + f"\n\n_generated {datetime.now():%Y-%m-%d %H:%M} PDT by FOREMAN rev4_\n")
     (REPORTS / "latest.md").write_text(p.read_text())
     self.log("\n" + text)
     self.log(f"\nreport: {p}")
@@ -300,6 +376,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
     r.add_argument("--scout", action="store_true"); r.add_argument("--no-render", action="store_true")
+    r.add_argument("--render-limit", type=int, default=RENDER_LIMIT, help=f"concepts rendered per cycle (default {RENDER_LIMIT}; fixes are extra)")
     r.add_argument("--no-publish", action="store_true"); r.add_argument("--dry-run", action="store_true")
     sub.add_parser("status")
     args = ap.parse_args()

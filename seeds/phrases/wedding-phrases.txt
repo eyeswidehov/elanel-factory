@@ -1,0 +1,44 @@
+# seeds/phrases/wedding-phrases.txt — FORGE text bank — niche "wedding" — rev1 — 2026-11-01 12:10 PST
+# One phrase per line, exactly as printed. 48 chars max. No commas or periods. Product words are rejected.
+# Everything above the "# --- mined" line is Hov's and is never changed by the phrase miner.
+# FORGE shows the brief model the first 24 (phrases sharing a word with the keyword first): best lines go at the top.
+# Kept out on purpose: Honeymooners (TV show); song titles and lyrics; Happily Ever After (Disney uses it heavily).
+# ---------------------------------------------- couple (the words buyers search and wear)
+Mr and Mrs
+Mr & Mrs
+Just Married
+Hubby
+Wifey
+Hubby and Wifey
+Husband and Wife
+Newlyweds
+Honeymoon Mode
+Officially Married
+I Do
+We Do
+We Still Do
+# ---------------------------------------------- signage (day-of)
+Welcome To Our Wedding
+Find Your Seat
+Pick a Seat Not a Side
+Unplugged Ceremony
+Cheers to Love
+Love Is Sweet
+Eat Drink and Be Married
+Two Hearts One Love
+Better Together
+Forever and Always
+# ---------------------------------------------- milestone (year lines: refresh every January)
+Mr and Mrs Est 2026
+Mr and Mrs Est 2027
+Just Married 2026
+Hubby Est 2026
+Wifey Est 2026
+# ---------------------------------------------- original (drafts: keep what you like, delete the rest)
+Til Death Do Us Part
+Just Hitched
+Love Lives Here
+Happily Married
+Married and Thriving
+The Adventure Begins
+# --- mined (the phrase miner writes below this line)

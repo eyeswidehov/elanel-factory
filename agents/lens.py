@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """
-lens-rev2-2026-10-24.py
+lens-rev3-2026-10-31.py
 Elanel Agent Factory — LENS (Agent 4: quality gate)
 Created: 2026-10-24 03:10 PDT  (rev1)
+rev3 2026-10-31 05:30 PDT — race fix: LENS no longer writes 03-designs.json from the copy it loaded at start (a BENCH
+  decision made during the run was reverted when LENS finished; reproduced 05:15). Each variant's "lens" record is
+  merged into a fresh read of the file under a lock (agents/queuefile.py), every 20 images and at the end.
 rev2 2026-10-24 05:00 PDT — first run on 56 real renders: OCR cannot read arched/curved text (every emblem came back
   empty) and rev1 called that a FAIL. An empty read is now "unsure" (Hov looks); a wrong read stays a fail.
 
@@ -45,6 +48,9 @@ from datetime import datetime
 from pathlib import Path
 
 from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from queuefile import DesignsWriter   # agents/queuefile.py (rev3)
 
 ROOT = Path(__file__).resolve().parent.parent
 QUEUE = ROOT / "queue"
@@ -196,6 +202,7 @@ def main():
             for v in b.get("variants", []):
                 briefs[(b["concept_id"], v["name"], b.get("briefed_at"))] = v.get("lines") or []
     n = fails = 0; t0 = time.time()
+    w = DesignsWriter(dp)                       # rev3: merge-write; the in-memory `designs` is read-only from here on
     log(f"[{datetime.now():%Y-%m-%d %H:%M}] LENS: checking renders")
     for c in designs["designs"]:
         for v in c.get("variants", []):
@@ -203,15 +210,20 @@ def main():
                 continue
             lines = v.get("lines") or briefs.get((c["concept_id"], v.get("name"), v.get("brief_at")), [])
             try:
-                v["lens"] = check_variant(OUT / v["file"], lines, v.get("finish") or c.get("finish") or "rich"); n += 1
-                L = v["lens"]; tag = "FAIL" if "fail" in L["gates"].values() else ("?   " if "unsure" in L["gates"].values() else "ok  ")
+                L = check_variant(OUT / v["file"], lines, v.get("finish") or c.get("finish") or "rich"); n += 1
+                tag = "FAIL" if "fail" in L["gates"].values() else ("?   " if "unsure" in L["gates"].values() else "ok  ")
                 if tag == "FAIL": fails += 1
                 log(f"  {tag} {L['score']:3d}  {v['variant_id'][-28:]}  text={L['gates']['text']}({L['match']}) print={L['gates']['print']}  {','.join(L['flags']) or '-'}  ocr={L['ocr'][:3]}")
             except Exception as e:
-                v["lens"] = {"score": None, "error": str(e)[:200], "checked_at": datetime.now().isoformat(timespec="seconds")}
+                L = {"score": None, "error": str(e)[:200], "checked_at": datetime.now().isoformat(timespec="seconds")}
                 log(f"  ERR     {v['variant_id'][-28:]}  {str(e)[:120]}")
-    tmp = dp.with_suffix(".tmp"); tmp.write_text(json.dumps(designs, indent=2)); tmp.replace(dp)
+            w.patch(c["concept_id"], v["variant_id"], lens=L)
+            if n % 20 == 0:
+                w.flush()
+    st = w.flush()
     log(f"done: {n} checked, {fails} gate failures, {time.time()-t0:.0f}s  (LENS never decides; BENCH sorts by score)")
+    if st["missing_variant"]:
+        log(f"  note: {st['missing_variant']} variant(s) vanished from the file during the run; their LENS records were dropped")
 
 
 if __name__ == "__main__":

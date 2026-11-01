@@ -1,0 +1,50 @@
+# seeds/phrases/bride-phrases.txt — FORGE text bank — niche "bride" — rev1 — 2026-11-01 12:10 PST
+# One phrase per line, exactly as printed. 48 chars max. No commas or periods. Product words are rejected.
+# Everything above the "# --- mined" line is Hov's and is never changed by the phrase miner.
+# FORGE shows the brief model the first 24 (phrases sharing a word with the keyword first): best lines go at the top.
+# Kept out on purpose: Put a Ring On It and Diamonds Are a Girl's Best Friend (song titles); Bridezilla (TV show title);
+#   Happily Ever After (Disney uses it heavily). Feyonce and In My Bride Era added 2026-11-01 12:30 on Hov's call (Beyonce's
+#   2016 suit against Feyonce lost its injunction in 2018 and was dropped in 2019).
+# ---------------------------------------------- core (the words buyers search and wear)
+Bride
+Bride To Be
+Future Mrs
+Mrs
+Wifey
+Soon To Be Mrs
+Just Engaged
+Officially Engaged
+I Said Yes
+Fiancee
+# ---------------------------------------------- buyer language
+Feyonce
+In My Bride Era
+Bride Mode
+Bride Vibes
+Bride Life
+Bride Babe
+Bride Club
+Off the Market
+Wifey For Lifey
+Mrs Always Right
+Wife Loading
+Last Name Loading
+New Last Name Who Dis
+Engaged and Obsessed
+Something Blue
+Here Comes the Bride
+# ---------------------------------------------- milestone (year lines: refresh every January)
+Bride 2026
+Bride 2027
+Mrs Est 2026
+Mrs Est 2027
+Future Mrs 2027
+Engaged 2026
+# ---------------------------------------------- original (drafts: keep what you like, delete the rest)
+Forever Starts Now
+Til Death Do Us Party
+She Said Yes
+Veil Ready
+Bride in Bloom
+Mrs in the Making
+# --- mined (the phrase miner writes below this line)

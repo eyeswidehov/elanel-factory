@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """
-studio-rev6-2026-10-24.py
+studio-rev7-2026-10-31.py
 Elanel Agent Factory — STUDIO (Agent 6: print files, later mockups and video)
 Created: 2026-10-23 07:30 PDT  (rev1 — the "files" step only)
+rev7 2026-10-31 05:30 PDT — race fix: the "files" annotation on each variant is merged into a fresh read of
+  03-designs.json under a lock (agents/queuefile.py) instead of rewriting the file from the copy loaded at start.
+  04-files.json is STUDIO's own file and is written as before.
 rev4 2026-10-24 11:30 PDT — REAL UPSCALER for raster print files. RealESRGAN_x4plus (BSD-3, xinntao; the popular
   4x-UltraSharp is CC-BY-NC and cannot touch a product that is sold) through ComfyUI's core nodes, verified in the
   ComfyUI source 2026-10-24: POST /upload/image (multipart "image", subfolder, overwrite) -> LoadImage ->
@@ -67,6 +70,9 @@ from datetime import datetime
 from pathlib import Path
 
 from PIL import Image, ImageDraw
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from queuefile import DesignsWriter   # agents/queuefile.py (rev7)
 
 ROOT = Path(__file__).resolve().parent.parent
 QUEUE = ROOT / "queue"
@@ -276,6 +282,7 @@ def cmd_files(args):
     if not todo:
         log("nothing to do (approve designs in BENCH /designs, or --redo)"); return
     ok = fail = 0
+    w = DesignsWriter(dp)                       # rev7: merge-write into 03-designs.json; `designs` is read-only from here on
     for c, v in todo:
         finish = v.get("finish") or c.get("finish") or "rich"
         log(f"  {v['variant_id']}  {v.get('name')}  finish={finish}")
@@ -283,7 +290,8 @@ def cmd_files(args):
             rec = make_files(OUT / v["file"], FILES / c["concept_id"] / v["variant_id"], finish, log)
             rec.update({"concept_id": c["concept_id"], "variant_id": v["variant_id"], "keyword": c.get("keyword"),
                         "niche": c.get("niche", "default"), "digital": c.get("digital", True)})
-            v["files"] = {k: rec[k] for k in ("svg", "print_png", "transparent_png", "preview", "colors", "print_px", "paths", "png_only", "svg_note", "press_png", "press_px", "upscale") if k in rec}
+            vfiles = {k: rec[k] for k in ("svg", "print_png", "transparent_png", "preview", "colors", "print_px", "paths", "png_only", "svg_note", "press_png", "press_px", "upscale") if k in rec}
+            w.patch(c["concept_id"], v["variant_id"], files=vfiles)
             ok += 1
             log(f"    OK {rec['seconds']}s -> out/files/{c['concept_id']}/{v['variant_id']}/")
             files["files"] = [f for f in files["files"] if f["variant_id"] != v["variant_id"]] + [rec]
@@ -291,7 +299,7 @@ def cmd_files(args):
             fail += 1; log(f"    FAILED {type(e).__name__}: {str(e)[:300]}")
             files["files"] = [f for f in files["files"] if f["variant_id"] != v["variant_id"]] + [
                 {"concept_id": c["concept_id"], "variant_id": v["variant_id"], "status": "failed", "error": str(e)[:300]}]
-        files["generated"] = datetime.now().isoformat(timespec="minutes"); write_json(fp, files); write_json(dp, designs)
+        files["generated"] = datetime.now().isoformat(timespec="minutes"); write_json(fp, files); w.flush()
     log(f"done: {ok} ready, {fail} failed -> {fp}")
 
 

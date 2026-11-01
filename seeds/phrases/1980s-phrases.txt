@@ -1,0 +1,57 @@
+# seeds/phrases/1980s-phrases.txt — FORGE text bank — niche "1980s" — rev1 — 2026-11-01 12:00 PST
+# One phrase per line, exactly as printed. 48 chars max. No commas or periods. Product words are rejected.
+# Everything above the "# --- mined" line is Hov's and is never changed by the phrase miner.
+# FORGE shows the brief model the first 24 (phrases sharing a word with the keyword first): best lines go at the top.
+# Kept out on purpose: song titles and lyrics (Girls Just Wanna Have Fun, Material Girl, Whip It, Word Up); the Valley Girl
+#   song's catchphrases (Gag Me With a Spoon, Grody to the Max, Barf Out); I Love the 80s (VH1 show title); Be Kind Rewind
+#   (film title); movie and show quotes (Wax On Wax Off, Where's the Beef, Who You Gonna Call); console and toy brands.
+# Replaces the seed file that sat here by mistake until 2026-11-01 11:45 (backup in out/).
+# ---------------------------------------------- from Hov (his slogan-like keywords, product words removed)
+Totally Rad
+Totally 80s
+Born in the 80s
+Made in the 80s
+Throwback to the 80s
+Kickin It Old School
+80s Baby 90s Raised Me
+# ---------------------------------------------- buyer language (80s slang)
+Stay Rad
+Like Totally
+Totally Tubular
+Totally Awesome
+Radical
+Gnarly
+Bodacious
+Righteous
+Bogus
+No Duh
+Psych
+Take a Chill Pill
+# ---------------------------------------------- identity / milestone
+80s Kid
+Child of the 80s
+Raised on Cassettes
+80s Mom
+Rad Mom
+Rad Dad
+Gen X
+Latchkey Kid
+Old School Cool
+Rad Since the 80s
+Vintage 1986
+Forty and Totally Rad
+# ---------------------------------------------- original (drafts: keep what you like, delete the rest)
+Neon Never Dies
+Big Hair Don't Care
+Rewind to the 80s
+Stay Neon
+Keep It Rad
+Mixtape Memories
+Press Play
+Insert Coin
+High Score
+Game Over
+80s Party Crew
+Party Like It's the 80s
+Totally 80s Party
+# --- mined (the phrase miner writes below this line)

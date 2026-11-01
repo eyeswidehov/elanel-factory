@@ -1,0 +1,68 @@
+# seeds/bachelorette.txt — SCOUT seeds, niche "bachelorette" — rev2 — 2026-11-01 12:50 PST (was rev1)
+# rev2: pruned from the dry run 2026-11-01 11:59 (5 wedding niches + expand). Keep = opp >= 1.5 and demand >= 100, or demand >= 300.
+# rev1: split out of seeds/wedding.txt rev5 (Hov, 2026-11-01). Built with elanel-niche-builder rev2.
+# One keyword per line, the way a BUYER types it into Etsy search. Lines starting with # are ignored.
+# File name = niche label. digital/physical is decided by SCOUT from live listings, not by this file.
+# Scope: the bachelorette trip and party (bride squad, last rodeo, last disco, beach, Nashville, cowgirl). Matching-set packs
+#   are common here. Groom's side -> groomsmen.txt.
+# Text on these designs comes from seeds/phrases/bachelorette-phrases.txt.
+# Kept out: Drunk in Love (song title). Let's Go Girls, Brides Gone Wild and Bridechella are IN the phrase list on Hov's call
+#   (2026-11-01). Not Hov's products: tumblers, cups, sashes, bags.
+# Peak season: trips run Mar–Sep before summer weddings; shirts ordered 4–8 weeks ahead, so listings live by February.
+
+# ---------------------------------------------- STYLE TASTE
+# Loud party: rave gradient, chrome bubble, collage, varsity, western slab (rodeo, Nashville), groovy and deco (disco),
+#   Memphis, bows, airbrush beach and Vegas kitsch, pennant and enamel badges. No antique, ornamental or quiet minimal looks.
+# Flat-capable: type_collage, varsity_arch, western_slab_distressed, seventies_groovy, art_deco_sunburst, memphis_postmodern,
+#   coquette_bows, mystical_western, sports_pennant_seal, truckstop_enamel_badge.
+#@styles prefer: rave_gradient_blur, y2k_chrome_bubble, type_collage, varsity_arch, western_slab_distressed, seventies_groovy, art_deco_sunburst, memphis_postmodern, coquette_bows, distorted_portrait, mystical_western, airbrush_boardwalk, kitsch_retro, sports_pennant_seal, truckstop_enamel_badge
+#@styles avoid: baroque_drama, engraved_etching, acanthus_ornament, blueprint_schematic, military_stencil, steampunk_brass, national_park_crest, oil_painting_portrait, tenebrism_spotlight, japandi_minimal, farmhouse_cottagecore, shabby_chic, apothecary_label
+
+# ---------------------------------------------- MEASURED (dry run 2026-11-01 11:59)
+bach club svg
+# opp 3.6 demand 358 supply 338
+bachelorette party
+# opp 3.49 demand 1545 supply 893503  digital 0.33; broad search term (approved concept 2026-10-29-004)
+last rodeo svg
+# opp 3.03 demand 149 supply 293
+bachelorette svg bundle
+# opp 2.58 demand 302 supply 2766  (pack 10)
+bride or die svg
+# opp 1.8 demand 134 supply 587
+cowgirl bachelorette svg
+# opp 1.66 demand 157 supply 1385
+bachelorette png
+# opp 1.58 demand 139 supply 25881  (approved concept 2026-10-29-002)
+bachelorette shirts
+# opp 0.19 demand 609 supply 249673  physical; kept on demand (approved concept 2026-10-29-014)
+
+# --- from expand (measured, added by hand)
+disco cowgirl
+# opp 0.84 demand 603 supply 19231  digital 0.53; kept on demand
+
+# ---------------------------------------------- BORDERLINE (commented; real but thin; uncomment to try)
+# bachelorette hat                  # opp 0.55 demand 284 supply 43479
+# bride or die                      # opp 0.82 demand 246 supply 7622 (from expand)
+# disco bachelorette png            # opp 1.35 demand 161 supply 1293
+# bachelorette party svg            # opp 0.96 demand 151 supply 14846
+# bachelorette trucker hat          # opp 0.49 demand 127 supply 19761
+# nashville bachelorette shirts     # opp 0.00 demand 112 supply 13942
+# last disco shirts                 # opp 0.00 demand 111 supply 2392
+# disco bachelorette                # opp 0.24 demand 109 supply 21614 (from expand)
+# bachelorette svg                  # opp 1.15 demand 102 supply 16885
+
+# ---------------------------------------------- HOV'S
+# (add new keywords here; they get measured on the next dry run)
+
+# ---------------------------------------------- TO TEST (unmeasured)
+
+# ---------------------------------------------- DEAD (commented, with the number that killed it)
+# bachelorette party png            # dry run 2026-11-01 11:59: opp 0.65 demand 84 (approved concept 2026-10-29-007: reject in BENCH?)
+# bachelorette gifts                # dry run 2026-11-01 11:59: supply 633k, opp 0.37; search term (approved concept 2026-10-29-026: reject in BENCH?)
+# bride squad shirts                # dry run 2026-11-01 11:59: opp 0.00 demand 71
+# bride squad svg                   # dry run 2026-11-01 11:59: opp 0.62 demand 68
+# beach bachelorette shirts         # dry run 2026-11-01 11:59: opp 0.00 demand 62
+# last rodeo shirts                 # dry run 2026-11-01 11:59: opp 0.00 demand 22
+# cowgirl bachelorette              # dry run 2026-11-01 11:59: supply 46k, opp 0.31 (from expand)
+# bachelorette tumbler              # 2026-10-29: opp 0.39 demand 84; not a product Hov makes
+# personalized bachelorette shirts  # dry run 2026-10-30 0001: demand 59

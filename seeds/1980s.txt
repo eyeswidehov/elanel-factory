@@ -1,0 +1,98 @@
+# seeds/1980s.txt — SCOUT seeds, niche "1980s" — rev3 — 2026-11-01 11:55 PST
+# rev3: pruned from the dry runs of 2026-11-01 11:08 (25 seeds + expand) and 11:44 (12 keywords from the chat's rev2 that never
+#       reached this file); expand finds added by hand; taste = the chat's 15/14 lists. Built with elanel-niche-builder rev2.
+# One keyword per line, the way a BUYER types it into Etsy search. Lines starting with # are ignored.
+# File name = niche label. digital/physical is decided by SCOUT from live listings, not by this file.
+# Text on these designs comes from seeds/phrases/1980s-phrases.txt.
+# Kept out (legal risk): song titles and lyrics (Girls Just Wanna Have Fun, Material Girl, Whip It, Word Up ...), band, movie
+#   and show names and quotes (Stranger Things, Ghostbusters, Back to the Future ...), toy, console and game brands (Atari,
+#   Pac-Man, Rubik's, Walkman, Members Only, Jazzercise).
+# Peak season: not researched yet. Assumed: 80s parties and 40th birthdays year-round (born 1986 turns 40 in 2026),
+#   Halloween costumes Sept–Oct, so costume-leaning listings live by Sept 1.
+
+# ---------------------------------------------- STYLE TASTE
+# Loud neon, chrome, airbrush, arcade, varsity, Memphis; no soft, floral, ornamental, antique or minimal looks.
+# Flat-capable (svg concepts can only use these): varsity_arch, type_collage, memphis_postmodern, pixel_art_8bit,
+#   sports_pennant_seal, truckstop_enamel_badge.
+#@styles prefer: vaporwave_sunset, chrome_3d_type, varsity_arch, type_collage, punk_cutout, rave_gradient_blur, memphis_postmodern, signal_graphics_90s, pixel_art_8bit, airbrush_boardwalk, vaporwave_glitch, graffiti_throwup, comic_halftone_pop, sports_pennant_seal, truckstop_enamel_badge
+#@styles avoid: watercolor_botanical, farmhouse_cottagecore, acanthus_ornament, shabby_chic, coquette_bows, filigree_lace, art_nouveau_whiplash, baroque_drama, chinoiserie_porcelain, japandi_minimal, engraved_etching, hand_drawn_wreath, folk_floral_symmetry, single_line_drawing
+
+# ---------------------------------------------- MEASURED (dry runs 2026-11-01; keep = opp >= 1.5 and demand >= 100, or demand >= 300)
+throwback to the 80s png bundle
+# opp 6.87 demand 674 supply 43 (pack 10)
+totally rad svg
+# opp 6.02 demand 450 supply 53
+80s png
+# opp 4.83 demand 518 supply 11114
+80s retro clipart bundle
+# opp 4.73 demand 717 supply 953 (pack 16)
+totally 80s party png
+# opp 4.16 demand 326 supply 117
+80s vibe svg
+# opp 3.15 demand 122 supply 164
+made in the 80s svg
+# opp 2.91 demand 256 supply 253
+80s geometric background png
+# opp 2.80 demand 150 supply 126
+neon clipart
+# opp 2.45 demand 245 supply 9815 (pack 16)
+80s party png
+# opp 2.23 demand 362 supply 4694
+80s birthday party png
+# opp 2.17 demand 171 supply 1168
+born in the 80s svg
+# opp 1.92 demand 124 supply 124
+kickin it old school svg
+# opp 1.91 demand 145 supply 20 (right at SCOUT's floor)
+i love the 80s
+# opp 1.87 demand 220 supply 4231 digital 0.36 (mostly physical). Also a VH1 show title: fine as a search term, not as print.
+airbrush sunset png
+# opp 1.84 demand 124 supply 108
+neon birthday shirt sublimation
+# opp 1.52 demand 228 supply 519
+80s mom shirt
+# opp 0.42 demand 466 supply 3840 digital 0.06 (physical; kept on demand)
+
+# --- from expand (measured 11:08, added by hand)
+totally 80s png
+# opp 5.73 demand 358 supply 175
+80s clipart
+# opp 5.49 demand 458 supply 3686 (pack 16)
+retro 80s png
+# opp 3.03 demand 450 supply 8333 (already a concept: 2026-10-31-002)
+80s bundle
+# opp 2.86 demand 744 supply 5410 (pack 10)
+80s party svg
+# opp 2.72 demand 176 supply 2696
+80s svg
+# opp 1.99 demand 125 supply 4758
+
+# ---------------------------------------------- BORDERLINE (commented; real but thin; uncomment to try)
+# old school radio png              # opp 2.36 demand 92 supply 85
+# memphis pattern digital paper     # opp 1.45 demand 127 supply 383
+# retro boombox svg                 # opp 1.35 demand 101 supply 252
+# vaporwave aesthetic elements      # opp 1.32 demand 215 supply 23
+# 80s aesthetic png                 # opp 1.22 demand 155 supply 1055
+# vintage cassette player png       # opp 1.14 demand 125 supply 151
+# cassette tape svg                 # opp 1.08 demand 119 supply 1056
+# cassette tape png                 # opp 0.38 demand 194 supply 2758
+
+# ---------------------------------------------- HOV'S
+# (add new keywords here; they get measured on the next dry run)
+
+# ---------------------------------------------- TO TEST (unmeasured)
+
+# ---------------------------------------------- DEAD (commented, with the number that killed it)
+# girls just wanna have fun png     # opp 2.17 demand 181: song title, takedown risk
+# pixel heart svg                   # dry run 2026-11-01: opp 0.78 demand 27
+# 80s horror dance svg              # dry run 2026-11-01: supply 4
+# 80s baby 90s raised me svg        # dry run 2026-11-01: supply 11
+# this is my 80s costume svg        # dry run 2026-11-01: supply 17
+# retro 80s squiggle clipart        # dry run 2026-11-01: supply 2
+# synthwave sun svg                 # dry run 2026-11-01: supply 3
+# retro wave grid clipart           # dry run 2026-11-01: supply 2
+# insert coin graphic png           # dry run 2026-11-01: supply 8
+# retro arcade elements bundle      # dry run 2026-11-01: supply 13
+# 8 bit sunglasses clipart          # dry run 2026-11-01: supply 3
+# neon laser background png         # dry run 2026-11-01: supply 9
+# expand junk, never seed: svg, 80s, 80's, digital download (1-11M listings, generic); 80s party (101k listings, a search term)

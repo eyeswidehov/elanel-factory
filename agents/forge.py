@@ -1,8 +1,22 @@
 #!/usr/bin/env python3
 """
-forge-rev7-2026-10-24.py
+forge-rev13-2026-11-01.py
 Elanel Agent Factory — FORGE (Agent 3: design)
 Created: 2026-10-22 23:25 PDT  (rev1)
+rev13 2026-11-01 13:15 PST — phrase ranking ignores keyword words the whole niche shares (in the niche name, or in >= 20% of
+  the bank), so "christmas" / "80s" / "bride" no longer push every phrase containing them into the 24 the model sees.
+rev12 2026-11-01 10:40 PST — per-niche style taste: '#@styles prefer:' / '#@styles avoid:' comment lines in seeds/<niche>.txt.
+  prefer = 8x weight in the themed slots; avoid = removed from the pool (wildcard included). `forge.py styles-check` lists
+  the directives per seed file and any unknown style id. Written in the cloud chat as "rev11"; renumbered on install.
+rev11 2026-10-31 06:40 PDT — a brief with status "dormant_prestyle" (tools/dormant_prestyle.py) does not count as "already
+  briefed": `brief` writes a new, styled brief for that concept and replaces the dormant record. `render` already
+  skipped non-ready briefs; `pending_fixes` already skipped variants with any fix_state (dormant included).
+rev10 2026-10-31 05:30 PDT — race fix in `render`: 03-designs.json was rewritten after every render from the copy loaded
+  at the start of the run, so every BENCH decision Hov made during a render window was reverted (28/28 variants judged
+  during the 10-29 window and 9/9 during the 10-31 window had to be judged again; reproduced with LENS 05:15).
+  New renders are APPENDED and fixed originals PATCHED into a fresh read of the file under a lock (agents/queuefile.py).
+  A fixed original is marked superseded only if its status is still "fix" when the render lands — if Hov re-decided it
+  meanwhile, his decision stands. The in-memory `designs` is read-only after load.
 rev7 2026-10-24 13:50 PDT — wait_for rides through a slow /history answer (ComfyUI can take >10 s to reply while it
   is loading 40 GB of weights or mid-step at 2048); a poll timeout/connection error is logged and retried until the
   overall --timeout, instead of marking the render failed while ComfyUI goes on to finish it (seen 2026-10-24 13:36:
@@ -82,6 +96,7 @@ DESIGNS = OUT / "designs"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from warden import BLOCKLIST, check_text, load_blocklist  # agents/warden.py
+from queuefile import DesignsWriter                       # agents/queuefile.py (rev10)
 
 
 # ---------------------------------------------------------------- env
@@ -103,7 +118,7 @@ VARIANT_NAMES = ["typographic", "illustrative", "emblem", "wildcard"]
 FLAT_WORDS = ("svg", "cut file", "cut files", "cricut", "silhouette", "laser", "dxf", "cut-ready", "cutting")
 
 FINISH = {
-    "rich": "Finish: screen-print illustration style with clean shading and highlights, bold outlines, 4 to 6 colors.",
+    "rich": "Print-ready: full color is allowed, including gradients, glows, soft shadows, painterly or photographic rendering. The subject is isolated with clean edges, nothing thinner than a pencil line, and no text other than the specified words.",   # rev8: the look comes from the assigned style
     "flat": "Flat vector cut-file artwork, like a vinyl decal or a paper cutout: solid single-color fills only, no shading, no gradients, no texture, no fabric, no highlights, no drop shadows, bold uniform outlines, 3 to 4 colors total, every shape a clean closed region.",
 }
 FLAT_STRICT = "Simplify further: fewer, larger shapes; no stitching, no dots, no grain, no small decorations; every element must be cuttable from a single sheet of vinyl."
@@ -140,15 +155,16 @@ def text_clause(lines: list[str]) -> str:
     if not lines:
         return "No text anywhere in the image."
     if len(lines) == 1:
-        return f'The only text is "{lines[0]}", written once on a single line, spelled exactly.'
-    spelled = "; ".join(f'line {i+1}: "{l}"' for i, l in enumerate(lines))
-    return f"The only text is {len(lines)} lines, each word kept whole on its line, written once, spelled exactly: {spelled}."
+        return f'The only text is "{lines[0]}" written once on a single line with no punctuation marks, spelled exactly.'   # rev9b
+    spelled = " then ".join(f'"{l}" on line {i+1}' for i, l in enumerate(lines))   # rev9b: never punctuation right after a closing quote (the model rendered it: "Merry,")
+    return f"The only text is {spelled} and nothing else: each word whole on its line, written once, spelled exactly, with no commas or other punctuation marks."
 
 
 # ---------------------------------------------------------------- brief schema
 class Variant(BaseModel):
     name: str
     style: str = Field(min_length=3, max_length=80)
+    style_id: str = ""                                   # rev8: id from prompts/styles.yaml
     lines: list[str] = Field(default_factory=list, max_length=4)
     aspect: str = "square"
     prompt: str = Field(min_length=40, max_length=1200)
@@ -172,8 +188,8 @@ class Variant(BaseModel):
     @classmethod
     def name_ok(cls, v):
         v = v.strip().lower()
-        if v not in VARIANT_NAMES:
-            raise ValueError(f"variant name must be one of {VARIANT_NAMES}")
+        if v not in VARIANT_NAMES and not re.fullmatch(r"piece_\d{2}", v):   # rev9: pack pieces
+            raise ValueError(f"variant name must be one of {VARIANT_NAMES} or piece_NN")
         return v
 
     @field_validator("aspect")
@@ -187,12 +203,16 @@ class Variant(BaseModel):
 
 class Brief(BaseModel):
     concept_summary: str = Field(min_length=10)
-    variants: list[Variant] = Field(min_length=4, max_length=4)
+    variants: list[Variant] = Field(min_length=1, max_length=40)   # rev9: 4 angles, or up to 40 pack pieces
 
     @field_validator("variants")
     @classmethod
     def distinct(cls, v):
         names = [x.name for x in v]
+        if names and all(n.startswith("piece_") for n in names):      # rev9: pack brief — distinct piece names, count checked in write_brief
+            if len(set(names)) != len(names):
+                raise ValueError(f"duplicate piece names: {names}")
+            return v
         if sorted(names) != sorted(VARIANT_NAMES):
             raise ValueError(f"need exactly one of each: {VARIANT_NAMES}, got {names}")
         return v
@@ -258,7 +278,216 @@ def extract_json(text):
         return json.loads(m.group(0))
 
 
-def brief_user_prompt(c, entries):
+# ---------------------------------------------------------------- rev8: style bank
+import yaml as _yaml
+import re
+SLOT_LEAD = {"typographic": "lettering", "illustrative": "illustration", "emblem": "emblem", "wildcard": None}
+_STYLES = None
+_ECHO_PATTERNS = [
+    r",?\s*(?:rendered |drawn |done )?in (?:a )?screen[- ]print(?:ed)? illustration style(?: with clean shading and highlights)?(?:,? bold outlines)?(?:,? 4 to 6 colors)?",
+    r",?\s*screen[- ]print illustration style with clean shading and highlights,? bold outlines,? 4 to 6 colors",
+]
+
+def load_styles():
+    global _STYLES
+    if _STYLES is None:
+        _STYLES = _yaml.safe_load((PROMPTS / "styles.yaml").read_text())["styles"]
+    return _STYLES
+
+def strip_finish_echo(prompt: str) -> str:
+    """Remove the old finish sentence the brief model kept copying into its own prompt (every render looked the same)."""
+    out = prompt
+    for pat in _ECHO_PATTERNS:
+        out = re.sub(pat, "", out, flags=re.I)
+    return re.sub(r"\s{2,}", " ", out).strip(" ,")
+
+def _usage_file():
+    return OUT / f"style-usage-{datetime.now():%Y-%m-%d}.json"
+
+def _load_usage():
+    p = _usage_file()
+    try: return json.loads(p.read_text())
+    except Exception: return {}
+
+def _theme_text(c) -> str:
+    return " ".join([c.get("keyword", ""), c.get("niche", ""), " ".join((c.get("tag_bank") or [])[:15])]).lower()
+
+def niche_style_prefs(niche: str):
+    """(prefer:set, avoid:set) from '#@styles prefer:' / '#@styles avoid:' lines in seeds/<niche>.txt. rev12"""
+    prefer, avoid = set(), set()
+    f = ROOT / "seeds" / f"{niche}.txt"
+    if f.exists():
+        for line in f.read_text().splitlines():
+            m = re.match(r"\s*#\s*@styles\s+(prefer|avoid)\s*:\s*(.*)$", line, re.I)
+            if m:
+                ids = {x.strip() for x in m.group(2).split(",") if x.strip()}
+                (prefer if m.group(1).lower() == "prefer" else avoid).update(ids)
+    return prefer, avoid
+
+
+def pick_styles(c, rng=None):
+    """Four styles for one concept: one per lead slot + a wildcard from the whole bank.
+    slot weight = (1 + 4 * theme hits) / (1 + uses tonight); wildcard = 1 / (1 + uses); finish-filtered; no style twice in one concept;
+    text quota: at least one pick has text_role support/none (the wildcard is swapped if needed)."""
+    rng = rng or random
+    styles = load_styles(); usage = _load_usage(); fin = finish_for(c); text = _theme_text(c)
+    def hits(s):
+        return sum(1 for t in s.get("themes", []) if re.search(r"\b" + re.escape(t.lower()) + r"s?\b", text))
+    prefer, avoid = niche_style_prefs(c.get("niche", "default"))       # rev12: Hov's taste per niche
+    def weight(s, themed=True):
+        # slots: 5x per theme hit so a wedding concept mostly draws wedding styles; wildcard: pure least-recently-used (the surprise slot)
+        w = ((1.0 + 4.0 * hits(s)) if themed else 1.0) / (1.0 + usage.get(s["id"], 0))
+        return w * (8.0 if (themed and s["id"] in prefer) else 1.0)
+    pool = [s for s in styles if fin in s.get("finish", []) and s["id"] not in avoid]
+    picks, used = {}, set()
+    for slot in ("typographic", "illustrative", "emblem", "wildcard"):
+        lead = SLOT_LEAD[slot]
+        cands = [s for s in pool if s["id"] not in used and (lead is None or s["lead"] == lead)]
+        if not cands:
+            cands = [s for s in pool if s["id"] not in used] or pool
+        ws = [weight(s, themed=(lead is not None)) for s in cands]
+        s = rng.choices(cands, weights=ws, k=1)[0]
+        picks[slot] = s; used.add(s["id"])
+    if all(p.get("text_role", "lead") == "lead" for p in picks.values()):
+        alt = [s for s in pool if s["id"] not in used and s.get("text_role", "lead") != "lead"]
+        if alt:
+            s = rng.choices(alt, weights=[weight(x) for x in alt], k=1)[0]
+            used.discard(picks["wildcard"]["id"]); picks["wildcard"] = s; used.add(s["id"])
+    for s in picks.values():
+        usage[s["id"]] = usage.get(s["id"], 0) + 1
+    try: _usage_file().write_text(json.dumps(usage, indent=1))
+    except Exception: pass
+    return picks
+
+def styles_block(picks):
+    return [{"slot": slot, "style_id": s["id"], "lead": s["lead"], "text_role": s.get("text_role", "lead"),
+             "art_direction": s["art_direction"], "palette_hint": s.get("palette_hint", "choose from the subject")}
+            for slot, s in picks.items()]
+
+
+# ---------------------------------------------------------------- rev9: packs
+PACK_WORDS = ("bundle", "pack", "clipart", "clip art", "elements", "set", "collection")
+TEXT_PACK_WORDS = ("svg", "quote", "quotes", "saying", "sayings", "shirt design", "t-shirt design", "tee design")
+ELEMENT_WORDS = ("clipart", "clip art", "elements", "element")
+PACK_SYSTEM_SUFFIX = """
+
+This is a PACK brief. Return the same JSON shape, but "variants" holds exactly {n} entries named "piece_01" through "piece_{n:02d}".
+ALL pieces share the ONE style given in the input ("pack_style") and one palette, so the pack looks like a matched set.
+Each piece is a DIFFERENT subject (for clipart/element packs) or a DIFFERENT short saying (for text packs); no two pieces alike;
+vary composition and scale. A piece that needs no words has "lines": []. Set "style_id" on every piece to the given style_id."""
+
+def is_pack(c) -> bool:
+    k = (c.get("keyword") or "").lower()
+    return bool(c.get("pack")) or any(re.search(r"\b" + re.escape(w) + r"s?\b", k) for w in PACK_WORDS)
+
+def pack_size(c) -> int:
+    if c.get("pack_size"): return int(c["pack_size"])
+    k = (c.get("keyword") or "").lower()
+    return 16 if any(w in k for w in ELEMENT_WORDS) else 10
+
+def pack_style_for(c, picks):
+    k = (c.get("keyword") or "").lower()
+    slot = "typographic" if any(w in k for w in TEXT_PACK_WORDS) else "illustrative"
+    return picks[slot]
+
+def pack_user_prompt(c, entries, style, n):
+    clean_tags = [t for t in (c.get("tag_bank") or []) if not check_text(t, entries)]
+    k = (c.get("keyword") or "").lower()
+    kind = "text pack: each piece is a different short saying (2 to 6 words) that buyers of this keyword would wear or cut" \
+        if any(w in k for w in TEXT_PACK_WORDS) else \
+        "element pack: each piece is a different single subject or motif for this theme; most pieces have no words, a few may carry one short word"
+    return json.dumps({
+        "mode": "pack", "pieces": n, "pack_kind": kind,
+        "keyword": c["keyword"],
+        "sold_as": "digital download (SVG/PNG files)" if c.get("digital", True) else "printed on garments (DTF transfer)",
+        "price_target_usd": c.get("price_target"),
+        "what_buyers_search": clean_tags[:15],
+        "niche": c.get("niche", "default"),
+        "finish": finish_for(c),
+        "finish_rule": FINISH[finish_for(c)] + (" BRIEF RULE FOR FLAT: describe SHAPES and LETTERING only. Never name a material, fabric, texture, lighting or surface." if finish_for(c) == "flat" else ""),
+        "pack_style": {"style_id": style["id"], "lead": style["lead"], "text_role": style.get("text_role", "lead"),
+                       "art_direction": style["art_direction"], "palette_hint": style.get("palette_hint", "choose one palette and keep it for every piece")},
+        "pack_rule": "One style, one palette, " + str(n) + " distinct pieces. Name the pieces piece_01.. in order. Pieces must read as a matched set at thumbnail size.",
+        "text_options": text_options(c)[0],
+        "text_rule": text_rule(*text_options(c)) + " In a pack, pieces without a fitting phrase carry no text.",
+    }, indent=2)
+
+
+# ---------------------------------------------------------------- rev10: text control
+BANNED_TEXT_WORDS = ("hat", "hats", "cap", "caps", "shirt", "shirts", "tee", "tees", "t-shirt", "sweatshirt", "sweatshirts",
+                     "hoodie", "hoodies", "crewneck", "svg", "png", "dtf", "pdf", "jpg", "bundle", "bundles", "pack", "clipart",
+                     "design", "designs", "custom", "personalized", "personalised", "template", "file", "files", "sublimation",
+                     "cricut", "cut", "printable", "digital", "download", "transfer", "mockup")
+_PHRASES_DIR = ROOT / "seeds" / "phrases"
+
+def _norm(s: str) -> str:
+    return " ".join(re.sub(r"[^a-z0-9&' ]+", " ", (s or "").lower()).split())
+
+def banned_in(text: str) -> list:
+    t = _norm(text)
+    return [w for w in BANNED_TEXT_WORDS if re.search(r"\b" + re.escape(w) + r"\b", t)]
+
+def text_options(c) -> tuple:
+    """(phrases, source). Hov's card phrases override the niche bank; banned or over-long phrases are dropped."""
+    def clean(lst):
+        out = []
+        for p in lst or []:
+            p = " ".join(str(p).split()).strip()
+            if p and not p.startswith("#") and not banned_in(p) and len(p) <= 48 and p not in out:
+                out.append(p)
+        return out
+    hov = clean(c.get("phrases"))
+    if hov:
+        return hov, "hov"
+    niche = c.get('niche', 'default')                          # phrase banks: <niche>-phrases.txt (old <niche>.txt still read)
+    f = next((p for p in (_PHRASES_DIR / f"{niche}-phrases.txt", _PHRASES_DIR / f"{niche}.txt") if p.exists()), _PHRASES_DIR / f"{niche}-phrases.txt")
+    if f.exists():
+        bank = clean(f.read_text().splitlines())
+        if bank:
+            kw = _norm(c.get("keyword", "")); kwset = set(kw.split())
+            # rev13: ignore words the whole niche shares (niche name, or in >= 20% of the bank); they rank nothing
+            words = [set(_norm(p).split()) for p in bank]
+            shared = set(_norm(niche.replace("-", " ")).split()) | {w for w in kwset if sum(w in ws for ws in words) >= len(bank) / 5}
+            kwset -= shared
+            # prefer phrases sharing a word with the keyword, then the rest; cap what the model sees
+            bank.sort(key=lambda p: -len(kwset & set(_norm(p).split())))
+            return bank[:24], "bank"
+    return [], ("model" if os.environ.get("FORGE_TEXT_FALLBACK", "model") != "none" else "none")
+
+def text_rule(opts, source) -> str:
+    base = ("The keyword and the tags describe the PRODUCT a buyer searches for; they are never the text on the design. "
+            "Never render product or format words (hat, shirt, svg, png, bundle, custom, personalized, design, template, file). ")
+    if opts:
+        return base + ("Every variant that carries text must use ONE phrase from text_options exactly as written (you may split it "
+                       "across lines at word boundaries; do not change, add or drop words). Use a different phrase per variant where "
+                       "possible. A variant may also carry no text (lines: []).")
+    if source == "none":
+        return base + "No phrases are available: every variant has \"lines\": [] and no text at all."
+    return base + ("Write short words a buyer would actually wear (2 to 5 words): a saying, a joke, a name-style line or a date "
+                   "line that fits the theme. If nothing good fits, use lines: [].")
+
+def check_text_choice(variants, opts, source) -> str:
+    """'' if every variant's text is allowed, else an error for the retry message."""
+    allowed = {_norm(p) for p in opts}
+    for v in variants:
+        t = " ".join(v.lines)
+        if not t.strip():
+            continue
+        bad = banned_in(t)
+        if bad:
+            return f"variant {v.name} renders product word(s) {bad} as text: '{t}'. Use a buyer phrase or no text."
+        if opts and _norm(t) not in allowed:
+            return f"variant {v.name} text '{t}' is not one of text_options; use one exactly or no text."
+        if source == "none":
+            return f"variant {v.name} has text '{t}' but no text is allowed; set lines: []."
+    return ""
+
+_FAKE_ALPHA = re.compile(r",?\s*\b(?:on a |with a |against a )?(?:transparent|checkerboard|checkered|transparency)\b(?: background| grid| pattern)?", re.I)
+def strip_fake_alpha(prompt: str) -> str:
+    return re.sub(r"\s{2,}", " ", _FAKE_ALPHA.sub("", prompt)).strip(" ,")
+
+
+def brief_user_prompt(c, entries, picks=None):
     clean_tags = [t for t in (c.get("tag_bank") or []) if not check_text(t, entries)]
     return json.dumps({
         "keyword": c["keyword"],
@@ -268,18 +497,33 @@ def brief_user_prompt(c, entries):
         "niche": c.get("niche", "default"),
         "finish": finish_for(c),
         "finish_rule": FINISH[finish_for(c)] + (" BRIEF RULE FOR FLAT: describe SHAPES and LETTERING only. Never name a material, fabric, texture, lighting or surface (no denim, leather, wood, glitter, pearls with highlights, stitching, grain, embossing, metallic). Pearls become plain circles; denim becomes a solid blue shape." if finish_for(c) == "flat" else ""),
+        "styles": styles_block(picks) if picks else [],
+        "text_options": text_options(c)[0],
+        "text_rule": text_rule(*text_options(c)),
+        "style_rule": "Each slot above names the STYLE for that variant. Write the variant in that style: use its techniques and vocabulary in the prompt, treat palette_hint as a starting point you may extend or replace, and copy its style_id into the variant. Never fall back to a generic badge, default type or the same look as another variant. The variant whose text_role is support or none lets the image lead with little or no text.",
     }, indent=2)
 
 
 def write_brief(c, entries, reasoning_budget, log):
     system = (PROMPTS / "forge.md").read_text()
-    user = brief_user_prompt(c, entries)
+    picks = pick_styles(c)
+    pack_n = pack_size(c) if is_pack(c) else 0           # rev9
+    pack_style = pack_style_for(c, picks) if pack_n else None
+    if pack_n:
+        system += PACK_SYSTEM_SUFFIX.format(n=pack_n)
+        user = pack_user_prompt(c, entries, pack_style, pack_n)
+    else:
+        user = brief_user_prompt(c, entries, picks)
     allowed = {h["phrase"] for h in check_text(c.get("keyword", ""), entries)}
     err = ""
     for attempt in (1, 2):
         raw = call_llm(system, user if attempt == 1 else user + f"\n\nYour previous output failed validation: {err}\nReturn corrected JSON only.", reasoning_budget, log)
         try:
-            b = Brief(**extract_json(raw))
+            data = extract_json(raw)
+            if pack_n:                                              # rev9: pieces are named by position, whatever the model called them
+                for i, pv in enumerate(data.get("variants") or []):
+                    if isinstance(pv, dict): pv["name"] = f"piece_{i+1:02d}"
+            b = Brief(**data)
         except (ValidationError, json.JSONDecodeError, TypeError) as e:
             err = str(e)[:500]; log(f"    attempt {attempt} failed: {err.splitlines()[0]}"); continue
         # WARDEN recheck on the prompts and rendered text (same rule as SCRIBE: keyword phrases are allowed)
@@ -290,6 +534,20 @@ def write_brief(c, entries, reasoning_budget, log):
                     bad.append(f"'{h['phrase']}' in {v.name}")
         if bad:
             err = "blocklist phrase in brief: " + "; ".join(bad); log(f"    attempt {attempt} WARDEN: {err}"); continue
+        opts, tsrc = text_options(c)                                    # rev10: text must come from the allowed source
+        terr = check_text_choice(b.variants, opts, tsrc)
+        if terr:
+            err = "text: " + terr; log(f"    attempt {attempt} {err}"); continue
+        if pack_n and len(b.variants) < max(4, int(pack_n * 0.75)):
+            err = f"pack needs {pack_n} pieces, got {len(b.variants)}"; log(f"    attempt {attempt} {err}"); continue
+        valid_ids = {s["id"] for s in load_styles()}
+        for v in b.variants:                                   # rev8: stamp the assigned style, strip echoed finish text
+            if pack_n:
+                v.style_id = pack_style["id"]                   # rev9: one style per pack, no matter what the model echoed
+            elif v.style_id not in valid_ids:
+                v.style_id = picks.get(v.name, picks["wildcard"])["id"]
+            v.prompt = strip_fake_alpha(strip_finish_echo(v.prompt))
+        b._text_source = tsrc
         return b, ""
     return None, err
 
@@ -370,11 +628,12 @@ def cmd_brief(args):
     todo = [c for c in concepts if c.get("status") in want]
     bp = QUEUE / "02-briefs.json"
     briefs = read_json(bp, {"generated": None, "briefs": []})
-    done = {b["concept_id"] for b in briefs["briefs"]}
+    done = {b["concept_id"] for b in briefs["briefs"] if b.get("status") != "dormant_prestyle"}   # rev11: a dormant brief does not count as briefed
     if not args.redo:
         todo = [c for c in todo if c["concept_id"] not in done]
     if args.limit:
         todo = todo[: args.limit]
+    if getattr(args, "concept", ""): todo = [c for c in todo if c["concept_id"] == args.concept]   # rev9
     log(f"[{datetime.now():%Y-%m-%d %H:%M}] FORGE brief: {len(todo)} concept(s) + {nfix} fix re-brief(s)  model={LLM_MODEL}  reasoning={'server default' if args.reasoning is None else args.reasoning}")
     if not todo:
         log("no new concepts to brief (approve concepts in BENCH, or --redo)"); return
@@ -386,8 +645,10 @@ def cmd_brief(args):
                "digital": c.get("digital", True), "briefed_at": datetime.now().isoformat(timespec="seconds")}
         if b:
             rec.update(b.model_dump()); rec["finish"] = finish_for(c); rec["status"] = "ready"; ok += 1
+            rec["pack"] = is_pack(c); rec["pack_size"] = pack_size(c) if rec["pack"] else 0   # rev9
+            rec["text_source"] = getattr(b, "_text_source", "model")                            # rev10
             for v in b.variants:
-                log(f"    {v.name:<12} {v.style}  lines={v.lines}  aspect={v.aspect}")
+                log(f"    {v.name:<12} [{v.style_id}] {v.style}  lines={v.lines}  aspect={v.aspect}")
         else:
             rec.update({"status": "needs_brief", "error": err}); fail += 1; log("    PARKED needs_brief")
         briefs["briefs"] = [x for x in briefs["briefs"] if x["concept_id"] != c["concept_id"]] + [rec]
@@ -451,7 +712,8 @@ def final_prompt(brief, v, extra: str = "") -> str:
     lines = v.get("lines") or ([v["text"]] if v.get("text") else [])
     finish = v.get("finish_override") or brief.get("finish") or "rich"
     # flat: the finish LEADS, because the model weights the opening of the prompt most
-    parts = [FINISH["flat"] + " Subject: " + v["prompt"].strip()] if finish == "flat" else [v["prompt"].strip()]
+    vp = strip_fake_alpha(strip_finish_echo(v["prompt"]))   # rev10
+    parts = [FINISH["flat"] + " Subject: " + vp] if finish == "flat" else [vp]
     parts.append(text_clause(lines))
     if lines:
         parts.append(TEXT_GUARD)
@@ -461,7 +723,7 @@ def final_prompt(brief, v, extra: str = "") -> str:
         parts.append(extra.strip())
     if finish != "flat":
         parts.append(FINISH[finish])
-    parts.append("Isolated on a plain white background, centered, no mockup, no watermark.")
+    parts.append("Isolated on a solid plain white background, centered, no mockup, no watermark, no checkerboard or transparency grid pattern.")   # rev10
     return " ".join(parts)
 
 
@@ -481,7 +743,8 @@ def render_variant(brief, v, log, timeout, seed=None, extra=""):
     if not files:
         raise RuntimeError("ComfyUI finished but returned no output image")
     lines = v.get("lines") or ([v["text"]] if v.get("text") else [])
-    return {"variant_id": f"{brief['concept_id']}-{v['name']}-{seed}", "name": v["name"], "style": v["style"],
+    return {"variant_id": f"{brief['concept_id']}-{v['name']}-{seed}", "name": v["name"], "style": v["style"], "style_id": v.get("style_id", ""),
+            "text_source": brief.get("text_source", "") if (v.get("lines") or v.get("text")) else "none",   # rev10
             "text": " ".join(lines), "lines": lines, "finish": v.get("finish_override") or brief.get("finish", "rich"),
             "brief_prompt": v["prompt"],   # raw brief prompt, kept so a Fix can reseed even after the brief is replaced
             "aspect": v["aspect"], "width": w, "height": h, "seed": seed, "prompt": prompt,
@@ -489,7 +752,11 @@ def render_variant(brief, v, log, timeout, seed=None, extra=""):
             "rendered_at": datetime.now().isoformat(timespec="seconds"), "status": "pending_lens"}
 
 
-def render_fixes(designs, by_id, briefs, fix_briefs, args, log) -> int:
+def _meta(c) -> dict:
+    return {"keyword": c.get("keyword", ""), "niche": c.get("niche", "default"), "digital": c.get("digital", True), "concept_summary": c.get("concept_summary", "")}
+
+
+def render_fixes(designs, w: DesignsWriter, briefs, fix_briefs, args, log) -> int:
     fixes = pending_fixes(designs) + [(c, v) for c in designs["designs"] for v in c.get("variants", [])
                                       if v.get("status") == "fix" and (v.get("fix_state") or {}).get("status") == "briefed"]
     seen, uniq = set(), []
@@ -533,13 +800,17 @@ def render_fixes(designs, by_id, briefs, fix_briefs, args, log) -> int:
                 out = render_variant(brief, var, log, args.timeout, extra=extra)
                 out["brief_at"] = brief.get("briefed_at"); out["fix_of"] = v["variant_id"]; out["fix_action"] = action
                 log(f"    OK {out['render_seconds']}s -> {out['file']}")
-                c["variants"].append(out); n += 1
-                v["status"] = "superseded"
-                v["fix_state"] = {"action": action, "status": "rendered", "new": out["variant_id"]}
+                w.append(c["concept_id"], out, meta=_meta(c)); n += 1
+                # the original is superseded only if Hov has not re-decided it since the run started (BENCH wins)
+                w.patch(c["concept_id"], v["variant_id"], __if__={"status": "fix"},
+                        status="superseded", fix_state={"action": action, "status": "rendered", "new": out["variant_id"]})
             except Exception as e:
                 log(f"    FAILED {type(e).__name__}: {str(e)[:300]}")
-                v["fix_state"] = {"action": action, "status": "failed", "error": str(e)[:300]}
-        by_id[c["concept_id"]] = c
+                w.patch(c["concept_id"], v["variant_id"], __if__={"status": "fix"},
+                        fix_state={"action": action, "status": "failed", "error": str(e)[:300]})
+            st = w.flush()
+            if st.get("skipped_condition"):
+                log(f"    note: original was re-decided in BENCH during the run; left as Hov set it")
     return n
 
 
@@ -559,51 +830,51 @@ def cmd_render(args):
     if args.concept:
         briefs = [b for b in briefs if b["concept_id"] == args.concept]
     dp = QUEUE / "03-designs.json"
-    designs = read_json(dp, {"generated": None, "designs": []})
+    designs = read_json(dp, {"generated": None, "designs": []})     # rev10: read-only snapshot for planning; never written back
     by_id = {d["concept_id"]: d for d in designs["designs"]}
-    want_variants = set(args.variants.split(",")) if args.variants else set(VARIANT_NAMES)
+    w = DesignsWriter(dp)                                             # rev10: every write goes through a fresh locked read
+    want_variants = set(args.variants.split(",")) if args.variants else None   # rev9b: None = every variant in the brief (pack pieces included)
+    auto_seeds = args.seeds is None
+    if auto_seeds:
+        args.seeds = 2                                                           # fixes and 4-angle briefs keep 2 seeds
 
     # ---- fixes first: they are Hov's explicit asks
-    nfix = render_fixes(designs, by_id, briefs, fix_briefs, args, log)
-    if nfix:
-        write_json(dp, designs)
+    nfix = render_fixes(designs, w, briefs, fix_briefs, args, log)
 
     todo = []
     for b in briefs:
         rendered = by_id.get(b["concept_id"], {}).get("variants", [])
         have = {v["name"] for v in rendered if v.get("brief_at") == b.get("briefed_at")}   # renders of THIS brief
-        missing = [v for v in b["variants"] if v["name"] in want_variants and (args.reseed or v["name"] not in have)]
+        missing = [v for v in b["variants"] if (want_variants is None or v["name"] in want_variants) and (args.reseed or v["name"] not in have)]
         if missing:
             todo.append((b, missing))
     if args.limit:
         todo = todo[: args.limit]
-    n_imgs = sum(len(m) for _, m in todo) * args.seeds
+    seeds_for = lambda b: 1 if (auto_seeds and b.get("pack")) else args.seeds   # rev9b: packs render 1 seed per piece unless --seeds given
+    n_imgs = sum(len(m) * seeds_for(b) for b, m in todo)
     log(f"[{datetime.now():%Y-%m-%d %H:%M}] FORGE render: {len(todo)} concept(s), {n_imgs} image(s) ({args.seeds} seed/variant)  comfy={COMFY_URL}  ~{(150 + n_imgs*50)//60} min (150 s cold load, then ~50 s each at 2048)")
     if not todo:
         log("nothing to render (run forge.py brief first; --reseed re-rolls existing briefs)"); return
 
     ok = fail = 0
     for b, missing in todo:
-        rec = by_id.get(b["concept_id"]) or {"concept_id": b["concept_id"], "keyword": b["keyword"], "niche": b.get("niche", "default"),
-                                              "digital": b.get("digital", True), "concept_summary": b.get("concept_summary", ""), "variants": []}
-        rec["concept_summary"] = b.get("concept_summary", rec.get("concept_summary", ""))
+        meta = {"keyword": b["keyword"], "niche": b.get("niche", "default"), "digital": b.get("digital", True),
+                "concept_summary": b.get("concept_summary", "")}                   # creates the concept in the file if new; refreshes the summary
+        nseeds = seeds_for(b)
         for v in missing:
-            for k in range(args.seeds):
-                log(f"  {b['concept_id']}  {v['name']:<12} seed {k+1}/{args.seeds}  {v['style']}")
+            for k in range(nseeds):
+                log(f"  {b['concept_id']}  {v['name']:<12} seed {k+1}/{nseeds}  [{v.get('style_id','')}] {v['style']}")
                 try:
                     out = render_variant(b, v, log, args.timeout)
                     out["brief_at"] = b.get("briefed_at")
                     log(f"    OK {out['render_seconds']}s -> {out['file']}")
-                    rec["variants"].append(out); ok += 1
+                    w.append(b["concept_id"], out, meta=meta); ok += 1
                 except Exception as e:
                     log(f"    FAILED {type(e).__name__}: {str(e)[:300]}"); fail += 1
-                    rec["variants"].append({"variant_id": f"{b['concept_id']}-{v['name']}-fail-{int(time.time())}", "name": v["name"],
-                                            "style": v["style"], "prompt": v["prompt"], "brief_at": b.get("briefed_at"),
-                                            "status": "render_failed", "error": str(e)[:300]})
-                by_id[b["concept_id"]] = rec
-                designs["designs"] = list(by_id.values())
-                designs["generated"] = datetime.now().isoformat(timespec="minutes")
-                write_json(dp, designs)
+                    w.append(b["concept_id"], {"variant_id": f"{b['concept_id']}-{v['name']}-fail-{int(time.time())}", "name": v["name"],
+                                               "style": v["style"], "style_id": v.get("style_id", ""), "prompt": v["prompt"], "brief_at": b.get("briefed_at"),
+                                               "status": "render_failed", "error": str(e)[:300]}, meta=meta)
+                w.flush()                                                           # rev10: merge into a fresh read after every render
     log(f"done: {ok} rendered, {fail} failed -> {dp}   (open BENCH /designs)")
     log("next: systemctl --user start llama-server   (text window back)")
 
@@ -612,14 +883,22 @@ def cmd_render(args):
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
-    b = sub.add_parser("brief"); b.add_argument("--limit", type=int, default=0); b.add_argument("--redo", action="store_true")
+    b = sub.add_parser("brief"); b.add_argument("--limit", type=int, default=0); b.add_argument("--redo", action="store_true"); b.add_argument("--concept", default="", help="only this concept_id")
     b.add_argument("--reasoning", type=int, default=600, help="thinking budget in tokens; 0 = off"); b.add_argument("--statuses", default="approved,hov_star")
     r = sub.add_parser("render"); r.add_argument("--limit", type=int, default=0)
     r.add_argument("--reseed", action="store_true", help="re-roll variants that already have renders for this brief")
-    r.add_argument("--seeds", type=int, default=2, help="renders per variant (default 2)")
+    r.add_argument("--seeds", type=int, default=None, help="renders per variant (default 2; packs default 1)")
     r.add_argument("--concept", default="", help="only this concept_id")
     r.add_argument("--variants", default=""); r.add_argument("--timeout", type=int, default=900)
+    sub.add_parser("styles-check", help="list #@styles directives per seed file and any unknown style ids")
     args = ap.parse_args()
+    if args.cmd == "styles-check":
+        ids = {s["id"] for s in load_styles()}
+        for f in sorted((ROOT / "seeds").glob("*.txt")):
+            p, a = niche_style_prefs(f.stem)
+            if p or a:
+                print(f"{f.stem:14} prefer {len(p):2}  avoid {len(a):2}" + (f"   UNKNOWN: {sorted((p | a) - ids)}" if (p | a) - ids else ""))
+        return
     if args.cmd == "brief":
         if args.reasoning == 0: args.reasoning = None
         cmd_brief(args)

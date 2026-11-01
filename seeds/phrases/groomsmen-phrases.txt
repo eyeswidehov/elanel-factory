@@ -1,0 +1,47 @@
+# seeds/phrases/groomsmen-phrases.txt — FORGE text bank — niche "groomsmen" — rev1 — 2026-11-01 12:10 PST
+# One phrase per line, exactly as printed. 48 chars max. No commas or periods. Product words are rejected.
+# Everything above the "# --- mined" line is Hov's and is never changed by the phrase miner.
+# FORGE shows the brief model the first 24 (phrases sharing a word with the keyword first): best lines go at the top.
+# Kept out on purpose: quoted Hangover lines; beer and whiskey brands. Wolfpack and Suit Up added 2026-11-01 12:30 on
+#   Hov's call (common words, no enforcement found). One word: FORGE drops "Wolf Pack" because "pack" is a product word.
+# ---------------------------------------------- roles (the words buyers search and wear)
+Groom
+Groomsman
+Groomsmen
+Best Man
+Groom Squad
+Team Groom
+Groom's Crew
+Father of the Bride
+Father of the Groom
+Ring Security
+Ring Bearer
+Groom To Be
+Future Mr
+Hubby To Be
+# ---------------------------------------------- buyer language
+Wolfpack
+Suit Up
+Under New Management
+Game Over
+Beer Me I'm Getting Married
+Last Call
+Last Night of Freedom
+Bachelor Party Crew
+Best Man Duties
+Here For the Open Bar
+Groom's Bodyguard
+Ring Security Agent
+Officially Off the Market
+# ---------------------------------------------- milestone (year lines: refresh every January)
+Groom 2026
+Mr Est 2026
+Groom 2027
+# ---------------------------------------------- original (drafts: keep what you like, delete the rest)
+Will You Stand With Me
+Suited and Booted
+Best Man Better Beard
+Proud Father of the Bride
+Ring Security Detail
+Last Ride Before the Bride
+# --- mined (the phrase miner writes below this line)

@@ -1,4 +1,6 @@
-# foreman.service — Elanel Agent Factory — rev1 — 2026-10-24 05:20 PDT
+# foreman.service — Elanel Agent Factory — rev2 — 2026-10-31 05:50 PDT
+# rev2: TimeoutStartSec 4h -> 8h. The 10-29 cycle (87 renders) was killed at exactly 4h00m; foreman.py rev2 now exits
+#       cleanly on that SIGTERM, but the budget itself was too small for a full render night.
 # One FOREMAN cycle. Started by foreman.timer; can also be run by hand: systemctl --user start foreman
 [Unit]
 Description=Elanel Agent Factory — FOREMAN nightly cycle
@@ -8,4 +10,4 @@ After=network.target llama-server.service comfyui.service
 Type=oneshot
 WorkingDirectory=%h/elanel-factory
 ExecStart=%h/elanel-factory/.venv/bin/python %h/elanel-factory/agents/foreman.py run
-TimeoutStartSec=4h
+TimeoutStartSec=8h

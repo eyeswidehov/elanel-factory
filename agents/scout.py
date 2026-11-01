@@ -212,6 +212,48 @@ def clean_tag_banks(results: list[dict], share: float = 0.6) -> list[str]:
 KEEP_ON_MERGE = ("concept_id", "status", "reasons", "note", "decided_at", "warden", "niche")
 
 
+import re as _re
+import yaml as _yaml
+from pathlib import Path as _Path
+
+_CATALOG = None
+def _load_catalog():
+    """catalog/products.yaml (keyword_classes, products) + catalog/garments.yaml (class per garment). None if absent."""
+    global _CATALOG
+    if _CATALOG is not None:
+        return _CATALOG
+    cat_dir = _Path(__file__).resolve().parent.parent / "catalog"
+    try:
+        products = _yaml.safe_load(open(cat_dir / "products.yaml"))
+        garments = _yaml.safe_load(open(cat_dir / "garments.yaml"))
+    except FileNotFoundError:
+        _CATALOG = False
+        return _CATALOG
+    _CATALOG = (products.get("keyword_classes", {}), products.get("products", {}), garments.get("garments", {}))
+    return _CATALOG
+
+def classify_products(keyword: str, digital: bool) -> list[str]:
+    """Product keys from catalog/products.yaml that this keyword can be made as.
+    ["not_mine"] when a not_mine word matches; ["unclassified"] when nothing matches; ["no_catalog"] if the files are missing.
+    Whole-word matching so 'shirt' does not match inside 'sweatshirt'. Derived data: recomputed every run, never kept on merge."""
+    cat = _load_catalog()
+    if not cat:
+        return ["no_catalog"]
+    classes, products, garments = cat
+    k = (keyword or "").lower()
+    def hit(words):
+        return any(_re.search(r"\b" + _re.escape(w.lower()) + r"s?\b", k) for w in words)
+    if hit(classes.get("not_mine", [])):
+        return ["not_mine"]
+    if digital:
+        return [p for p, v in products.items() if v.get("digital")] or ["unclassified"]
+    out = []
+    for cls, words in classes.items():
+        if cls == "not_mine" or not hit(words):
+            continue
+        out += [p for p, v in products.items() if garments.get(v.get("garment"), {}).get("class") == cls]
+    return out or ["unclassified"]
+
 def merge_queue(existing: dict, results: list[dict], niche_of: dict, stamp: str, min_opp: float) -> tuple[dict, dict]:
     """Merge scored keywords into the queue. Decided concepts keep everything Hov and WARDEN wrote."""
     by_kw = {c["keyword"].lower(): c for c in existing.get("queue", [])}
@@ -246,6 +288,7 @@ def merge_queue(existing: dict, results: list[dict], niche_of: dict, stamp: str,
             fresh.update({"concept_id": f"{stamp}-{n:03d}", "digital": r["digital_share"] >= 0.5,
                           "niche": niche_of.get(k, "default"), "status": "pending_trademark", "first_scouted": now})
             existing.setdefault("queue", []).append(fresh); by_kw[k] = fresh; stats["new"] += 1
+    for c in existing["queue"]: c["products"] = classify_products(c.get("keyword", ""), bool(c.get("digital", True)))  # rev5: catalog classification, derived every run
     existing["queue"].sort(key=lambda c: -(c.get("opportunity") or 0))
     existing["generated"] = now
     return existing, stats

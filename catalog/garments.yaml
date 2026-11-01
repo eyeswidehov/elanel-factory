@@ -1,0 +1,159 @@
+# catalog/garments.yaml — rev2 — 2026-10-30 13:30 PDT — anchors from Hov's placement sheet (27 of 36 rows); open cells kept as [assume]
+# One entry per blank Hov stocks or orders on demand. Every downstream agent reads this file;
+# nobody re-infers placement, size or cost. Sources per value:
+#   [hov]      Hov's own numbers, stated 2026-10-30 (press print areas, S&S invoice prices, colors)
+#   [etsy]     measured from live Etsy data (color probe 2026-10-30, 200 listings per style)
+#   [spec]     published product spec (cited)
+#   [assume]   placeholder Hov accepted 2026-10-30; replace when a real number exists
+# Units: inches, width x height. Prices USD. Size groups: youth / adult / plus.
+
+meta:
+  rev: 2
+  updated: "2026-10-30T13:30:00-07:00"
+  supplier_blanks: "S&S Activewear"          # [hov] account + API key still to be added to .env
+  gutter_in: 0.25                             # [spec] nesting gutter from the PRESS spec; PillowLA edge margin unknown — ask them
+
+# ---------------------------------------------------------------- shared cost inputs
+# Used by products.yaml bands and by PRESS for per-order cost. Transfer cost is NOT fixed here:
+# PRESS computes it from the nest (area / efficiency * pillowla.price_per_sq_in).
+costs:
+  margin_target: 0.35                         # [hov] chosen 2026-10-30
+  etsy_fee_rate: 0.095                        # [assume] 6.5% transaction + 3% processing; offsite ads (12–15%) not included
+  etsy_fee_fixed: 0.25                        # [assume] payment processing fixed part, US
+  labor_per_piece: {tee: 3.00, fleece: 3.00, cap: 2.00}        # [assume]
+  shipping_us:     {tee: 5.50, fleece: 5.50, cap: 4.50}        # [assume] fleece likely higher; measure first real order
+  packaging:       {tee: 0.50, fleece: 0.50, cap: 0.50}        # [assume]
+  nest_efficiency: 0.85                       # [assume] until PRESS measures real sheets
+
+pillowla:                                     # DTF transfer supplier — Etsy shop www.etsy.com/shop/PillowLA   [hov]
+  sheet_w_in: 22
+  step_in: 12
+  max_len_in: 120                             # Hov breaks sheets at 120"
+  price_per_step: 5.00                        # $5 per 22x12, linear
+  price_per_sq_in: 0.01894                    # 5 / 264
+  file: "PNG, 300 DPI, transparent, full resolution"
+  order_flow: "buy listing at desired length -> email artwork with order number + sizing confirmation"
+  edge_margin_in: null                        # UNKNOWN — decides whether two 11-wide fronts fit across 22". Ask PillowLA.
+
+# ---------------------------------------------------------------- garments
+garments:
+
+  CC1717:
+    brand: Comfort Colors
+    style: "1717"
+    name: "Comfort Colors 1717 Garment-Dyed Heavyweight Tee"
+    class: tee
+    size_groups: {adult: [S, M, L, XL], plus: [2XL, 3XL]}       # [hov] S–3XL
+    colors: [Pepper, Ivory, White, Grey, Black]                 # [hov] chosen from [etsy] mockup-demand probe
+    blank_cost: {adult: 8.00, plus_2xl: null, plus_3xl: null}  # [hov] 8.00 implied by $19.50 all-in; 2XL/3XL invoice prices still needed
+    locations:
+      full_front: {aspect: portrait, max_in: {adult: [11, 16], plus: [13, 16]}, anchor: {down_in: 3.0, from: collar_seam, across: centered}}   # [hov] 2026-10-30 sheet
+      full_back:  {aspect: portrait, max_in: {adult: [13, 16], plus: [14, 16]}, anchor: {down_in: 4.0, from: collar_seam, across: centered}}   # [hov]
+      left_chest: {aspect: square,   max_in: {adult: [4, 4],   plus: [4, 4]},   anchor: {down_in: 3.0, from: collar_seam, across: offset, offset_in: 4.0}}   # [assume] Hov unsure; measure a sample
+
+  G64000:
+    brand: Gildan
+    style: "64000"
+    name: "Gildan 64000 Softstyle Tee"
+    class: tee
+    size_groups: {adult: [S, M, L, XL], plus: [2XL, 3XL, 4XL, 5XL]}   # [hov] priced 3XL–5XL; confirm 4XL/5XL are offered
+    colors: [White, Black, "Sport Grey", Sand]                  # [hov] from [etsy] probe
+    blank_cost: {adult: 3.58, plus_2xl: 5.33, plus_3xl_up: 6.76}   # [hov] S&S invoice
+    locations:
+      full_front: {aspect: portrait, max_in: {adult: [11, 16], plus: [13, 16]}, anchor: {down_in: 3.0, from: collar_seam, across: centered}}   # [hov]
+      full_back:  {aspect: portrait, max_in: {adult: [13, 16], plus: [14, 16]}, anchor: {down_in: 4.0, from: collar_seam, across: centered}}   # [hov]
+      left_chest: {aspect: square,   max_in: {adult: [4, 4],   plus: [4, 4]},   anchor: {down_in: 3.0, from: collar_seam, across: offset, offset_in: 4.0}}   # [assume] Hov unsure; measure a sample
+
+  G64000B:
+    brand: Gildan
+    style: "64000B"                                             # [spec] youth Softstyle; S&S may list 64500B — confirm the number on the invoice
+    name: "Gildan 64000B Youth Softstyle Tee"
+    class: tee
+    size_groups: {youth: [YXS, YS, YM, YL, YXL]}                # [hov] XS–XL
+    colors: [White, Black, "Sport Grey", Sand]                  # [assume] same as adult
+    blank_cost: {youth: 3.11}                                   # [hov]
+    locations:
+      full_front: {aspect: square, max_in: {youth: [8, 8]}, anchor: {down_in: 2.5, from: collar_seam, across: centered}}   # [hov]
+      full_back:  {aspect: square, max_in: {youth: [9, 9]}, anchor: {down_in: 2.5, from: collar_seam, across: centered}}   # [hov]
+      left_chest: {aspect: square, max_in: {youth: [4, 4]}, anchor: {down_in: 2.5, from: collar_seam, across: offset, offset_in: 3.0}}   # [assume]
+
+  CC1566:
+    brand: Comfort Colors
+    style: "1566"
+    name: "Comfort Colors 1566 Garment-Dyed Crewneck"
+    class: fleece
+    size_groups: {adult: [S, M, L, XL], plus: [2XL]}            # [hov] 3XL dropped 2026-10-30 ($8.52 blank jump); plus buyers -> G18000
+    colors: [Pepper, White, Ivory, Grey]                        # [hov] from [etsy] probe
+    blank_cost: {adult: 21.51, plus_2xl: 24.92}                 # [hov]
+    locations:
+      full_front: {aspect: portrait, max_in: {adult: [12, 16], plus: [13, 16]}, anchor: {down_in: 3.0, from: collar_seam, across: centered}}   # [hov]
+      full_back:  {aspect: portrait, max_in: {adult: [12, 16], plus: [14, 16]}, anchor: {down_in: 4.0, from: collar_seam, across: centered}}   # [hov]
+      left_chest: {aspect: square,   max_in: {adult: [4, 4],   plus: [4, 4]},   anchor: {down_in: 3.0, from: collar_seam, across: offset, offset_in: 4.0}}   # [assume] Hov unsure; measure a sample
+      sleeve:     {aspect: strip,    max_in: {adult: [12, 3.5], plus: [12, 3.5]}, anchor: {down_in: 1.0, from: shoulder_seam, across: centered, sleeve: left}}   # [assume] down + which sleeve unconfirmed
+
+  G18000:
+    brand: Gildan
+    style: "18000"
+    name: "Gildan 18000 Heavy Blend Crewneck"
+    class: fleece
+    size_groups: {adult: [S, M, L, XL], plus: [2XL, 3XL, 4XL, 5XL]}   # [hov]
+    colors: [White, Black, Sand, Ash, "Sport Grey"]             # [hov] from [etsy] probe
+    blank_cost: {adult: 9.60, plus_2xl: 10.83, plus_3xl_up: 12.37}   # [hov] corrected figures 07:33
+    locations:
+      full_front: {aspect: portrait, max_in: {adult: [12, 16], plus: [13, 16]}, anchor: {down_in: {adult: 3.0, plus: 3.5}, from: collar_seam, across: centered}}   # [hov] plus starts 3.5
+      full_back:  {aspect: portrait, max_in: {adult: [12, 16], plus: [14, 16]}, anchor: {down_in: 4.0, from: collar_seam, across: centered}}   # [hov]
+      left_chest: {aspect: square,   max_in: {adult: [4, 4],   plus: [4, 4]},   anchor: {down_in: 3.0, from: collar_seam, across: offset, offset_in: 4.0}}   # [assume] Hov unsure; measure a sample
+      sleeve:     {aspect: strip,    max_in: {adult: [12, 3.5], plus: [12, 3.5]}, anchor: {down_in: 1.0, from: shoulder_seam, across: centered, sleeve: left}}   # [assume] down + which sleeve unconfirmed
+
+  G18000B:
+    brand: Gildan
+    style: "18000B"                                             # [spec] youth Heavy Blend crewneck
+    name: "Gildan 18000B Youth Heavy Blend Crewneck"
+    class: fleece
+    size_groups: {youth: [YXS, YS, YM, YL, YXL]}                # [hov]
+    colors: [White, Black, Sand, Ash, "Sport Grey"]             # [assume] same as adult
+    blank_cost: {youth: 8.40}                                   # [hov]
+    locations:
+      full_front: {aspect: square, max_in: {youth: [9, 9]}, anchor: {down_in: 2.5, from: collar_seam, across: centered}}   # [hov]   # [hov]; the 10x12 / 11x12 youth rows were for adult-style youth sizes and are superseded by this blank's 9x9
+      left_chest: {aspect: square, max_in: {youth: [4, 4]}, anchor: {down_in: 2.5, from: collar_seam, across: offset, offset_in: 3.0}}   # [assume]
+
+  G18500:
+    brand: Gildan
+    style: "18500"
+    name: "Gildan 18500 Heavy Blend Hooded Sweatshirt"
+    class: fleece
+    size_groups: {adult: [S, M, L, XL], plus: [2XL, 3XL, 4XL, 5XL]}   # [hov]
+    colors: [Black, White, Navy, "Sport Grey"]                  # [hov] from [etsy] probe
+    blank_cost: {adult: 13.14, plus_2xl: 16.20, plus_3xl_up: 18.99}  # [hov]
+    pocket_rule: "default front print must clear the kangaroo pocket; over-pocket only on customer request"   # [hov] 2026-10-30
+    locations:
+      full_front:                                                # DEFAULT, clears pocket. max_in OPEN: measure collar seam -> pocket top on adult L and 2XL; H = that - down - 1 in clearance
+        {aspect: portrait, max_in: {adult: null, plus: null}, anchor: {down_in: {adult: 3.0, plus: 3.5}, from: collar_seam, across: centered}}   # down [hov]; size pending Hov's measurement
+      full_front_over_pocket:                                    # customer-requested variant only
+        {aspect: portrait, max_in: {adult: [12, 16], plus: [13, 16]}, anchor: {down_in: {adult: 3.0, plus: 3.5}, from: collar_seam, across: centered}}   # [hov]
+      full_back:  {aspect: portrait, max_in: {adult: [12, 16], plus: [14, 16]}, anchor: {down_in: 6.0, from: hood_seam, across: centered}}   # [hov] hood down, measured from where hood meets body
+      left_chest: {aspect: square,   max_in: {adult: [4, 4],   plus: [4, 4]},   anchor: {down_in: 3.0, from: collar_seam, across: offset, offset_in: 4.0}}   # [assume]
+      sleeve:     {aspect: strip,    max_in: {adult: [12, 3.5], plus: [12, 3.5]}, anchor: {down_in: 1.0, from: shoulder_seam, across: centered, sleeve: left}}   # [assume]
+
+  R112:
+    brand: Richardson
+    style: "112"
+    name: "Richardson 112 Trucker Cap"
+    class: cap
+    size_groups: {osfm: [OSFM]}
+    colors: []                                                  # [hov] two-tone combos still to be picked from S&S; base colors Black / Grey / White per [etsy]
+    blank_cost: {osfm: 6.95}                                    # [hov]
+    locations:
+      front_panel: {aspect: landscape, max_in: {osfm: [6, 4]}, anchor: {up_in: 0.5, from: bill_edge, across: centered}}   # size [hov]; up_in [assume]
+
+  OTTO39165:
+    brand: Otto Cap
+    style: "39-165"
+    name: "Otto 39-165 5-Panel High Crown Foam Front Mesh Back Trucker"   # [spec] garmentdecor.com/product/otto-39-165
+    class: cap
+    size_groups: {osfm: [OSFM]}
+    colors: [Black, White, Navy, Red, Royal, Khaki, Pink]        # [hov] base colors; exact Otto combo names still to be picked (102 colorways)
+    blank_cost: {osfm: 3.65}                                    # [hov]
+    supplier_note: "confirm S&S carries Otto; otherwise second cap distributor"
+    locations:
+      front_panel: {aspect: landscape, max_in: {osfm: [6, 4]}, anchor: {up_in: 0.5, from: bill_edge, across: centered}}   # size [hov]; up_in [assume]

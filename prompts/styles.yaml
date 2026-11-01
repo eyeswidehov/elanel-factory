@@ -1,0 +1,781 @@
+# prompts/styles.yaml — FORGE style bank — rev5 — 2026-10-31 00:40 PDT
+# rev5: regrouped by lead (lettering / illustration / emblem), alphabetical within each; provenance kept per entry as source.
+#       rev4 +29 Kittl design styles; rev3 +12 Kittl 2026 trends, palette -> palette_hint; rev1–2 original 43.
+# Read by agents/forge.py brief (rev8). For each concept the brief step picks 4 styles — one lettering-led, one illustration-led,
+# one emblem-led, one wildcard from the whole bank — weighted by theme match against the keyword and tag bank, least-recently-used
+# across the night (out/style-usage-<date>.json), filtered by finish, and hands each style's art_direction to the brief model so
+# the LOOK is decided here, not invented by the LLM. Approve/Fix/Reject reasons by style_id feed the weights once FORGE tags renders.
+#
+# Fields:
+#   lead:          lettering | illustration | emblem   (which angle slot this style fills; wildcard draws from all)
+#   finish:        [flat, rich] — flat = cuttable (solid fills, <= 4 colors, no texture); rich = full color, gradients, glows and
+#                  soft shadows allowed (STUDIO screens soft alpha into a 35 lpi dot for DTF). [rich]-only styles never go to flat concepts.
+#   text_role:     lead | support | none — quota: at least one of the four variants per concept is support or none
+#   themes:        keyword words that raise this style's weight (matched against the concept keyword and tag bank)
+#   art_direction: the exact language passed to the brief model; concrete technique terms, no artist names, no "8k/masterpiece"
+#   palette_hint:  2–4 colors as a STARTING POINT only; the model may use, extend or replace them. Omitted on photographic/painterly
+#                  styles where color should come from the subject. Never a constraint.
+#   source:        elanel-rev1 | kittl-2026-trends | kittl-design-styles
+# No style names a living artist or a brand. Edit freely; keep the field names.
+
+meta:
+  rev: 5
+  updated: "2026-10-31T00:40:00-07:00"
+  per_night_policy: least_recently_used
+  text_quota: "at least one of the four variants has text_role support or none"
+
+styles:
+
+  # ================================================================== LETTERING-LED — the words are the design (22)
+  - id: art_deco_sunburst
+    lead: lettering
+    finish: [flat, rich]
+    text_role: lead
+    themes: [wedding, bride, bachelorette, anniversary, "new year", glam, gatsby]
+    art_direction: "geometric Art Deco capitals with high waistlines, framed by a fan sunburst of fine lines and stepped borders, symmetrical and architectural"
+    palette_hint: [black, gold, ivory]
+    source: elanel-rev1
+
+  - id: aurora_gradient
+    lead: lettering
+    finish: [rich]
+    text_role: lead
+    themes: [wellness, yoga, alaska, winter, christmas, music, dreamy, bride]
+    art_direction: "aurora: soft northern-lights gradients in violet, pink, blue and green with fine grain and glow, the words set in a light modern sans or thin serif floating over the gradient, quiet and luminous"
+    palette_hint: [violet, pink, teal, "deep blue"]
+    source: kittl-design-styles
+
+  - id: bauhaus_geometric
+    lead: lettering
+    finish: [flat, rich]
+    text_role: lead
+    themes: [coffee, design, teacher, minimalist, architecture, gym, modern]
+    art_direction: "Bauhaus: primary-color circles, triangles and bars in a strict asymmetric composition, geometric sans lettering set vertically or on a diagonal, no decoration, poster-like"
+    palette_hint: [red, yellow, blue, black]
+    source: kittl-design-styles
+
+  - id: brutalist_mono
+    lead: lettering
+    finish: [flat, rich]
+    text_role: lead
+    themes: [streetwear, gym, sarcastic, tech, skate, minimalist, dad]
+    art_direction: "brutalism: stark black-and-white layout, oversized unrefined grotesk type cropped by the edge, raw rules and boxes, deliberately unbalanced, one brutal accent color at most"
+    palette_hint: [black, white]
+    source: kittl-design-styles
+
+  - id: chalk_hand_lettered
+    lead: lettering
+    finish: [rich]
+    text_role: lead
+    themes: [teacher, christmas, kitchen, coffee, farmhouse, fall, autumn]
+    art_direction: "imperfect hand lettering drawn with chalk and marker, mixed letter styles in one lockup (serif, script, caps), small doodle accents like stars and arrows, rough strokes"
+    palette_hint: [white, mustard, "forest green"]
+    source: elanel-rev1
+
+  - id: chrome_3d_type
+    lead: lettering
+    finish: [rich]
+    text_role: lead
+    themes: [streetwear, gym, car, motorcycle, metal, 2000s, "hip hop", sports]
+    art_direction: "3D-rendered chrome or gold metallic lettering with deep bevels, reflections and a hard shadow, slight perspective, studio-lit, floating with a soft glow at the edges"
+    palette_hint: ["chrome silver", gold, black]
+    source: elanel-rev1
+
+  - id: future_medieval
+    lead: lettering
+    finish: [rich]
+    text_role: lead
+    themes: [streetwear, gothic, metal, gamer, fantasy, dark, wedding, royal]
+    art_direction: "future medieval: gothic blackletter and baroque ornament fused with digital effects \u2014 chrome gradients, glitch slices, holographic sheen on illuminated-manuscript borders, heraldic motifs rendered as 3D metal"
+    palette_hint: [black, chrome, gold, violet]
+    source: kittl-2026-trends
+
+  - id: gothic_blackletter
+    lead: lettering
+    finish: [flat, rich]
+    text_role: lead
+    themes: [streetwear, dark, metal, "funny christmas", rebel, motorcycle]
+    art_direction: "dense blackletter with sharp spurs and thorny ornament, a thin gothic frame, high contrast; keep letter spacing open so it stays legible at thumbnail"
+    palette_hint: [black, "bone white", "blood red"]
+    source: elanel-rev1
+
+  - id: luxury_typography
+    lead: lettering
+    finish: [flat, rich]
+    text_role: lead
+    themes: [wedding, bride, "mr and mrs", boutique, luxury, anniversary, monogram, bridesmaid]
+    art_direction: "luxury typography: refined high-contrast serif with crafted ligatures or an elegant calligraphic script, generous letter spacing, a hairline rule or tiny ornament, nothing else; sophistication through restraint"
+    palette_hint: [black, gold, ivory]
+    source: kittl-design-styles
+
+  - id: military_stencil
+    lead: lettering
+    finish: [flat, rich]
+    text_role: lead
+    themes: [gym, dad, workout, lifting, hunting, truck, veteran]
+    art_direction: "cut-stencil capital letters with bridged counters, slightly misaligned as if sprayed, a thin frame of stencil corner marks; rich finish adds light overspray texture"
+    palette_hint: [black, olive, sand]
+    source: elanel-rev1
+
+  - id: monoline_minimal
+    lead: lettering
+    finish: [flat]
+    text_role: lead
+    themes: [wedding, minimalist, coffee, nurse, boutique, logo, "small business"]
+    art_direction: "single thin monoline lettering in a modern typewriter or geometric sans, lots of negative space, one tiny line icon, nothing decorative"
+    palette_hint: [black]
+    source: elanel-rev1
+
+  - id: punk_cutout
+    lead: lettering
+    finish: [rich]
+    text_role: lead
+    themes: [streetwear, funny, sarcastic, punk, rebel, skate]
+    art_direction: "ransom-note lettering cut from mismatched newspaper and magazine letters, photocopy grit, torn paper edges, high contrast black and white with one spot color"
+    palette_hint: [black, white, red]
+    source: elanel-rev1
+
+  - id: rave_gradient_blur
+    lead: lettering
+    finish: [rich]
+    text_role: lead
+    themes: [streetwear, rave, festival, bachelorette, y2k, techno, club]
+    art_direction: "late-90s rave flyer: soft blurred gradient blobs behind warped, stretched lettering, lens flare, thin outline type repeated small, acid colors"
+    palette_hint: ["acid green", "electric blue", "hot pink", black]
+    source: elanel-rev1
+
+  - id: seventies_groovy
+    lead: lettering
+    finish: [rich, flat]
+    text_role: lead
+    themes: [retro, sunshine, mama, vibes, summer, boho, "good vibes", peace]
+    art_direction: "bulbous groovy 1970s lettering on a wavy baseline, letters touching, set inside concentric sunset stripes or a rainbow arc"
+    palette_hint: ["burnt orange", mustard, cream, brown]
+    source: elanel-rev1
+
+  - id: sign_painter_script
+    lead: lettering
+    finish: [rich, flat]
+    text_role: lead
+    themes: [wedding, bride, mama, mom, coffee, boutique, nurse, teacher]
+    art_direction: "loose sign-painter brush script with a long swash underline and a small secondary word in condensed caps, casual confident strokes, slight baseline bounce"
+    palette_hint: [black, cream, "dusty rose"]
+    source: elanel-rev1
+
+  - id: tattoo_flash_banner
+    lead: lettering
+    finish: [rich, flat]
+    text_role: lead
+    themes: [wedding, "mr and mrs", "dog mom", mama, dad, western, rebel, love]
+    art_direction: "old-school tattoo flash: words on a folded ribbon banner with bold black outlines, a single central motif (heart, dagger, rose, swallow) behind the banner, limited flat color fills"
+    palette_hint: [black, red, yellow, green]
+    source: elanel-rev1
+
+  - id: type_collage
+    lead: lettering
+    finish: [rich, flat]
+    text_role: lead
+    themes: [streetwear, gym, funny, sarcastic, motivation, festival, bachelorette]
+    art_direction: "type collage: the phrase built from many mismatched typefaces, sizes and weights jammed together \u2014 serif, grotesk, script, stencil \u2014 overlapping and rotated, dense and loud, one or two words huge"
+    palette_hint: [black, white, red]
+    source: kittl-2026-trends
+
+  - id: vaporwave_sunset
+    lead: lettering
+    finish: [rich]
+    text_role: lead
+    themes: [retro, 80s, synth, gym, streetwear, summer, sunset, miami]
+    art_direction: "1980s vaporwave: chrome or outlined lettering over a striped sun on a gradient sky, perspective grid floor, palm silhouettes, glow and scanline texture"
+    palette_hint: [magenta, cyan, orange, "deep purple"]
+    source: elanel-rev1
+
+  - id: varsity_arch
+    lead: lettering
+    finish: [flat, rich]
+    text_role: lead
+    themes: [gym, team, "bride tribe", bachelor, bachelorette, dad, school, "dog mom", mama]
+    art_direction: "collegiate varsity block letters set on an arch with a straight word beneath, heavy outline and shadow like a felt patch, optional small numeral or star"
+    palette_hint: [navy, white, red]
+    source: elanel-rev1
+
+  - id: victorian_showcard
+    lead: lettering
+    finish: [rich, flat]
+    text_role: lead
+    themes: [wedding, bride, "mr and mrs", coffee, cafe, boutique, bakery, western]
+    art_direction: "ornate Victorian showcard lettering with bifurcated serifs, inline hairlines, scroll flourishes and a thin double border, arranged like a 19th-century handbill"
+    palette_hint: [black, gold, cream]
+    source: elanel-rev1
+
+  - id: western_slab_distressed
+    lead: lettering
+    finish: [rich, flat]
+    text_role: lead
+    themes: [western, cowgirl, cowboy, rodeo, country, boots, ranch, texas, nashville]
+    art_direction: "wood-type slab serif in the style of old frontier show posters, chipped and inked edges, letters stacked with ornamental rules and a small rope or horseshoe flourish; on flat finish the same slab serif with clean edges and no distress"
+    palette_hint: [rust, cream, black, turquoise]
+    source: elanel-rev1
+
+  - id: y2k_chrome_bubble
+    lead: lettering
+    finish: [rich]
+    text_role: lead
+    themes: [streetwear, girly, bachelorette, retro, 2000s, pink]
+    art_direction: "liquid chrome bubble letters with sharp highlights and reflections, early-2000s star sparkles and a tiny butterfly, thick black keyline"
+    palette_hint: [silver, "hot pink", black]
+    source: elanel-rev1
+
+
+  # ================================================================== ILLUSTRATION-LED — a drawn or rendered subject; text supports or is absent (51)
+  - id: airbrush_boardwalk
+    lead: illustration
+    finish: [rich]
+    text_role: support
+    themes: [western, car, truck, dog, beach, vegas, name, custom, 90s, lowrider]
+    art_direction: "boardwalk airbrush art: soft sprayed gradients, hard masked edges, glowing highlights and a sparkle, a portrait or object rendered with airbrush shading, script name in airbrushed cursive with drop shadow"
+    source: elanel-rev1
+
+  - id: anime_glow
+    lead: illustration
+    finish: [rich]
+    text_role: support
+    themes: [gym, anime, streetwear, gamer, motivation, weightlifting, cat]
+    art_direction: "anime key-visual: character or creature with dynamic speed lines, rim lighting and glowing effects, vivid gradients, bold katakana-style accent shapes as decoration (no real text)"
+    palette_hint: ["electric blue", violet, white, black]
+    source: elanel-rev1
+
+  - id: anthropomorphic_animal
+    lead: illustration
+    finish: [rich, flat]
+    text_role: support
+    themes: [dog, cat, funny, coffee, gym, dad, teacher, christmas, western, nurse]
+    art_direction: "anthropomorphic animal: a dog, cat, cow or raccoon doing a human job with a human pose and expression (lifting, sipping coffee, teaching), friendly character illustration, confident outlines, expressive gesture"
+    palette_hint: [tan, cream, black, red]
+    source: kittl-design-styles
+
+  - id: art_nouveau_whiplash
+    lead: illustration
+    finish: [rich, flat]
+    text_role: support
+    themes: [wedding, bride, floral, boutique, wine, tea, garden, mama]
+    art_direction: "Art Nouveau: flowing whiplash curves, long-stemmed flowers and a female profile or peacock integrated with decorative lettering, organic border, flat muted color with dark outlines"
+    palette_hint: [sage, ochre, plum, cream]
+    source: kittl-design-styles
+
+  - id: baroque_drama
+    lead: illustration
+    finish: [rich]
+    text_role: support
+    themes: [wedding, luxury, gothic, music, dark, royal, church, memorial]
+    art_direction: "baroque: lavish swirling ornament, cherubs or roses and ribbons, dramatic light-and-dark contrast like a 17th-century ceiling painting, gold leaf accents, theatrical composition"
+    palette_hint: [gold, "deep red", black, ivory]
+    source: kittl-design-styles
+
+  - id: blueprint_schematic
+    lead: illustration
+    finish: [rich, flat]
+    text_role: support
+    themes: [dad, coffee, sneakers, truck, car, gym, tools, fishing, hunting, nurse, teacher]
+    art_direction: "technical blueprint: the subject drawn as an exploded engineering diagram with measurement callouts, arrows, part numbers and annotations in small mono type, on a schematic grid; white lines on blueprint blue or dark lines on cream"
+    palette_hint: ["blueprint blue", white]
+    source: kittl-2026-trends
+
+  - id: bohemian_layered
+    lead: illustration
+    finish: [rich, flat]
+    text_role: support
+    themes: [boho, mama, festival, wanderlust, western, yoga, sun, moon, feathers]
+    art_direction: "bohemian: layered earthy-but-vibrant textures \u2014 woven patterns, feathers, suns and moons, arches and tassels \u2014 free-spirited wanderlust mood, hand-drawn line with warm flat fills"
+    palette_hint: [terracotta, mustard, sage, cream]
+    source: kittl-design-styles
+
+  - id: chinoiserie_porcelain
+    lead: illustration
+    finish: [rich, flat]
+    text_role: support
+    themes: [wedding, tea, garden, boutique, mama, grandmillennial, "blue and white"]
+    art_direction: "chinoiserie: blue-and-white porcelain look \u2014 cranes, peonies, bamboo and pagodas in fine linework inside a lattice or scalloped frame, dense decorative border, toile-like scene"
+    palette_hint: ["cobalt blue", white]
+    source: kittl-design-styles
+
+  - id: comic_halftone_pop
+    lead: illustration
+    finish: [rich]
+    text_role: support
+    themes: [funny, gym, dad, sarcastic, retro, superhero]
+    art_direction: "pop-art comic panel with Ben-Day halftone dots, thick ink outlines, an action burst or speech bubble carrying the words, dramatic cropped close-up"
+    palette_hint: [cyan, yellow, magenta, black]
+    source: elanel-rev1
+
+  - id: coquette_bows
+    lead: illustration
+    finish: [rich, flat]
+    text_role: support
+    themes: [bride, bridesmaid, bachelorette, girly, mama, valentine, boutique, ballet, pink]
+    art_direction: "coquette: soft romantic pastel palette, satin bows and ribbons, lace trim, pearls and hearts, delicate handwritten or vintage serif type, light grain and a gentle blur"
+    palette_hint: ["blush pink", cream, "cherry red"]
+    source: kittl-design-styles
+
+  - id: cybercore_neon
+    lead: illustration
+    finish: [rich]
+    text_role: support
+    themes: [gamer, tech, streetwear, gym, anime, hacker, 2000s]
+    art_direction: "cybercore: neon-lit high-tech visual with circuit traces, metallic surfaces, hard drop shadows, pop-up window and loading-bar elements, glitch slices, cyan and magenta glow on black"
+    palette_hint: [cyan, magenta, black, chrome]
+    source: kittl-design-styles
+
+  - id: die_cut_sticker
+    lead: illustration
+    finish: [rich]
+    text_role: support
+    themes: [funny, y2k, teacher, nurse, coffee, cute, laptop]
+    art_direction: "die-cut sticker look: glossy vector illustration with a thick white keyline border and a soft drop shadow, slight holographic sheen, chunky rounded shapes"
+    palette_hint: [white, lilac, lime, black]
+    source: elanel-rev1
+
+  - id: distorted_portrait
+    lead: illustration
+    finish: [rich]
+    text_role: none
+    themes: [streetwear, art, music, surreal, funny, bachelorette, fashion]
+    art_direction: "distorted portrait: a face or figure warped, stretched, mirrored or liquified into a surreal composition, glossy rendering, unsettling but beautiful, no text or a single tiny word"
+    source: kittl-2026-trends
+
+  - id: doodle_sketch
+    lead: illustration
+    finish: [flat, rich]
+    text_role: support
+    themes: [teacher, nurse, coffee, funny, kids, planner, notebook, mama]
+    art_direction: "doodle sketch: spontaneous loose pen lines, scribbled shading, freeform cartoon objects and arrows as if drawn in a notebook margin, unpolished and fun, handwritten caption"
+    palette_hint: [black, "highlighter yellow"]
+    source: kittl-design-styles
+
+  - id: engraved_etching
+    lead: illustration
+    finish: [rich]
+    text_role: support
+    themes: [wedding, coffee, western, botanical, vintage, whiskey, apothecary]
+    art_direction: "fine engraved etching like a banknote or antique botanical plate, dense crosshatch shading, single ink color, a scroll label with small caps"
+    palette_hint: [black, cream]
+    source: elanel-rev1
+
+  - id: ethereal_layered
+    lead: illustration
+    finish: [rich]
+    text_role: support
+    themes: [bride, wedding, wellness, angel, memorial, music, dreamy, mama]
+    art_direction: "ethereal: airy dreamlike image with soft hues, layered translucent shapes, blurred or gently distorted figure or flower, pale glow, a thin serif word floating in the haze"
+    source: kittl-design-styles
+
+  - id: farmhouse_cottagecore
+    lead: illustration
+    finish: [rich, flat]
+    text_role: support
+    themes: [farmhouse, fall, autumn, thanksgiving, christmas, mama, kitchen, chicken, garden, country]
+    art_direction: "farmhouse cottagecore: rustic countryside vignette \u2014 gingham, wildflowers, a chicken or a pie, linen texture, warm cozy tones, a hand-lettered serif and script lockup like a feed-sack label"
+    palette_hint: [cream, sage, terracotta, black]
+    source: kittl-design-styles
+
+  - id: folk_floral_symmetry
+    lead: illustration
+    finish: [flat, rich]
+    text_role: support
+    themes: [mama, wedding, teacher, floral, boho, garden, spring, mexican, scandinavian]
+    art_direction: "symmetrical folk-art floral arrangement with bold simplified petals, leaves and birds, mirrored left and right, solid fills, the words set in a small cartouche at the center or bottom"
+    palette_hint: [red, navy, mustard, cream]
+    source: elanel-rev1
+
+  - id: frutiger_aero
+    lead: illustration
+    finish: [rich]
+    text_role: support
+    themes: [tech, 2000s, y2k, gamer, water, summer, cat, optimistic]
+    art_direction: "Frutiger Aero: glossy optimistic early-2000s tech look \u2014 aqua and sky gradients, floating glass globes and bubbles, lens flares, grass and water textures, rounded bubble-type caption with glossy highlight"
+    palette_hint: [aqua, "sky blue", lime, white]
+    source: kittl-2026-trends
+
+  - id: graffiti_throwup
+    lead: illustration
+    finish: [rich]
+    text_role: lead
+    themes: [streetwear, gym, "hip hop", skate, urban, graffiti]
+    art_direction: "graffiti throw-up: fat bubble letters with a thick outline, drips, a 3D block shadow and a character peeking from behind, spray-can texture"
+    palette_hint: ["electric blue", black, white, orange]
+    source: elanel-rev1
+
+  - id: grainy_blur
+    lead: illustration
+    finish: [rich]
+    text_role: support
+    themes: [music, wedding, bride, nostalgia, summer, film, mama, memorial]
+    art_direction: "grainy blur: soft out-of-focus subject with heavy film grain, dreamy nostalgic light, muted cinematic color, a small sharp serif caption as the only crisp element"
+    source: kittl-2026-trends
+
+  - id: high_fashion_photoprint
+    lead: illustration
+    finish: [rich]
+    text_role: support
+    themes: [streetwear, fashion, bride, glam, luxury, boutique, model]
+    art_direction: "editorial fashion print: a photographic or hyper-real rendered subject (flower, statue, hands, animal) with cinematic lighting, cropped tight, small serif caption, luxury magazine mood"
+    source: elanel-rev1
+
+  - id: japandi_minimal
+    lead: illustration
+    finish: [flat, rich]
+    text_role: none
+    themes: [minimalist, yoga, wellness, plants, coffee, wedding, home, calm]
+    art_direction: "japandi: one calm object or plant in a few restrained shapes, muted neutrals and a single accent, generous empty space, brushy or paper texture on rich finish, no text or a tiny mark"
+    palette_hint: [oatmeal, charcoal, sage]
+    source: kittl-design-styles
+
+  - id: kawaii_chibi
+    lead: illustration
+    finish: [rich, flat]
+    text_role: support
+    themes: [teacher, nurse, christmas, cat, dog, cute, kids, "bubble tea"]
+    art_direction: "cute chibi character with oversized head and tiny body, blush marks, simple dot eyes, soft rounded shapes and thick outlines, pastel fills"
+    palette_hint: ["pastel pink", mint, cream, charcoal]
+    source: elanel-rev1
+
+  - id: kidcore_crayon
+    lead: illustration
+    finish: [rich, flat]
+    text_role: support
+    themes: [kids, teacher, mama, birthday, funny, christmas, school, dad]
+    art_direction: "kidcore: bold primary colors, crayon and marker strokes, sticker-like shapes with white borders, smiley faces, stars and rainbows, naive hand lettering, joyful and loud"
+    palette_hint: [red, yellow, blue, green]
+    source: kittl-2026-trends
+
+  - id: kitsch_retro
+    lead: illustration
+    finish: [rich]
+    text_role: support
+    themes: [funny, christmas, retro, kitchen, housewife, dad, vegas, flamingo, 50s]
+    art_direction: "kitsch: tacky on purpose \u2014 1950s advertising housewife or pink flamingo, saturated candy colors, starbursts, sparkles and a sarcastic retro-ad caption in cursive, nostalgic and ironic"
+    palette_hint: [pink, turquoise, red, cream]
+    source: kittl-design-styles
+
+  - id: linocut_woodcut
+    lead: illustration
+    finish: [rich, flat]
+    text_role: support
+    themes: [christmas, coffee, western, nature, mountain, farmhouse, folk]
+    art_direction: "bold linocut print with visible carving marks and uneven ink coverage, one or two colors on cream, chunky silhouettes and hatched shading, a small hand-cut caption if any text"
+    palette_hint: [black, cream, red]
+    source: elanel-rev1
+
+  - id: memphis_postmodern
+    lead: illustration
+    finish: [flat, rich]
+    text_role: support
+    themes: [retro, 80s, funny, teacher, party, bachelorette, kids, gym]
+    art_direction: "Memphis: loud postmodern geometry \u2014 squiggles, confetti dots, zigzags and terrazzo shapes in clashing bright colors with black outlines, chunky rounded lettering, early-1980s pattern energy"
+    palette_hint: [pink, teal, yellow, black]
+    source: kittl-design-styles
+
+  - id: mid_century_flat
+    lead: illustration
+    finish: [flat, rich]
+    text_role: support
+    themes: [christmas, coffee, mama, retro, kitchen, travel, atomic]
+    art_direction: "mid-century modern illustration with flat geometric shapes, off-register fills, limited palette and a textured paper feel on rich finish, friendly stylized figures or objects"
+    palette_hint: [mustard, teal, coral, charcoal]
+    source: elanel-rev1
+
+  - id: mystical_western
+    lead: illustration
+    finish: [rich, flat]
+    text_role: support
+    themes: [western, cowgirl, cowboy, desert, moon, tarot, boho, horse, cactus, spiritual]
+    art_direction: "mystical western: cowboy and desert imagery fused with celestial symbols \u2014 crescent moons, stars, a tarot-card frame, snakes and cacti, dreamy dusk palette, Americana meets occult, engraved or hand-inked line"
+    palette_hint: ["dusty rose", "midnight blue", gold, terracotta]
+    source: kittl-design-styles
+
+  - id: naive_messy
+    lead: illustration
+    finish: [rich, flat]
+    text_role: support
+    themes: [kids, funny, coffee, food, teacher, mama, wellness, festival, streetwear]
+    art_direction: "naive, deliberately untrained drawing: wobbly childlike forms, scratchy uneven linework, fills that miss their outlines, hand-drawn lettering with inconsistent letter sizes; charming because it is imperfect"
+    palette_hint: [red, cobalt, mustard, cream]
+    source: kittl-2026-trends
+
+  - id: nineties_cartoon_cel
+    lead: illustration
+    finish: [rich]
+    text_role: support
+    themes: [funny, 90s, kids, teacher, gym, dad, retro, saturday]
+    art_direction: "1990s animated-series cel style: thick confident outlines, flat cel shading with one shadow tone, exaggerated expression and squash-and-stretch pose, bright saturated fills"
+    palette_hint: [yellow, red, teal, black]
+    source: elanel-rev1
+
+  - id: oil_painting_portrait
+    lead: illustration
+    finish: [rich]
+    text_role: none
+    themes: [dog, cat, pet, western, horse, portrait, cowboy, memorial]
+    art_direction: "classical oil painting of a single subject with visible brushwork, dramatic side lighting and a dark vignette fading to nothing at the edges, rich glazed color"
+    source: elanel-rev1
+
+  - id: painterly_western_landscape
+    lead: illustration
+    finish: [rich]
+    text_role: support
+    themes: [western, cowgirl, cowboy, desert, horse, "national park", camping, "christmas tree farm"]
+    art_direction: "painterly gouache landscape in a circular or arched crop: mesas, horses or a lone figure at golden hour, soft atmospheric gradients, thick brush texture, a hand-lettered banner across the bottom"
+    palette_hint: ["burnt orange", "dusty pink", sage, navy]
+    source: elanel-rev1
+
+  - id: paper_cut_layered
+    lead: illustration
+    finish: [flat]
+    text_role: support
+    themes: [christmas, wedding, mandala, layered, cricut, "porch sign", winter]
+    art_direction: "layered paper-cut design: 3 to 4 stacked solid-color layers with clean knife-cut edges, each layer a silhouette nested inside the last, suitable for Cricut layering; words cut as one connected piece"
+    palette_hint: [white, navy, gold]
+    source: elanel-rev1
+
+  - id: photo_collage_zine
+    lead: illustration
+    finish: [rich]
+    text_role: support
+    themes: [streetwear, punk, skate, music, funny, conspiracy, retro]
+    art_direction: "cut-and-paste photo collage: halftoned photographic fragments, torn edges, tape strips, stamped and typewriter text, high-contrast duotone with one spot color"
+    palette_hint: [black, white, red]
+    source: elanel-rev1
+
+  - id: pixel_art_8bit
+    lead: illustration
+    finish: [flat, rich]
+    text_role: support
+    themes: [gamer, retro, kids, funny, dad, christmas, cat, dog]
+    art_direction: "pixel art: blocky 8-bit sprite of the subject on a visible pixel grid, limited palette, chunky pixel lettering, no anti-aliasing, like a 1980s console game"
+    palette_hint: [green, black, red, white]
+    source: kittl-design-styles
+
+  - id: pointillism_stipple
+    lead: illustration
+    finish: [rich]
+    text_role: support
+    themes: [dog, cat, portrait, western, horse, nature, memorial, coffee]
+    art_direction: "pointillism / stipple: the subject built entirely from tiny ink dots that blend optically, dense dots in shadow and sparse in light, single ink color, a small stippled caption"
+    palette_hint: [black, cream]
+    source: kittl-design-styles
+
+  - id: punk_grunge
+    lead: illustration
+    finish: [rich]
+    text_role: support
+    themes: [streetwear, punk, rebel, metal, skate, "funny christmas", gym]
+    art_direction: "punk grunge: raw distressed textures, ink splatter, scratches and photocopy degradation over a bold central image, rough stencil or scrawled lettering, intentionally dirty and human"
+    palette_hint: [black, white, "blood red"]
+    source: kittl-2026-trends
+
+  - id: risograph_two_tone
+    lead: illustration
+    finish: [rich]
+    text_role: support
+    themes: [retro, coffee, dog, cat, plants, zine, indie]
+    art_direction: "risograph print look: two spot colors slightly misregistered, coarse halftone grain, flat shapes with overprint where colors overlap, playful mid-century drawing"
+    palette_hint: ["fluorescent pink", teal]
+    source: elanel-rev1
+
+  - id: romantasy_storybook
+    lead: illustration
+    finish: [rich]
+    text_role: support
+    themes: [fantasy, book, reader, bookish, wedding, dragon, moon, sword, romance]
+    art_direction: "romantasy: ornate storybook composition \u2014 florals wrapped around a sword or dagger, crescent moons, dramatic candlelit lighting, decorative medieval-inspired lettering, romantic and narrative"
+    palette_hint: ["deep green", gold, burgundy, midnight]
+    source: kittl-design-styles
+
+  - id: rubber_hose_mascot
+    lead: illustration
+    finish: [rich, flat]
+    text_role: support
+    themes: [coffee, gym, dog, funny, cafe, diner, mascot, dad]
+    art_direction: "1930s rubber-hose cartoon mascot with pie-cut eyes, white gloves and noodle limbs, mid-action pose, thick ink outlines, a small arched caption beneath"
+    palette_hint: [black, cream, red]
+    source: elanel-rev1
+
+  - id: shabby_chic
+    lead: illustration
+    finish: [rich]
+    text_role: support
+    themes: [mama, grandma, farmhouse, wedding, vintage, floral, tea, boutique]
+    art_direction: "shabby chic: faded cabbage roses and peeling-paint texture, soft pastel palette, distressed vintage label with worn serif and script, nostalgic and gentle"
+    palette_hint: ["faded rose", mint, cream]
+    source: kittl-design-styles
+
+  - id: signal_graphics_90s
+    lead: illustration
+    finish: [rich]
+    text_role: support
+    themes: [streetwear, retro, 90s, music, gym, podcast, funny, tv]
+    art_direction: "1990s TV-ident signal graphics: loud saturated shapes colliding, early-CGI chrome blobs and flat cut-paper forms mixed, kinetic diagonals, oversized bold sans caption, maximal color"
+    palette_hint: [orange, lime, purple, cyan]
+    source: kittl-2026-trends
+
+  - id: single_line_drawing
+    lead: illustration
+    finish: [flat]
+    text_role: none
+    themes: [wedding, bride, minimalist, nurse, yoga, plants, face, hands]
+    art_direction: "continuous single-line drawing of one subject, elegant unbroken stroke, no fill, generous white space; text only as a tiny caption or none"
+    palette_hint: [black]
+    source: elanel-rev1
+
+  - id: southwest_geometric
+    lead: illustration
+    finish: [flat, rich]
+    text_role: support
+    themes: [western, desert, cactus, boho, arizona, serape, cowgirl]
+    art_direction: "southwestern geometric pattern of stepped diamonds, chevrons and serape stripes framing a central silhouette (cactus, sun, longhorn), crisp solid fills"
+    palette_hint: [terracotta, turquoise, mustard, black]
+    source: elanel-rev1
+
+  - id: surveillance_hud
+    lead: illustration
+    finish: [rich, flat]
+    text_role: support
+    themes: [streetwear, gamer, tech, conspiracy, gym, cat, dog, funny]
+    art_direction: "surveillance aesthetic: the subject framed by a CCTV or biometric HUD \u2014 recognition box, crosshair, timestamp, REC indicator, system-log text in utilitarian mono type, strict grid, high contrast two-color"
+    palette_hint: [black, white, "signal red"]
+    source: kittl-2026-trends
+
+  - id: tenebrism_spotlight
+    lead: illustration
+    finish: [rich]
+    text_role: none
+    themes: [portrait, dog, horse, western, music, memorial, religious, dramatic]
+    art_direction: "tenebrism: the subject emerging from near-black shadow under a single dramatic spotlight, extreme chiaroscuro, painterly realism, edges dissolving into darkness"
+    source: kittl-design-styles
+
+  - id: trinket_grid
+    lead: illustration
+    finish: [rich]
+    text_role: support
+    themes: [wedding, bride, bridesmaid, nurse, teacher, coffee, western, mama, wellness, collector]
+    art_direction: "trinket grid: a tidy museum-style arrangement of small meaningful objects (shells, charms, buttons, pins, coins, tools of a trade) photographed or rendered from overhead on a neutral surface, even spacing, soft shadows, each object crisp"
+    source: kittl-2026-trends
+
+  - id: vaporwave_glitch
+    lead: illustration
+    finish: [rich]
+    text_role: support
+    themes: [streetwear, retro, 90s, internet, gamer, funny, music, satire]
+    art_direction: "vaporwave: a classical marble bust or palm with pastel neon gradients, retro computer window frames, glitch slices and checkerboard floor, nostalgic internet satire, small spaced-out caps caption"
+    palette_hint: ["pastel pink", teal, lavender]
+    source: kittl-design-styles
+
+  - id: watercolor_botanical
+    lead: illustration
+    finish: [rich]
+    text_role: support
+    themes: [wedding, bride, mama, floral, garden, bridesmaid, spring]
+    art_direction: "loose watercolor botanical wreath or spray with soft bleeding edges and visible brush texture, a delicate script word inside; keep the wash contained so it prints as a clean shape"
+    palette_hint: [blush, sage, cream]
+    source: elanel-rev1
+
+
+  # ================================================================== EMBLEM-LED — badge, crest, seal, label, patch (11)
+  - id: acanthus_ornament
+    lead: emblem
+    finish: [rich, flat]
+    text_role: lead
+    themes: [wedding, luxury, boutique, anniversary, classical, monogram, church]
+    art_direction: "acanthus ornament: symmetrical curling leaf scrolls with deep cuts and layered lobes forming a classical frame or cartouche around the words, engraved linework and etched shading, mirrored flourishes"
+    palette_hint: [black, gold, ivory]
+    source: kittl-design-styles
+
+  - id: apothecary_label
+    lead: emblem
+    finish: [rich, flat]
+    text_role: lead
+    themes: [coffee, wine, whiskey, nurse, "mama fuel", kitchen, candle]
+    art_direction: "vintage apothecary or tonic label: ornate rectangular frame with corner ornaments, a mix of condensed caps and italic serif, a small engraved vignette, aged paper on rich"
+    palette_hint: [black, cream, oxblood]
+    source: elanel-rev1
+
+  - id: filigree_lace
+    lead: emblem
+    finish: [rich, flat]
+    text_role: lead
+    themes: [wedding, bride, luxury, monogram, anniversary, jewelry, quinceanera]
+    art_direction: "filigree: intricate lacy metalwork swirls and tendrils forming a frame or monogram cartouche, fine ornamental linework like jewelry, gold or silver on dark"
+    palette_hint: [gold, black, ivory]
+    source: kittl-design-styles
+
+  - id: hand_drawn_wreath
+    lead: emblem
+    finish: [flat, rich]
+    text_role: lead
+    themes: [wedding, christmas, mama, teacher, thanksgiving, fall, farmhouse]
+    art_direction: "circular hand-drawn wreath of leaves, berries or florals framing stacked script and small caps, uneven organic line, one accent color"
+    palette_hint: [sage, cream, "berry red"]
+    source: elanel-rev1
+
+  - id: motor_club_patch
+    lead: emblem
+    finish: [rich, flat]
+    text_role: lead
+    themes: [motorcycle, dad, rebel, streetwear, car, truck, garage, club]
+    art_direction: "embroidered motor-club back patch: rocker banners top and bottom, a central winged or skull motif, merrowed edge, satin-stitch texture on rich finish"
+    palette_hint: [black, white, orange]
+    source: elanel-rev1
+
+  - id: national_park_crest
+    lead: emblem
+    finish: [flat, rich]
+    text_role: lead
+    themes: [outdoors, mountain, camping, christmas, dad, fall, hiking, lake]
+    art_direction: "national-park style arrowhead or rounded crest with a layered landscape silhouette (pines, peak, moon) in the center and the words on an outer band, flat screen-print texture on rich"
+    palette_hint: ["forest green", tan, cream, rust]
+    source: elanel-rev1
+
+  - id: neoclassical_laurel
+    lead: emblem
+    finish: [flat, rich]
+    text_role: lead
+    themes: [gym, team, wedding, academy, classical, greek, dad, anniversary]
+    art_direction: "neoclassical: symmetrical laurel wreath or Greek key border around a marble bust, column or urn, structured roman capitals, red against earthy stone tones, proportion and symmetry"
+    palette_hint: [terracotta, stone, black]
+    source: kittl-design-styles
+
+  - id: rocketpunk_atomic
+    lead: emblem
+    finish: [flat, rich]
+    text_role: lead
+    themes: [retro, space, dad, kids, diner, 50s, science, teacher, rocket]
+    art_direction: "rocketpunk: 1950s atomic-age badge \u2014 finned rocket, ray gun or atom symbol inside a boomerang or starburst shape, bold signage caps, mid-century curves, bright contrast"
+    palette_hint: [red, turquoise, cream, black]
+    source: kittl-design-styles
+
+  - id: sports_pennant_seal
+    lead: emblem
+    finish: [flat]
+    text_role: lead
+    themes: [team, "bride tribe", bachelor, gym, school, squad, crew]
+    art_direction: "collegiate seal or triangular pennant: circular band of block caps, a laurel or star cluster, a bold numeral or initial in the center"
+    palette_hint: [navy, gold, white]
+    source: elanel-rev1
+
+  - id: steampunk_brass
+    lead: emblem
+    finish: [rich, flat]
+    text_role: lead
+    themes: [dad, maker, engineer, gamer, victorian, coffee, clock, airship]
+    art_direction: "steampunk: Victorian badge built from brass gears, rivets, pressure gauges and exposed mechanisms, ornate engraved lettering on a brass plate, copper and oxidized metal finishes"
+    palette_hint: [brass, copper, oxblood, black]
+    source: kittl-design-styles
+
+  - id: truckstop_enamel_badge
+    lead: emblem
+    finish: [flat, rich]
+    text_role: lead
+    themes: [western, trucker, dad, diner, gas, highway, route, cap, hat]
+    art_direction: "1960s truck-stop enamel sign badge: shield or oval with chevrons and a horizontal band, words on the band and around the rim, a small icon in the center, worn enamel on rich finish"
+    palette_hint: [red, cream, navy]
+    source: elanel-rev1
+

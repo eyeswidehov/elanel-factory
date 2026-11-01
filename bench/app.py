@@ -35,6 +35,10 @@ QUEUE = ROOT / "queue"
 OUT = ROOT / "out"
 HERE = Path(__file__).resolve().parent
 
+import sys
+sys.path.insert(0, str(ROOT / "agents"))
+from queuefile import locked          # v2.10 (2026-10-31): decisions on 03-designs.json take the same lock the agents use
+
 app = FastAPI(title="BENCH", version="1.4")
 
 VALID = {"approved", "hov_rejected", "pending_trademark", "hov_star"}          # hov_star accepted for old clients only
@@ -186,24 +190,25 @@ def design_decide(d: DesignDecision):
     if d.status == "fix" and not d.reasons:
         raise HTTPException(400, "fix needs at least one reason (FORGE acts on it)")
     p = QUEUE / "03-designs.json"
-    data = read_json(p, None)
-    if data is None:
-        raise HTTPException(404, "queue/03-designs.json not found — run FORGE first")
-    hit = None
-    for c in data["designs"]:
-        if c.get("concept_id") != d.concept_id:
-            continue
-        for v in c.get("variants", []):
-            if v.get("variant_id") == d.variant_id:
-                v["status"] = d.status
-                v["reasons"] = d.reasons
-                v["note"] = d.note.strip()[:300]
-                v["decided_at"] = datetime.now().isoformat(timespec="seconds")
-                v.pop("fix_state", None)                   # every decision is a fresh request to FORGE
-                hit = v
-    if not hit:
-        raise HTTPException(404, f"variant {d.variant_id} not found")
-    write_json(p, data)
+    with locked(p):                                        # v2.10: read-modify-write under the shared lock
+        data = read_json(p, None)
+        if data is None:
+            raise HTTPException(404, "queue/03-designs.json not found — run FORGE first")
+        hit = None
+        for c in data["designs"]:
+            if c.get("concept_id") != d.concept_id:
+                continue
+            for v in c.get("variants", []):
+                if v.get("variant_id") == d.variant_id:
+                    v["status"] = d.status
+                    v["reasons"] = d.reasons
+                    v["note"] = d.note.strip()[:300]
+                    v["decided_at"] = datetime.now().isoformat(timespec="seconds")
+                    v.pop("fix_state", None)                   # every decision is a fresh request to FORGE
+                    hit = v
+        if not hit:
+            raise HTTPException(404, f"variant {d.variant_id} not found")
+        write_json(p, data)
     with open(OUT / "design-decisions.jsonl", "a") as f:   # LENS taste loop reads this later
         f.write(json.dumps({"ts": hit["decided_at"], "concept_id": d.concept_id, "variant_id": d.variant_id,
                             "name": hit.get("name"), "style": hit.get("style"), "finish": hit.get("finish"),

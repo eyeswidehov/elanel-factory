@@ -1,0 +1,19 @@
+# seeds/streetwear.txt — SCOUT seeds, niche "streetwear" — rev2 — 2026-11-01 10:40 PST
+# rev2: 80s png / 80s party png / neon clipart moved to 1980s.txt (concepts relabelled to niche 1980s).
+# From the 02:08 probe of Hov's long-tail list. ewhaus-adjacent. Style bank: brutalist, type_collage, punk_grunge, photo_collage, y2k, vaporwave.
+# --- Hov's phrases
+distressed vintage png
+vintage wash tee design
+streetwear svg
+sarcastic shirt svg
+dark aesthetic png
+# 80s png    -> 1980s.txt
+# 80s party png    -> 1980s.txt
+# neon clipart    -> 1980s.txt
+classic car svg
+christian streetwear
+# --- parked (probe 0208): thin markets, revisit
+# youth streetwear svg    194 listings
+# boys skate shirt        demand 58
+# maximalist png          demand 117
+# grunge dtf transfer     demand 57

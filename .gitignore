@@ -6,3 +6,8 @@ inbox/
 voice/raw/
 __pycache__/
 *.gguf
+*.safetensors
+*.pth
+*.ckpt
+*.png
+queue/*.lock
