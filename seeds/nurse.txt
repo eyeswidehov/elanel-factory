@@ -1,0 +1,56 @@
+# seeds/nurse.txt — SCOUT seeds, niche "nurse" — rev2 — 2026-11-01 15:05 PST (was rev1)
+# rev2: pruned from the dry run 2026-11-01 14:31 (mama + nurse + teacher + expand). Keep = opp >= 1.5 and demand >= 100, or demand >= 300. Mostly crowded: 2 lines at opp >= 1.5, the rest on demand.
+# rev1: split out of digital.txt rev3 / hardgoods.txt rev3 (Hov, 2026-11-01). Built with elanel-niche-builder rev2.
+# One keyword per line, the way a BUYER types it into Etsy search. Lines starting with # are ignored.
+# File name = niche label. digital/physical is decided by SCOUT from live listings, not by this file.
+# Scope: nurses and nursing students, including specialties (ER, ICU, L&D, NICU, peds, school, travel) and CNAs.
+# Text on these designs comes from seeds/phrases/nurse-phrases.txt.
+# Kept out: TV shows and characters (Grey's Anatomy); hospital and brand names; single sellers' signature jokes.
+# Peak season: year-round; Nurses Week (May 6–12, listings live by mid-April) and nursing-school graduation (May, December).
+
+# ---------------------------------------------- STYLE TASTE
+# Clean and fun: varsity, groovy, script, monoline, tattoo banner; doodles, line drawings, kawaii, stickers, cute animals, blueprint, trinket grids, mid-century, bows; apothecary and pennant badges. No gothic, grunge, dark drama or military looks.
+# Flat-capable: varsity_arch, seventies_groovy, sign_painter_script, monoline_minimal, tattoo_flash_banner, doodle_sketch, single_line_drawing, kawaii_chibi, anthropomorphic_animal, blueprint_schematic, mid_century_flat, coquette_bows, apothecary_label, sports_pennant_seal.
+#@styles prefer: varsity_arch, seventies_groovy, sign_painter_script, monoline_minimal, tattoo_flash_banner, doodle_sketch, single_line_drawing, kawaii_chibi, die_cut_sticker, anthropomorphic_animal, blueprint_schematic, trinket_grid, mid_century_flat, coquette_bows, apothecary_label, sports_pennant_seal
+#@styles avoid: gothic_blackletter, punk_grunge, cybercore_neon, baroque_drama, tenebrism_spotlight, graffiti_throwup, military_stencil, motor_club_patch, steampunk_brass, future_medieval, high_fashion_photoprint, distorted_portrait
+
+# ---------------------------------------------- MEASURED (dry run 2026-11-01 14:31)
+nurse svg
+# opp 1.93 demand 295 supply 26926
+nurse png
+# opp 1.66 demand 573 supply 70780  (approved concept 2026-10-30-006)
+nurse sweatshirt
+# opp 0.03 demand 602 supply 130297  physical; kept on demand
+nurse crewneck
+# opp 0.0 demand 460 supply 62773  physical; kept on demand
+nicu nurse shirt
+# opp 0.21 demand 397 supply 36141  physical; kept on demand
+labor and delivery nurse shirt
+# opp 0.18 demand 311 supply 18280  physical; kept on demand
+
+# ---------------------------------------------- BORDERLINE (commented; real but thin; uncomment to try)
+# nurses week shirt                 # opp 0.13 demand 238 supply 37195 (seasonal: May)
+# nurse png bundle                  # opp 0.00 demand 227 supply 8244
+# nurse sublimation png             # opp 0.34 demand 227 supply 43144
+# er nurse shirt                    # opp 0.00 demand 226 supply 34324
+# retro nurse png                   # opp 1.45 demand 221 supply 8324
+# nurse life png                    # opp 0.56 demand 203 supply 22797 (approved concept 2026-10-24-002)
+# peds nurse shirt                  # opp 0.32 demand 200 supply 14169
+# nurse shirt png                   # opp 0.57 demand 188 supply 34894 (approved concept 2026-10-24-032)
+# nurse life svg                    # opp 0.88 demand 166 supply 8562 (from expand)
+# funny nurse shirt                 # opp 0.00 demand 164 supply 80504
+# nursing school svg                # opp 1.42 demand 152 supply 2261
+# new grad nurse shirt              # opp 0.00 demand 141 supply 9318
+# nurse coffee png                  # opp 0.53 demand 137 supply 3417
+# nurse practitioner shirt          # opp 0.17 demand 130 supply 13764
+# cna shirt                         # opp 0.04 demand 119 supply 17400
+# icu nurse shirt                   # opp 0.12 demand 113 supply 35687
+
+# ---------------------------------------------- HOV'S
+# (add new keywords here; they get measured on the next dry run)
+
+# ---------------------------------------------- TO TEST (unmeasured)
+
+# ---------------------------------------------- DEAD (commented, with the number that killed it)
+# nurse trucker hat                 # dry run 2026-11-01 14:31: opp 0.00 demand 37
+# nurse sublimation                 # dry run 2026-11-01 14:31: same search as nurse sublimation png (from expand)

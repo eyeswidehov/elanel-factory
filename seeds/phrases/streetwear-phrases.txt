@@ -1,0 +1,56 @@
+# seeds/phrases/streetwear-phrases.txt — FORGE text bank — niche "streetwear" — rev1 — 2026-11-01 15:35 PST
+# One phrase per line, exactly as printed. 48 chars max. No commas or periods. Product words are rejected.
+# Everything above the "# --- mined" line is Hov's and is never changed by the phrase miner.
+# FORGE shows the brief model the first 24 (phrases sharing a keyword word first; niche-wide words ignored): best lines on top.
+# Kept out on purpose: brand names and brand-parody lines (Anti Social Club is too close to Anti Social Social Club; Members
+#   Only is a brand); Just Do It; rapper names and full lyric lines. Concrete Jungle and Trust the Process are common phrases: in.
+# ---------------------------------------------- core (short, punchy: the streetwear voice)
+Built Different
+Stay Humble
+Main Character
+Not Today
+No Days Off
+Trust the Process
+Stay Hungry
+Self Made
+Unbothered
+Different Breed
+Rare Breed
+Not for Everyone
+Made for More
+Limited Edition
+Good Vibes Only
+# ---------------------------------------------- sarcastic and online (the sarcastic shirt keywords)
+Nobody Cares
+Mind Your Business
+Do Not Disturb
+Low Social Battery
+Professional Overthinker
+Chronically Online
+Touch Grass
+No Thoughts Just Vibes
+Emotional Damage
+Delulu Is the Solulu
+It Is What It Is
+Sarcasm Loading
+I Paused My Game to Be Here
+Everything Is Temporary
+Killing Them With Kindness
+# ---------------------------------------------- city and vintage (back prints, washed and distressed looks)
+Concrete Jungle
+Lost in the City
+City Lights
+Off Duty
+Worldwide
+Vintage Club
+Est 2026
+Since Day One
+Stay Wavy
+Live Loud
+# ---------------------------------------------- original (drafts: keep what you like, delete the rest)
+Overdressed and Underpaid
+Born to Stand Out
+Quiet Loud
+Nothing Personal
+Built From Scratch
+# --- mined (the phrase miner writes below this line)

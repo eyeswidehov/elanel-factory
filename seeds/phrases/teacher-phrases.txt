@@ -1,0 +1,45 @@
+# seeds/phrases/teacher-phrases.txt — FORGE text bank — niche "teacher" — rev1 — 2026-11-01 14:40 PST
+# One phrase per line, exactly as printed. 48 chars max. No commas or periods. Product words are rejected.
+# Everything above the "# --- mined" line is Hov's and is never changed by the phrase miner.
+# FORGE shows the brief model the first 24 (phrases sharing a keyword word first; niche-wide words ignored): best lines on top.
+# Kept out on purpose: Pete the Cat, Ms. Frizzle, Dr. Seuss characters (character names; Seuss Enterprises enforces).
+# ---------------------------------------------- core (the words buyers search and wear)
+Teacher
+Teacher Life
+Teach Love Inspire
+In My Teacher Era
+Teacher Mode
+Best Teacher Ever
+Proud Teacher
+Teacher Squad
+Teacher Off Duty
+I Teach Tiny Humans
+Only the Brave Teach
+# ---------------------------------------------- grades and roles (surface when the keyword names them)
+Kindergarten Teacher
+First Grade Teacher
+Second Grade Teacher
+Third Grade Teacher
+Math Teacher
+Science Teacher
+English Teacher
+SPED Teacher
+Para Life
+Retired Teacher
+# ---------------------------------------------- buyer language
+Coffee Teach Repeat
+Running on Coffee and Lesson Plans
+Teaching Little Minds
+Back to School
+Field Trip Squad
+Thank You Teacher
+Teacher Appreciation
+Retirement Countdown In Progress
+It's a Good Day to Learn
+# ---------------------------------------------- original (drafts: keep what you like, delete the rest)
+Making Little Minds Bloom
+Recess Enthusiast
+Professional Pencil Sharpener
+Grading Papers and Taking Names
+Teacher by Day
+# --- mined (the phrase miner writes below this line)

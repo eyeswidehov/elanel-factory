@@ -1,0 +1,61 @@
+# seeds/teacher.txt — SCOUT seeds, niche "teacher" — rev2 — 2026-11-01 15:05 PST (was rev1)
+# rev2: pruned from the dry run 2026-11-01 14:31 (mama + nurse + teacher + expand). Keep = opp >= 1.5 and demand >= 100, or demand >= 300.
+# rev1: split out of digital.txt rev3 / hardgoods.txt rev3 (Hov, 2026-11-01). Built with elanel-niche-builder rev2.
+# One keyword per line, the way a BUYER types it into Etsy search. Lines starting with # are ignored.
+# File name = niche label. digital/physical is decided by SCOUT from live listings, not by this file.
+# Scope: teachers, paras and school staff: grade and subject lines, appreciation, back to school, retirement. Christmas teacher stays in christmas.txt.
+# Text on these designs comes from seeds/phrases/teacher-phrases.txt.
+# Kept out: book and TV characters used on teacher shirts (Pete the Cat, Ms. Frizzle, Dr. Seuss characters: Seuss Enterprises enforces); brand names.
+# Peak season: Aug–Sep back to school (listings live by mid-July), Teacher Appreciation Week (first full week of May), May–June retirement.
+
+# ---------------------------------------------- STYLE TASTE
+# Classroom fun: chalk, varsity, groovy, script, Bauhaus; doodles, crayon, kawaii, stickers, 90s cartoon, naive, mid-century, cute animals, trinket grids; atomic science and pennant badges. No gothic, grunge, dark drama or military looks.
+# Flat-capable: varsity_arch, seventies_groovy, sign_painter_script, bauhaus_geometric, doodle_sketch, kidcore_crayon, kawaii_chibi, naive_messy, mid_century_flat, anthropomorphic_animal, rocketpunk_atomic, sports_pennant_seal.
+#@styles prefer: chalk_hand_lettered, varsity_arch, seventies_groovy, sign_painter_script, bauhaus_geometric, doodle_sketch, kidcore_crayon, kawaii_chibi, die_cut_sticker, nineties_cartoon_cel, naive_messy, mid_century_flat, anthropomorphic_animal, trinket_grid, rocketpunk_atomic, sports_pennant_seal
+#@styles avoid: gothic_blackletter, punk_grunge, cybercore_neon, surveillance_hud, baroque_drama, tenebrism_spotlight, graffiti_throwup, military_stencil, motor_club_patch, steampunk_brass, high_fashion_photoprint, distorted_portrait
+
+# ---------------------------------------------- MEASURED (dry run 2026-11-01 14:31)
+teacher png
+# opp 10.85 demand 2474 supply 230217
+teacher svg
+# opp 1.66 demand 303 supply 96143
+sped teacher shirt
+# opp 0.31 demand 966 supply 38255  physical; kept on demand
+funny teacher shirt
+# opp 0.0 demand 944 supply 220184  physical; kept on demand
+teacher sweatshirt
+# opp 0.0 demand 600 supply 181547  physical; kept on demand
+teacher svg bundle
+# opp 0.89 demand 373 supply 14024  kept on demand (pack 10)
+paraprofessional shirt
+# opp 0.0 demand 337 supply 11216  physical; kept on demand
+teacher sublimation png
+# opp 0.0 demand 308 supply 121956  kept on demand
+
+# --- from expand (measured, added by hand)
+teacher appreciation
+# opp 2.18 demand 4573 supply 515555  digital 0.16; broad (516k listings) but opp holds
+
+# ---------------------------------------------- BORDERLINE (commented; real but thin; uncomment to try)
+# teacher crewneck                  # opp 0.00 demand 285 supply 66351
+# teacher appreciation svg          # opp 0.61 demand 260 supply 15834 (approved concept 2026-10-24-006)
+# math teacher shirt                # opp 0.00 demand 258 supply 23229
+# teacher shirt png                 # opp 0.09 demand 223 supply 125960 (from expand)
+# teacher life svg                  # opp 0.55 demand 183 supply 13519
+# back to school svg                # opp 1.08 demand 165 supply 72231 (from expand; seasonal Aug)
+# retro teacher png                 # opp 0.21 demand 149 supply 35563
+# kindergarten teacher shirt        # opp 0.00 demand 136 supply 103589
+# first grade teacher shirt         # opp 0.00 demand 117 supply 85379
+
+# ---------------------------------------------- HOV'S
+# (add new keywords here; they get measured on the next dry run)
+
+# ---------------------------------------------- TO TEST (unmeasured)
+
+# ---------------------------------------------- DEAD (commented, with the number that killed it)
+# teacher tee                       # dry run 2026-11-01 14:31: demand 246 but supply 652k, opp 0.00: a search term (approved concept 2026-10-24-013: reject in BENCH?)
+# teacher shirt                     # dry run 2026-11-01 14:31: demand 105 supply 843k: a search term
+# back to school teacher shirt      # dry run 2026-11-01 14:31: demand 297 supply 361k, opp 0.00: a search term
+# teacher era png                   # dry run 2026-11-01 14:31: opp 0.00 demand 67
+# teacher retirement shirt          # dry run 2026-11-01 14:31: opp 0.00 demand 26
+# teacher appreciation week shirt   # dry run 2026-11-01 14:31: opp 0.00 demand 24

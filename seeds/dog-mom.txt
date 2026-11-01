@@ -1,0 +1,59 @@
+# seeds/dog-mom.txt — SCOUT seeds, niche "dog-mom" — rev2 — 2026-11-01 14:20 PST (was rev1)
+# rev2: pruned from the dry run 2026-11-01 14:11 (western + dog-mom + expand). Keep = opp >= 1.5 and demand >= 100, or demand >= 300. Crowded: no line reaches opp 1.5; the 5 kept pass on demand alone.
+# rev1: split out of digital.txt rev3 and hardgoods.txt rev3 (Hov, 2026-11-01). Built with elanel-niche-builder rev2.
+# One keyword per line, the way a BUYER types it into Etsy search. Lines starting with # are ignored.
+# File name = niche label. digital/physical is decided by SCOUT from live listings, not by this file.
+# Scope: women who call themselves dog moms / dog mamas, including breed moms. Dog dad and cat mom are other niches.
+# Text on these designs comes from seeds/phrases/dog-mom-phrases.txt.
+# Kept out (names used as such): Paw Patrol, Snoopy, Bluey, Scooby-Doo (characters); pet brands.
+# Peak season: year-round; Mother's Day (May) and National Dog Day (Aug 26) bumps; Christmas dog mom is in christmas.txt.
+
+# ---------------------------------------------- STYLE TASTE
+# Warm and cute: varsity, tattoo banner, script, groovy, monoline lettering; cute animals, pet portraits (oil, stipple),
+#   risograph, rubber-hose mascots, kawaii, doodles, line drawings, bows; wreath and pennant badges. No gothic, grunge,
+#   military, tech or dark dramatic looks.
+# Flat-capable: varsity_arch, tattoo_flash_banner, sign_painter_script, seventies_groovy, monoline_minimal,
+#   anthropomorphic_animal, rubber_hose_mascot, kawaii_chibi, doodle_sketch, single_line_drawing, coquette_bows,
+#   hand_drawn_wreath, sports_pennant_seal.
+#@styles prefer: varsity_arch, tattoo_flash_banner, sign_painter_script, seventies_groovy, monoline_minimal, anthropomorphic_animal, oil_painting_portrait, pointillism_stipple, risograph_two_tone, rubber_hose_mascot, kawaii_chibi, doodle_sketch, single_line_drawing, coquette_bows, hand_drawn_wreath, sports_pennant_seal
+#@styles avoid: gothic_blackletter, punk_grunge, cybercore_neon, surveillance_hud, baroque_drama, tenebrism_spotlight, steampunk_brass, military_stencil, brutalist_mono, graffiti_throwup, high_fashion_photoprint, future_medieval
+
+# ---------------------------------------------- MEASURED (dry run 2026-11-01 14:11)
+dog mom sweatshirt
+# opp 0.0 demand 620 supply 138146  physical; kept on demand (approved concept 2026-10-24-010)
+dog mom png
+# opp 0.66 demand 332 supply 53556  kept on demand (approved concept 2026-10-24-040)
+dog mom leopard png
+# opp 0.19 demand 325 supply 2210  kept on demand
+dog mom svg
+# opp 0.99 demand 321 supply 21516  kept on demand (approved concept 2026-10-24-033)
+dog mom svg bundle
+# opp 0.75 demand 303 supply 4595  kept on demand (pack 10)
+
+# ---------------------------------------------- BORDERLINE (commented; real but thin; uncomment to try)
+# dog mama sweatshirt               # opp 0.00 demand 261 supply 35194 (approved concept 2026-10-24-043)
+# dog mom sublimation png           # opp 0.00 demand 235 supply 32057
+# dog mama svg                      # opp 0.66 demand 199 supply 5550
+# funny dog png                     # opp 0.00 demand 173 supply 37748
+# dog mom hat                       # opp 0.00 demand 160 supply 33757 (approved concept 2026-10-24-045)
+# dog mom crewneck                  # opp 0.00 demand 157 supply 58861 (approved concept 2026-10-24-042)
+# dog mama png                      # opp 0.37 demand 144 supply 12322
+# funny dog mom png                 # opp 0.66 demand 106 supply 13744 (approved concept 2026-10-24-005)
+# doodle mom shirt                  # opp 0.16 demand 105 supply 24852
+# pitbull png                       # opp 1.70 demand 95 supply 3475 (from expand)
+# pitbull mom png                   # opp 1.34 demand 76 supply 1233
+
+# ---------------------------------------------- HOV'S
+# (add new keywords here; they get measured on the next dry run)
+
+# ---------------------------------------------- TO TEST (unmeasured)
+
+# ---------------------------------------------- DEAD (commented, with the number that killed it)
+# dog mom shirt                     # dry run 2026-11-01 14:11: demand 493 but supply 386k, opp 0.00: a search term
+# dog mom coffee svg                # dry run 2026-11-01 14:11: opp 0.83 demand 81
+# frenchie mom shirt                # dry run 2026-11-01 14:11: opp 0.00 demand 70
+# dog mom trucker hat               # dry run 2026-11-01 14:11: opp 0.17 demand 67
+# dog mom era png                   # dry run 2026-11-01 14:11: opp 0.24 demand 41
+# german shepherd mom svg           # dry run 2026-11-01 14:11: opp 0.65 demand 38
+# rescue dog mom shirt              # dry run 2026-11-01 14:11: opp 0.00 demand 34
+# golden retriever mom shirt        # dry run 2026-11-01 14:11: opp 0.00 demand 30

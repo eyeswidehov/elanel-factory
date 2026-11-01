@@ -1,4 +1,5 @@
 # seeds/hardgoods.txt — SCOUT seeds, niche "hardgoods" — rev3 — 2026-10-24 21:05 PDT
+# 2026-11-01 13:50 PST: western and dog-mom lines moved to their own seed files (Hov's split); the rest awaits its niche.
 # The file name sets only the niche label. digital=True/False comes from SCOUT (digital_share >= 0.5 of
 # live listings, scout.py:243), not from this file. No route field exists in agents/ yet: every
 # digital=False concept is press (forge.py:265); HERALD holds physical drafts until the shipping profile
@@ -7,24 +8,24 @@
 # --- Hov's phrases (hypotheses). None given yet.
 
 # --- approved, scored 2026-10-24. opp 0.0 = median listing earns nothing; crowded. Active so they refresh.
-western graphic tee
-dog mom sweatshirt
-retro cowgirl shirt
+# western graphic tee               # moved to seeds/western.txt 2026-11-01
+# dog mom sweatshirt                # moved to seeds/dog-mom.txt 2026-11-01
+# retro cowgirl shirt               # moved to seeds/western.txt 2026-11-01
 funny gym shirt
-teacher tee
+# teacher tee                       # moved to seeds/teacher.txt 2026-11-01
 small business owner shirt
 
 # --- from top_tags. The demand was on the sweatshirt (dog mom sweatshirt: 1009, hot), not the tee.
-dog mom crewneck
-dog mama sweatshirt
-country girl shirt
+# dog mom crewneck                  # moved to seeds/dog-mom.txt 2026-11-01
+# dog mama sweatshirt               # moved to seeds/dog-mom.txt 2026-11-01
+# country girl shirt                # moved to seeds/western.txt 2026-11-01
 # gym humor shirt   # dry run 2046: demand 37.8
 weightlifting shirt
 # comfort colors tee   # dry run 2046: 2.4M listings, blank brand not a concept
 
 # --- caps. You own a cap press and nothing was seeded for it. My call, not from data.
-western trucker hat
-dog mom hat
+# western trucker hat               # moved to seeds/western.txt 2026-11-01
+# dog mom hat                       # moved to seeds/dog-mom.txt 2026-11-01
 funny dad hat
 
 # --- seasonal physical, my call. Needs listings live by ~Nov 20 with 5–7 day processing (ledger #3).

@@ -1,19 +1,82 @@
-# seeds/streetwear.txt — SCOUT seeds, niche "streetwear" — rev2 — 2026-11-01 10:40 PST
-# rev2: 80s png / 80s party png / neon clipart moved to 1980s.txt (concepts relabelled to niche 1980s).
-# From the 02:08 probe of Hov's long-tail list. ewhaus-adjacent. Style bank: brutalist, type_collage, punk_grunge, photo_collage, y2k, vaporwave.
-# --- Hov's phrases
+# seeds/streetwear.txt — SCOUT seeds, niche "streetwear" — rev4 — 2026-11-01 15:55 PST (was rev3)
+# rev4: pruned from the dry run 2026-11-01 14:46 (25 seeds + expand). Keep = opp >= 1.5 and demand >= 100, or demand >= 300; supply over 300k with low opp = a search term.
+# rev3: redefined by Hov (2026-11-01): URBAN GRAPHIC streetwear only: oversized graphic tees, distressed vintage, washed looks,
+#   bold type, skate, grunge, y2k, sarcastic slogans. Cars, dark/goth and Christian streetwear moved to seeds/parked/backlog.txt
+#   for their own niches. rev2 backup in out/. Built with elanel-niche-builder rev2.
+# One keyword per line, the way a BUYER types it into Etsy search. Lines starting with # are ignored.
+# File name = niche label. digital/physical is decided by SCOUT from live listings, not by this file.
+# Text on these designs comes from seeds/phrases/streetwear-phrases.txt.
+# Kept out (names used as such): streetwear brands (Supreme, Off-White, Stussy, Fear of God / Essentials, Bape, Corteiz,
+#   Hellstar, Sp5der, Chrome Hearts, Trapstar, Anti Social Social Club, Members Only), sportswear slogans (Just Do It),
+#   rapper names and lyric lines. Bootleg-style brand parodies are the main takedown risk in this niche.
+# Peak season: year-round; back to school (Aug) and holiday gifting (Nov–Dec).
+
+# ---------------------------------------------- STYLE TASTE
+# Urban: brutalist mono, type collage, punk cut-out, chrome 3D, blackletter, chrome bubble; photo collage zine, punk grunge,
+#   graffiti, distorted portrait, 90s signal, glitch, fashion photo, risograph, HUD; motor club patch. No bows, florals,
+#   farmhouse, kawaii, crayon, lace, wreaths, chalk, luxury serif or deco.
+# Flat-capable: brutalist_mono, type_collage, gothic_blackletter, surveillance_hud, motor_club_patch.
+#@styles prefer: brutalist_mono, type_collage, punk_cutout, chrome_3d_type, gothic_blackletter, y2k_chrome_bubble, photo_collage_zine, punk_grunge, graffiti_throwup, distorted_portrait, signal_graphics_90s, vaporwave_glitch, high_fashion_photoprint, risograph_two_tone, surveillance_hud, motor_club_patch
+#@styles avoid: coquette_bows, watercolor_botanical, farmhouse_cottagecore, shabby_chic, kawaii_chibi, kidcore_crayon, folk_floral_symmetry, filigree_lace, hand_drawn_wreath, chalk_hand_lettered, luxury_typography, art_deco_sunburst
+
+# ---------------------------------------------- MEASURED (dry run 2026-11-01 14:46)
+streetwear design bundle
+# opp 14.38 demand 902 supply 9756  (pack 10)
+dtf streetwear png
+# opp 4.84 demand 811 supply 8651
+sarcastic png
+# opp 4.34 demand 1278 supply 141295
+vintage distressed svg
+# opp 2.35 demand 237 supply 4629
+y2k shirt
+# opp 2.06 demand 1393 supply 228656  physical
+urban streetwear png
+# opp 1.88 demand 171 supply 10669
+grunge png
+# opp 1.57 demand 261 supply 35968
+y2k png
+# opp 1.51 demand 224 supply 17277
 distressed vintage png
+# opp 0.0 demand 2726 supply 27987  kept on demand (approved concept 2026-10-31-010)
 vintage wash tee design
-streetwear svg
+# opp 0.4 demand 548 supply 3486  kept on demand; digital 0.03 (top listings are physical tees) (approved concept 2026-10-31-009)
+oversized graphic tee
+# opp 0.0 demand 470 supply 156704  physical; kept on demand
 sarcastic shirt svg
-dark aesthetic png
-# 80s png    -> 1980s.txt
-# 80s party png    -> 1980s.txt
-# neon clipart    -> 1980s.txt
-classic car svg
-christian streetwear
-# --- parked (probe 0208): thin markets, revisit
-# youth streetwear svg    194 listings
-# boys skate shirt        demand 58
-# maximalist png          demand 117
-# grunge dtf transfer     demand 57
+# opp 0.94 demand 389 supply 36869  kept on demand (approved concept 2026-10-31-007)
+retro streetwear png
+# opp 0.0 demand 342 supply 4887  kept on demand
+
+# ---------------------------------------------- BORDERLINE (commented; real but thin; uncomment to try)
+# streetwear hoodie design          # opp 0.00 demand 254 supply 23033
+# streetwear svg                    # opp 1.26 demand 193 supply 11598 (approved concept 2026-10-31-006)
+# streetwear design                 # opp 0.40 demand 181 supply 155697 (from expand)
+# streetwear graphic png            # opp 0.68 demand 170 supply 15709 (approved concept 2026-10-21-012)
+# back print streetwear png         # opp 1.23 demand 168 supply 545
+# distressed svg                    # opp 1.21 demand 163 supply 25933 (from expand)
+# oversized tee design png          # opp 0.00 demand 131 supply 1562
+# typography shirt design           # opp 0.00 demand 101 supply 37174
+
+# ---------------------------------------------- PARKED (not this niche; also in seeds/parked/backlog.txt)
+# tshirt design bundle              # dry run 2026-11-01 14:46: opp 1.87 demand 504 supply 64017 (from expand): format-only bundle -> backlog 'bundles'
+# distressed font svg               # dry run 2026-11-01 14:46: opp 2.32 demand 358 supply 1402 (from expand): font files, a different product
+# adult humor png                   # dry run 2026-11-01 14:46: opp 1.47 demand 1399 supply 37333 (from expand): its own (crude-humor) niche, Hov's call
+
+# ---------------------------------------------- HOV'S
+# (add new keywords here; they get measured on the next dry run)
+
+# ---------------------------------------------- TO TEST (unmeasured)
+
+# ---------------------------------------------- DEAD (commented, with the number that killed it)
+# streetwear png                    # Hov rejected concept 2026-10-30-005; expand dry run 2026-11-01 14:46 measured it again at opp 5.27 demand 570. His call stands; flagged in case he wants to revisit.
+# vintage graphic tee               # dry run 2026-11-01 14:46: demand 1162 but supply 1.1M, opp 0.00: a search term
+# funny sarcastic shirt             # dry run 2026-11-01 14:46: demand 770 but supply 501k, opp 0.00: a search term
+# y2k baby tee                      # dry run 2026-11-01 14:46: opp 2.06 demand 1764 (from expand), but the cropped baby tee is not a blank Hov presses (catalog/garments.yaml)
+# skate png                         # dry run 2026-11-01 14:46: opp 0.00 demand 66
+# streetwear tshirt design          # dry run 2026-11-01 14:46: opp 0.16 demand 56
+# minimalist streetwear png         # dry run 2026-11-01 14:46: opp 0.00 demand 52
+# skater shirt svg                  # dry run 2026-11-01 14:46: opp 0.72 demand 48
+# youth streetwear svg              # probe 2026-10-31 0208: 194 listings
+# boys skate shirt                  # probe 2026-10-31 0208: demand 58
+# maximalist png                    # probe 2026-10-31 0208: demand 117
+# grunge dtf transfer               # probe 2026-10-31 0208: demand 57

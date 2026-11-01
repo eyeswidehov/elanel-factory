@@ -1,0 +1,49 @@
+# seeds/phrases/dog-mom-phrases.txt — FORGE text bank — niche "dog-mom" — rev1 — 2026-11-01 13:45 PST
+# One phrase per line, exactly as printed. 48 chars max. No commas or periods. Product words are rejected.
+# Everything above the "# --- mined" line is Hov's and is never changed by the phrase miner.
+# FORGE shows the brief model the first 24 (phrases sharing a keyword word first; niche-wide words ignored): best lines on top.
+# Kept out on purpose: Paw Patrol, Snoopy, Bluey, Scooby-Doo (characters). "Pack" is a FORGE product word: no "dog pack" lines.
+# ---------------------------------------------- core (the words buyers search and wear)
+Dog Mom
+Dog Mama
+Dog Mom Era
+Fur Mama
+Fur Mom
+Proud Dog Mom
+Dog Mom Club
+Best Dog Mom Ever
+Crazy Dog Lady
+Dog Lady
+Rescue Mom
+Adopt Don't Shop
+Who Rescued Who
+# ---------------------------------------------- funny (research: retailer and blog roundups)
+I Left My Dog To Be Here
+Easily Distracted By Dogs
+I Wonder What My Dog Named Me
+Dogs Are My Favorite People
+Dog Hair Don't Care
+Sorry I Can't My Dog Said No
+Excuse Me While I Pet Your Dog
+Drink Coffee Pet Dogs
+Coffee and Dogs
+Just a Girl Who Loves Dogs
+# ---------------------------------------------- breed moms (surface when the keyword names the breed)
+Golden Mom
+Doodle Mom
+Frenchie Mom
+Pitbull Mom
+Shepherd Mom
+Corgi Mom
+Dachshund Mom
+Lab Mom
+Boxer Mom
+# ---------------------------------------------- original (drafts: keep what you like, delete the rest)
+Home Is Where the Dog Is
+Life Is Better With a Dog
+Dog Mom Life
+Mama of Fur Babies
+Spoiled Dog Mom
+Leash Walks and Lattes
+Professional Treat Dispenser
+# --- mined (the phrase miner writes below this line)

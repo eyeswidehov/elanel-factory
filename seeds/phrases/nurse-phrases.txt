@@ -1,0 +1,53 @@
+# seeds/phrases/nurse-phrases.txt — FORGE text bank — niche "nurse" — rev1 — 2026-11-01 14:40 PST
+# One phrase per line, exactly as printed. 48 chars max. No commas or periods. Product words are rejected.
+# Everything above the "# --- mined" line is Hov's and is never changed by the phrase miner.
+# FORGE shows the brief model the first 24 (phrases sharing a keyword word first; niche-wide words ignored): best lines on top.
+# Kept out on purpose: TV shows and characters (Grey's Anatomy); single sellers' signature jokes.
+# ---------------------------------------------- core (the words buyers search and wear)
+Nurse
+Nurse Life
+Registered Nurse
+RN
+In My Nurse Era
+Nurse Mode
+Proud Nurse
+Nurse Squad
+Nurse Crew
+# ---------------------------------------------- specialties (surface when the keyword names them)
+ER Nurse
+ICU Nurse
+L&D Nurse
+Labor and Delivery
+NICU Nurse
+Peds Nurse
+OR Nurse
+School Nurse
+Travel Nurse
+Night Shift Nurse
+Mother Baby Nurse
+Oncology Nurse
+CNA
+Nurse Practitioner
+# ---------------------------------------------- buyer language
+Running on Coffee and Charting
+Caffeinated Nurse
+Still Charting
+Night Shift Crew
+Nursing Is a Work of Heart
+Scrub Life
+Did You Try Icing It
+Tired Nurse Club
+Happy Nurses Week
+# ---------------------------------------------- students and milestones
+Nursing School
+Future Nurse
+New Grad Nurse
+Nurse Est 2026
+Nursing School Survivor
+# ---------------------------------------------- original (drafts: keep what you like, delete the rest)
+Code Brown Survivor
+Save Lives Then Nap
+Powered by Coffee and Compassion
+Twelve Hour Club
+Heart of a Nurse
+# --- mined (the phrase miner writes below this line)

@@ -1,0 +1,43 @@
+# seeds/parked/backlog.txt — parked keywords waiting for a niche — rev1 — 2026-11-01 15:20 PST
+# Not scanned: SCOUT and FOREMAN read only seeds/*.txt, never subfolders. Nothing here becomes a concept.
+# Each line: keyword | proposed niche | last numbers (dry run date) | note. Move a line into seeds/<niche>.txt to activate it.
+# Source: seeds/digital.txt rev3, deleted 2026-11-01 15:20 (in git history at c6f6ea7; backup in out/).
+# The queue concepts these came from still carry niche "digital" until their niche exists and they are relabelled.
+
+# ---------------------------------------------- fall (season over; next window Aug–Oct 2027; Thanksgiving is closer)
+# fall porch sign svg               | fall        | opp 1.80 demand 322 supply 3712 (2026-10-31)  | laser and cricut signs
+# hello fall svg                    | fall        | opp 0.51 demand 389 supply 7863 (2026-10-31)
+
+# ---------------------------------------------- coffee
+# coffee lover svg bundle           | coffee      | opp 0.71 demand 175 supply 2111 (2026-10-31)
+# coffee shop merch design bundle   | coffee      | never scored | B2B cafe merch
+# cafe branding kit                 | coffee      | opp 1.21 demand 169 supply 825 (2026-10-31) | template family, not a FORGE render
+
+# ---------------------------------------------- sports mom
+# softball mom png                  | sports-mom  | opp 0.34 demand 312 supply 21015 (2026-10-31)
+
+# ---------------------------------------------- sunshine / boho
+# retro sunshine svg                | sunshine    | opp 1.01 demand 172 supply 1367 (2026-10-31)
+
+# ---------------------------------------------- boutique and glam (B2B branding, glam)
+# boutique logo png                 | boutique    | opp 2.13 demand 166 supply 719 (2026-10-31) | template family
+# glam svg bundle                   | boutique    | opp 1.55 demand 177 supply 321 (2026-10-31)
+
+# ---------------------------------------------- format-only bundles (no theme: a phrase list would be meaningless)
+# cricut svg bundle commercial use  | bundles     | opp 3.41 demand 875 supply 19401 (2026-10-31) | strongest leftover
+# sublimation png bundle            | bundles     | opp 2.62 demand 532 supply 343128 (2026-10-31)
+# dtf design bundle                 | bundles     | opp 0.89 demand 209 supply 23660 (2026-10-31)
+# laser engraving svg files         | bundles     | opp 0.74 demand 137 supply 201991 (2026-10-31) | laser log
+
+# ---------------------------------------------- moved to a live niche
+# streetwear graphic png            -> seeds/streetwear.txt (2026-11-01)
+
+# ---------------------------------------------- from streetwear.txt rev2 (2026-11-01 15:35: streetwear = urban graphic only)
+# classic car svg                   | car-culture | opp 1.27 demand 100 (2026-10-31) | concept 2026-10-31-005
+# dark aesthetic png                | dark-aesthetic | opp 0.89 demand 164 (2026-10-31) | concept 2026-10-31-008
+# christian streetwear              | christian   | opp 0.00 demand 360 (2026-10-31) | concept 2026-10-31-011 (pending)
+
+# ---------------------------------------------- from the streetwear dry run 2026-11-01 14:46 expand
+# tshirt design bundle              | bundles | opp 1.87 demand 504 supply 64017
+# distressed font svg               | fonts | opp 2.32 demand 358 supply 1402
+# adult humor png                   | adult-humor | opp 1.47 demand 1399 supply 37333 (Hov's call)

@@ -1,0 +1,53 @@
+# seeds/phrases/western-phrases.txt — FORGE text bank — niche "western" — rev1 — 2026-11-01 13:45 PST
+# One phrase per line, exactly as printed. 48 chars max. No commas or periods. Product words are rejected.
+# Everything above the "# --- mined" line is Hov's and is never changed by the phrase miner.
+# FORGE shows the brief model the first 24 (phrases sharing a keyword word first; niche-wide words ignored): best lines on top.
+# Kept out on purpose: Yellowstone and its characters (Dutton, Rip, Beth); Wrangler, Ariat, Stetson; singers' names.
+#   Long Live Cowgirls (a song title) and Support Your Local Cowgirls (also a Wrangler tee) are IN: common phrases.
+# ---------------------------------------------- core (the words buyers search and wear)
+Howdy
+Howdy Y'all
+Howdy Partner
+Cowgirl
+Rodeo
+Yeehaw
+Giddy Up
+Punchy
+Long Live Cowgirls
+Support Your Local Cowgirls
+Country Girl
+Denim and Pearls
+Not My First Rodeo
+Wild West
+# ---------------------------------------------- buyer language
+Cowgirl Up
+Saddle Up
+Hold Your Horses
+Rodeo Babe
+Rodeo Queen
+Rodeo Season
+Rhinestone Cowgirl
+Cosmic Cowgirl
+Coastal Cowgirl
+Horse Girl
+Barrel Racer
+Western Mama
+Country Roots
+Raised on Country
+Small Town Girl
+Honky Tonk
+Two Step
+Dusty Boots
+Wild Wild West
+# ---------------------------------------------- original (drafts: keep what you like, delete the rest)
+Boots and Bling
+Get Western
+Desert Cowgirl
+Line Dance Club
+Life Is Better on a Horse
+Sorry I'm Late My Horse Was Slow
+Country Music and Cold Drinks
+Ranch Life
+Cowboy Kisses
+Boots and Sass
+# --- mined (the phrase miner writes below this line)

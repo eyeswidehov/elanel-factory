@@ -1,0 +1,49 @@
+# seeds/phrases/mama-phrases.txt — FORGE text bank — niche "mama" — rev1 — 2026-11-01 14:40 PST
+# One phrase per line, exactly as printed. 48 chars max. No commas or periods. Product words are rejected.
+# Everything above the "# --- mined" line is Hov's and is never changed by the phrase miner.
+# FORGE shows the brief model the first 24 (phrases sharing a keyword word first; niche-wide words ignored): best lines on top.
+# Kept out on purpose: character and brand names. Mama Tried is a song title but a common phrase: in.
+# ---------------------------------------------- core (the words buyers search and wear)
+Mama
+Mom Life
+Boy Mama
+Girl Mama
+Boy Mom
+Girl Mom
+Mama of Boys
+Mom of Girls
+Mama Era
+In My Mama Era
+Mama Bear
+Blessed Mama
+Mom Mode
+Cool Moms Club
+Proud Mama
+# ---------------------------------------------- buyer language
+Mama Needs Coffee
+Tired as a Mother
+Mama Mom Bruh
+Snack Coordinator
+Game Day Manager
+Raising Queens
+Raising Wild Ones
+Soft Mom Era
+World's Okayest Mom
+Mama Tried
+Mama Knows Best
+Momma Needs a Nap
+Mama Vibes
+Just a Mom
+# ---------------------------------------------- milestone (year lines: refresh every January)
+Mama Est 2026
+Mama Est 2027
+New Mama
+Mama To Be
+First Mother's Day
+# ---------------------------------------------- original (drafts: keep what you like, delete the rest)
+Running on Love and Coffee
+Mama of Little Legends
+Loud and Proud Mama
+Messy Bun Mama
+Mama Club
+# --- mined (the phrase miner writes below this line)

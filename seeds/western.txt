@@ -1,0 +1,88 @@
+# seeds/western.txt — SCOUT seeds, niche "western" — rev2 — 2026-11-01 14:20 PST (was rev1)
+# rev2: pruned from the dry run 2026-11-01 14:11 (western + dog-mom + expand). Keep = opp >= 1.5 and demand >= 100, or demand >= 300.
+# rev1: split out of digital.txt rev3, hardgoods.txt rev3 and the old default niche (Hov, 2026-11-01). Built with
+#   elanel-niche-builder rev2.
+# One keyword per line, the way a BUYER types it into Etsy search. Lines starting with # are ignored.
+# File name = niche label. digital/physical is decided by SCOUT from live listings, not by this file.
+# Scope: cowgirl, cowboy, rodeo, country girl, country music, denim, western boutique. Christmas-western stays in christmas.txt.
+# Text on these designs comes from seeds/phrases/western-phrases.txt.
+# Kept out (names used as such): Yellowstone, Dutton, Rip, Beth (TV show and characters); Wrangler, Ariat, Stetson, Yeti
+#   (brands); singers and album names (Dolly, Morgan Wallen, Zach Bryan, Cowboy Carter). Not Hov's products: cowgirl and
+#   felt hats, boots, signs.
+# Peak season: year-round; rodeo and concert season Mar–Sep; western Christmas is in christmas.txt.
+
+# ---------------------------------------------- STYLE TASTE
+# Western: distressed slab, tattoo banner, showcard, groovy and script lettering; mystical and painterly western, southwest
+#   geometric, boho, airbrush, woodcut, etching, coquette cowgirl; enamel and motor club badges. No tech, neon, Asian
+#   porcelain, Bauhaus or brutalist looks.
+# Flat-capable: western_slab_distressed, tattoo_flash_banner, victorian_showcard, seventies_groovy, sign_painter_script,
+#   mystical_western, southwest_geometric, bohemian_layered, linocut_woodcut, coquette_bows, truckstop_enamel_badge, motor_club_patch.
+#@styles prefer: western_slab_distressed, tattoo_flash_banner, victorian_showcard, seventies_groovy, sign_painter_script, mystical_western, painterly_western_landscape, southwest_geometric, bohemian_layered, airbrush_boardwalk, linocut_woodcut, engraved_etching, coquette_bows, truckstop_enamel_badge, motor_club_patch
+#@styles avoid: cybercore_neon, surveillance_hud, frutiger_aero, anime_glow, kawaii_chibi, japandi_minimal, bauhaus_geometric, brutalist_mono, chinoiserie_porcelain, vaporwave_glitch, rave_gradient_blur, art_nouveau_whiplash
+
+# ---------------------------------------------- MEASURED (dry run 2026-11-01 14:11)
+western boutique svg bundle
+# opp 4.62 demand 283 supply 40  (pack 10; approved concept 2026-10-21-001)
+denim pearls svg
+# opp 4.38 demand 154 supply 25  (Hov's star: concept 2026-10-21-002)
+punchy png
+# opp 2.1 demand 363 supply 2413
+country music png
+# opp 2.11 demand 289 supply 14159  (approved concept 2026-10-24-022)
+cowgirl svg
+# opp 1.91 demand 228 supply 18573
+western png
+# opp 1.91 demand 306 supply 182925
+western leopard png
+# opp 1.85 demand 302 supply 20839
+western glam png
+# opp 1.65 demand 208 supply 2477  (approved concept 2026-10-21-007)
+blue jeans png
+# opp 1.62 demand 134 supply 633  (approved concept 2026-10-24-024)
+cowboy png
+# opp 1.62 demand 323 supply 108217
+western svg
+# opp 1.55 demand 268 supply 50896
+howdy svg
+# opp 1.51 demand 242 supply 3677
+cowgirl png
+# opp 1.49 demand 602 supply 73317  kept on demand
+western mama png
+# opp 1.24 demand 429 supply 10212  kept on demand
+rodeo png
+# opp 1.32 demand 375 supply 29503  kept on demand
+western sweatshirt
+# opp 0.3 demand 477 supply 63183  physical; kept on demand
+
+# ---------------------------------------------- BORDERLINE (commented; real but thin; uncomment to try)
+# western sublimation png           # opp 1.06 demand 262 supply 118190
+# country concert shirt             # opp 0.86 demand 242 supply 29115
+# cowgirl shirt                     # opp 0.03 demand 189 supply 155872 (pending concept 2026-10-30-004)
+# cowgirl sweatshirt                # opp 0.04 demand 179 supply 30575
+# cowboy graphics                   # opp 1.06 demand 171 supply 7789 (from expand)
+# western cow print png             # opp 1.24 demand 167 supply 14906
+# cowgirl boots png                 # opp 0.80 demand 164 supply 16056
+# rodeo shirt                       # opp 0.14 demand 164 supply 93799
+# howdy trucker hat                 # opp 0.82 demand 138 supply 1937 (cap press)
+# country girl png                  # opp 0.59 demand 128 supply 23984 (approved concept 2026-10-30-008)
+# country girl shirt                # opp 0.07 demand 127 supply 71000 (pending concept 2026-10-24-044)
+# western trucker hat               # opp 0.88 demand 123 supply 20468 (cap press; approved concept 2026-10-24-029)
+# western patch hat                 # opp 0.86 demand 120 supply 9727 (leather patch hats: the laser angle)
+# cowboy svg                        # opp 1.24 demand 111 supply 38393 (from expand)
+# retro cowgirl shirt               # opp 0.00 demand 108 supply 38803 (approved concept 2026-10-24-011)
+
+# ---------------------------------------------- PARKED (not this niche)
+# mama png                          # dry run 2026-11-01 14:11: opp 2.45 demand 2169 supply 207702 (from expand): seed it in the mama niche
+
+# ---------------------------------------------- HOV'S
+# (add new keywords here; they get measured on the next dry run)
+
+# ---------------------------------------------- TO TEST (unmeasured)
+
+# ---------------------------------------------- DEAD (commented, with the number that killed it)
+# western graphic tee               # dry run 2026-11-01 14:11: opp 0.13 demand 97.5 supply 116k (approved concept 2026-10-24-009: reject in BENCH?)
+# bull skull svg                    # dry run 2026-11-01 14:11: opp 0.94 demand 92
+# western sublimation               # dry run 2026-11-01 14:11: opp 0.91 demand 197 (from expand; same search as western sublimation png)
+# cow print png                     # dry run 2026-11-01 14:11: opp 0.40 demand 124 (from expand; not western-specific)
+# cowgirl hat                       # 2026-10-24: opp 1.60 demand 2009, but the hat itself is not a product Hov makes (approved concept 2026-10-24-021)
+# expand junk                       # dry run 2026-11-01 14:11: digital download (11M), instant download (4.2M), tshirt design girly: generic, never seed

@@ -1,0 +1,70 @@
+# seeds/mama.txt — SCOUT seeds, niche "mama" — rev2 — 2026-11-01 15:05 PST (was rev1)
+# rev2: pruned from the dry run 2026-11-01 14:31 (mama + nurse + teacher + expand). Keep = opp >= 1.5 and demand >= 100, or demand >= 300.
+# rev1: split out of digital.txt rev3 / hardgoods.txt rev3 (Hov, 2026-11-01). Built with elanel-niche-builder rev2.
+# One keyword per line, the way a BUYER types it into Etsy search. Lines starting with # are ignored.
+# File name = niche label. digital/physical is decided by SCOUT from live listings, not by this file.
+# Scope: moms by identity: mama, mom life, boy and girl mama, mama era, new mama. Sports moms (softball, baseball, football) are a separate niche later; dog moms are dog-mom.txt.
+# Text on these designs comes from seeds/phrases/mama-phrases.txt.
+# Kept out: character and brand names; full lyric lines. Mama Tried (a song title) is a common phrase and is in the phrase list.
+# Peak season: year-round; Mother's Day (May, listings live by early April) is the big spike; Est. year lines refresh every January.
+
+# ---------------------------------------------- STYLE TASTE
+# Warm and trendy: groovy, script, tattoo banner, varsity, monoline; bows, boho, doodles, folk florals, crayon, mid-century, trinket grids, watercolor, naive; wreaths and club pennants. No gothic, grunge, military, tech or garage looks.
+# Flat-capable: seventies_groovy, sign_painter_script, tattoo_flash_banner, varsity_arch, monoline_minimal, coquette_bows, bohemian_layered, doodle_sketch, folk_floral_symmetry, kidcore_crayon, mid_century_flat, naive_messy, hand_drawn_wreath, sports_pennant_seal.
+#@styles prefer: seventies_groovy, sign_painter_script, tattoo_flash_banner, varsity_arch, monoline_minimal, coquette_bows, bohemian_layered, doodle_sketch, folk_floral_symmetry, kidcore_crayon, mid_century_flat, trinket_grid, watercolor_botanical, naive_messy, hand_drawn_wreath, sports_pennant_seal
+#@styles avoid: gothic_blackletter, punk_grunge, cybercore_neon, surveillance_hud, military_stencil, steampunk_brass, motor_club_patch, brutalist_mono, graffiti_throwup, tenebrism_spotlight, baroque_drama, future_medieval
+
+# ---------------------------------------------- MEASURED (dry run 2026-11-01 14:31)
+mama png
+# opp 1.97 demand 2169 supply 207703  (2.45 in the 14:11 run: same-day variance)
+cool moms club svg
+# opp 1.7 demand 114 supply 1018
+boy mom shirt
+# opp 0.0 demand 1255 supply 48754  physical; kept on demand
+mama hat
+# opp 0.35 demand 465 supply 22421  physical (cap press); kept on demand
+retro mama png
+# opp 0.44 demand 365 supply 51843  kept on demand
+mama svg
+# opp 0.93 demand 349 supply 80990  kept on demand
+mama sublimation png
+# opp 0.31 demand 340 supply 127168  kept on demand
+mom life svg
+# opp 0.76 demand 313 supply 43740  kept on demand (approved concept 2026-10-30-007)
+
+# --- from expand (measured, added by hand)
+mom svg
+# opp 6.28 demand 727 supply 239228
+leopard mama png
+# opp 0.45 demand 560 supply 26918  kept on demand (same search as mama leopard png)
+
+# ---------------------------------------------- BORDERLINE (commented; real but thin; uncomment to try)
+# mothers day svg                   # opp 0.78 demand 239 supply 96342 (seasonal: May)
+# mom of boys svg                   # opp 1.04 demand 221 supply 3355
+# mama of boys svg                  # opp 0.78 demand 200 supply 1836 (approved concept 2026-10-24-003)
+# mama crewneck                     # opp 0.00 demand 192 supply 88467
+# tired mom png                     # opp 0.45 demand 158 supply 6122
+# boy mama svg                      # opp 0.87 demand 149 supply 4868 (approved concept 2026-10-24-030)
+# mama est 2026 svg                 # opp 0.81 demand 143 supply 226
+# mama bear svg                     # opp 0.63 demand 111 supply 3070
+# girl mom shirt                    # opp 0.00 demand 110 supply 167135
+# mom of girls svg                  # opp 0.51 demand 109 supply 22030 (same search as girl mom svg)
+
+# ---------------------------------------------- PARKED (not this niche)
+# bear svg                          # dry run 2026-11-01 14:31: opp 1.04 demand 523 supply 31721 (from expand): generic bear designs, laser and cricut files (laser log)
+
+# ---------------------------------------------- HOV'S
+# (add new keywords here; they get measured on the next dry run)
+
+# ---------------------------------------------- TO TEST (unmeasured)
+
+# ---------------------------------------------- DEAD (commented, with the number that killed it)
+# mama leopard png                  # dry run 2026-11-01 14:31: same search as leopard mama png (kept)
+# girl mom svg                      # dry run 2026-11-01 14:31: same search as mom of girls svg (from expand)
+# girl mama svg                     # dry run 2026-11-01 14:31: opp 0.74 demand 86
+# mom life png                      # dry run 2026-11-01 14:31: opp 0.18 demand 76
+# mama trucker hat                  # dry run 2026-11-01 14:31: opp 0.42 demand 73
+# mama sweatshirt                   # dry run 2026-11-01 14:31: opp 0.00 demand 62 supply 233k
+# new mom shirt                     # dry run 2026-11-01 14:31: opp 0.00 demand 57 supply 176k
+# mama era png                      # dry run 2026-11-01 14:31: opp 0.00 demand 38
+# blessed mama svg                  # dry run 2026-10-24 2046: demand 53.4
