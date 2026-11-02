@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """
-queuefile-rev1-2026-10-31.py
-Elanel Agent Factory — shared, race-safe writes to queue/03-designs.json
+queuefile-rev2-2026-11-01.py
+Elanel Agent Factory — shared, race-safe writes to the queue files
 Created: 2026-10-31 05:30 PDT  (rev1)
+rev2 2026-11-01 16:55 PST — update_json(): the same lock + fresh read + atomic write for any queue file. 01-concepts.json
+  (BENCH decide, SCOUT merge, WARDEN) and 02-briefs.json (FORGE brief) were still rewritten unlocked from stale copies.
 
 Why: FORGE render, LENS and STUDIO each loaded 03-designs.json once, worked for minutes to hours, and wrote the
 whole file back from that stale copy. Every BENCH decision Hov made in that window was reverted by the next write.
@@ -47,6 +49,18 @@ def read_json(p: Path, default):
 
 def write_json_atomic(p: Path, data):
     tmp = p.with_suffix(".tmp"); tmp.write_text(json.dumps(data, indent=2)); tmp.replace(p)
+
+
+def update_json(path: Path, default, mutate):
+    """rev2: read-modify-write any queue file under its lock. `mutate(data)` changes ONLY the records its caller owns, in
+    place (or returns a replacement object); raise inside it to abort without writing. Keep it fast: the lock is held."""
+    with locked(path):
+        data = read_json(path, default)
+        new = mutate(data)
+        if new is not None:
+            data = new
+        write_json_atomic(path, data)
+        return data
 
 
 def merge_designs(path: Path, patches: dict | None = None, appends: dict | None = None, meta: dict | None = None) -> dict:

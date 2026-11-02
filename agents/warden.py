@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """
-warden-rev1-2026-10-22.py
+warden-rev2-2026-11-01.py
 Elanel Agent Factory — WARDEN (Agent 2: trademark FLAG, not gate)
 Created: 2026-10-22 04:55 PDT  (rev1)
+rev2 2026-11-01 16:55 PST — 01-concepts.json is annotated under the shared queue lock from a fresh read (queuefile.update_json),
+  so a BENCH decision made while WARDEN runs is no longer overwritten.
 
 Decision (Hov, 2026-10-22): no USPTO lookup. WARDEN never blocks. It checks each
 concept's keyword and tags against prompts/blocklist.txt and attaches a flag that
@@ -35,6 +37,8 @@ ROOT = Path(__file__).resolve().parent.parent
 QUEUE = ROOT / "queue"
 OUT = ROOT / "out"
 BLOCKLIST = ROOT / "prompts" / "blocklist.txt"
+sys.path.insert(0, str(ROOT / "agents"))
+from queuefile import update_json   # rev2
 
 
 def load_blocklist(path: Path):
@@ -85,24 +89,28 @@ def main():
         return
 
     p = QUEUE / "01-concepts.json"
-    data = json.loads(p.read_text())
+    if not p.exists():
+        sys.exit(f"not found: {p}")
     OUT.mkdir(exist_ok=True)
     log = open(OUT / f"warden-{datetime.now():%Y-%m-%d}.log", "a")
     def say(s): print(s); log.write(s + "\n")
 
     say(f"[{datetime.now():%Y-%m-%d %H:%M}] WARDEN: {len(entries)} blocklist entries")
-    n = flagged = 0
-    for c in data["queue"]:
-        if c.get("warden") and not args.all:
-            continue
-        c["warden"] = check_concept(c, entries); n += 1
-        if c["warden"]["flagged"]:
-            flagged += 1
-            say(f"  FLAG  {c['keyword']}  <- " + ", ".join(f"'{h['phrase']}' ({h['reason']}, in {h['found_in']})" for h in c['warden']['hits']))
-        else:
-            say(f"  clear {c['keyword']}")
-    tmp = p.with_suffix(".tmp"); tmp.write_text(json.dumps(data, indent=2)); tmp.replace(p)
-    say(f"done: {n} checked, {flagged} flagged, 0 blocked (WARDEN never blocks)")
+    count = {"n": 0, "flagged": 0}
+
+    def apply(data):                       # rev2: local blocklist checks only, so the lock is held for well under a second
+        for c in data["queue"]:
+            if c.get("warden") and not args.all:
+                continue
+            c["warden"] = check_concept(c, entries); count["n"] += 1
+            if c["warden"]["flagged"]:
+                count["flagged"] += 1
+                say(f"  FLAG  {c['keyword']}  <- " + ", ".join(f"'{h['phrase']}' ({h['reason']}, in {h['found_in']})" for h in c['warden']['hits']))
+            else:
+                say(f"  clear {c['keyword']}")
+
+    update_json(p, None, apply)
+    say(f"done: {count['n']} checked, {count['flagged']} flagged, 0 blocked (WARDEN never blocks)")
 
 
 if __name__ == "__main__":

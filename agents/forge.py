@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """
-forge-rev13-2026-11-01.py
+forge-rev14-2026-11-01.py
 Elanel Agent Factory — FORGE (Agent 3: design)
 Created: 2026-10-22 23:25 PDT  (rev1)
+rev14 2026-11-01 16:55 PST — the rev10 race fix, finished: `brief`'s fix re-briefs (rebrief_fixes) wrote all of 03-designs.json
+  from the copy loaded before minutes of model calls, reverting BENCH decisions made meanwhile. fix_state now goes through
+  DesignsWriter, only if the variant is still the fix Hov set (status and decided_at unchanged). 02-briefs.json is written
+  through queuefile.update_json (locked fresh read; only the concept being briefed changes).
 rev13 2026-11-01 13:15 PST — phrase ranking ignores keyword words the whole niche shares (in the niche name, or in >= 20% of
   the bank), so "christmas" / "80s" / "bride" no longer push every phrase containing them into the 24 the model sees.
 rev12 2026-11-01 10:40 PST — per-niche style taste: '#@styles prefer:' / '#@styles avoid:' comment lines in seeds/<niche>.txt.
@@ -96,7 +100,7 @@ DESIGNS = OUT / "designs"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from warden import BLOCKLIST, check_text, load_blocklist  # agents/warden.py
-from queuefile import DesignsWriter                       # agents/queuefile.py (rev10)
+from queuefile import DesignsWriter, update_json          # agents/queuefile.py (rev10; update_json rev14)
 
 
 # ---------------------------------------------------------------- env
@@ -582,7 +586,10 @@ def rebrief_fixes(args, entries, log):
         return 0
     log(f"  fix re-briefs: {len(todo)}")
     n = 0
+    w = DesignsWriter(dp)                  # rev14: fix_state is patched into a fresh locked read, never the copy loaded above
+    new_briefs = []
     for c, v in todo:
+        still = {"status": "fix", "decided_at": v.get("decided_at")}   # rev14: skip if Hov re-decided while the model worked
         concept = concepts.get(c["concept_id"], {"keyword": c["keyword"], "tag_bank": [], "digital": c.get("digital", True)})
         system = (PROMPTS / "forge.md").read_text() + FIX_SYSTEM_SUFFIX
         user = json.dumps({**json.loads(brief_user_prompt(concept, entries)),
@@ -604,16 +611,23 @@ def rebrief_fixes(args, entries, log):
             except (ValidationError, json.JSONDecodeError, TypeError, ValueError) as e:
                 err = str(e)[:400]; nv = None; log(f"    attempt {attempt} failed: {err.splitlines()[0]}")
         if not nv:
-            v["fix_state"] = {"action": "rebrief", "status": "needs_brief", "error": err}; continue
+            w.patch(c["concept_id"], v["variant_id"], fix_state={"action": "rebrief", "status": "needs_brief", "error": err}, __if__=still)
+            continue
         rec = {"concept_id": c["concept_id"], "keyword": c["keyword"], "niche": c.get("niche", "default"), "digital": c.get("digital", True),
                "kind": "fix", "fix_of": v["variant_id"], "concept_summary": c.get("concept_summary", ""),
                "finish": v.get("finish") or finish_for(concept), "briefed_at": datetime.now().isoformat(timespec="seconds"),
                "variants": [nv.model_dump()], "status": "ready"}
-        briefs["briefs"].append(rec)
-        v["fix_state"] = {"action": "rebrief", "status": "briefed", "brief_at": rec["briefed_at"]}
+        new_briefs.append(rec)
+        w.patch(c["concept_id"], v["variant_id"], fix_state={"action": "rebrief", "status": "briefed", "brief_at": rec["briefed_at"]}, __if__=still)
         log(f"    {c['concept_id']} {v['name']:<12} re-briefed: {nv.style}  lines={nv.lines}"); n += 1
-    briefs["generated"] = datetime.now().isoformat(timespec="minutes"); write_json(bp, briefs)
-    write_json(dp, designs)
+
+    def add(b):                            # rev14: append to a fresh locked read of 02-briefs.json
+        b["briefs"].extend(new_briefs); b["generated"] = datetime.now().isoformat(timespec="minutes")
+    if new_briefs:
+        update_json(bp, {"generated": None, "briefs": []}, add)
+    st = w.flush()
+    if st.get("skipped_condition"):
+        log(f"    {st['skipped_condition']} fix(es) re-decided in BENCH during the re-brief: left as Hov set them")
     return n
 
 
@@ -651,9 +665,10 @@ def cmd_brief(args):
                 log(f"    {v.name:<12} [{v.style_id}] {v.style}  lines={v.lines}  aspect={v.aspect}")
         else:
             rec.update({"status": "needs_brief", "error": err}); fail += 1; log("    PARKED needs_brief")
-        briefs["briefs"] = [x for x in briefs["briefs"] if x["concept_id"] != c["concept_id"]] + [rec]
-        briefs["generated"] = datetime.now().isoformat(timespec="minutes")
-        write_json(bp, briefs)
+        def put(bf, rec=rec, cid=c["concept_id"]):   # rev14: replace this concept's brief in a fresh locked read
+            bf["briefs"] = [x for x in bf["briefs"] if x["concept_id"] != cid] + [rec]
+            bf["generated"] = datetime.now().isoformat(timespec="minutes")
+        update_json(bp, {"generated": None, "briefs": []}, put)
     log(f"done: {ok} ready, {fail} parked -> {bp}")
     if ok:
         log("next: systemctl --user stop llama-server && python3 agents/forge.py render")

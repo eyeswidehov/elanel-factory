@@ -56,8 +56,10 @@ If the file exists, copy it to `out/<niche>.txt.bak-<YYYY-MM-DD-HHMM>` first, an
 
 - **Keywords are what a buyer types**, 2 to 5 words: `80s mom shirt`, `bride squad svg`; not
   `funny retro vintage 80s mom shirt gift for her`. Longer is fine only once the dry run shows buyers.
-- SCOUT searches every line that doesn't start with `#`, whole line. All notes are comments on their OWN line: a trailing
-  `# ...` after a keyword becomes part of the search (and in the phrase file, part of the printed text).
+- SCOUT searches every line that doesn't start with `#`. Since 2026-11-01 it drops a trailing ` # ...`, so an uncommented
+  BORDERLINE or DEAD line (`kw   # opp ...`) searches just the keyword. In the PHRASE file there is no such rule: a trailing
+  `#` would be printed, so phrase notes stay on their own line.
+- Hov's new phrases go ABOVE the `# --- mined` line: the miner rewrites everything below it on every run.
 - What words in a keyword do downstream (from `agents/forge.py`; the checker prints it per line):
   - **flat finish** (cuttable, solid colors, flat-capable styles only): svg, cut file(s), cricut, silhouette, laser, dxf, cut-ready, cutting.
   - **pack** (10 pieces; 16 if clipart / clip art / elements): bundle, pack, clipart, clip art, elements, set, collection.

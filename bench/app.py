@@ -37,7 +37,7 @@ HERE = Path(__file__).resolve().parent
 
 import sys
 sys.path.insert(0, str(ROOT / "agents"))
-from queuefile import locked          # v2.10 (2026-10-31): decisions on 03-designs.json take the same lock the agents use
+from queuefile import locked, update_json   # v2.10: designs lock; v2.11 (2026-11-01): concept decisions locked too
 
 app = FastAPI(title="BENCH", version="1.4")
 
@@ -136,20 +136,23 @@ def decide(d: Decision):
     if bad:
         raise HTTPException(400, f"unknown concept reasons {bad}")
     p = QUEUE / "01-concepts.json"
-    data = read_json(p, None)
-    if data is None:
-        raise HTTPException(404, "queue/01-concepts.json not found — run SCOUT first")
     hit = None
-    for c in data["queue"]:
-        if c.get("concept_id") == d.concept_id:
-            c["status"] = d.status
-            c["reasons"] = d.reasons
-            c["note"] = d.note.strip()[:300]
-            c["decided_at"] = datetime.now().isoformat(timespec="seconds")
-            hit = c
-    if not hit:
-        raise HTTPException(404, f"concept {d.concept_id} not in queue")
-    write_json(p, data)
+
+    def apply(data):                                       # v2.11: fresh read under the shared lock; only this concept changes
+        nonlocal hit
+        if data is None:
+            raise HTTPException(404, "queue/01-concepts.json not found — run SCOUT first")
+        for c in data["queue"]:
+            if c.get("concept_id") == d.concept_id:
+                c["status"] = d.status
+                c["reasons"] = d.reasons
+                c["note"] = d.note.strip()[:300]
+                c["decided_at"] = datetime.now().isoformat(timespec="seconds")
+                hit = c
+        if not hit:
+            raise HTTPException(404, f"concept {d.concept_id} not in queue")
+
+    update_json(p, None, apply)
     # append to the decisions log LENS's taste loop will read later
     log = OUT / "decisions.jsonl"
     with open(log, "a") as f:

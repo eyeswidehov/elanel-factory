@@ -77,6 +77,8 @@ UA = "ElanelFactory/1.0"
 ROOT = Path(__file__).resolve().parent.parent      # ~/elanel-factory
 OUT = ROOT / "out"
 QUEUE = ROOT / "queue"
+sys.path.insert(0, str(ROOT / "agents"))
+from queuefile import update_json                  # 2026-11-01: 01-concepts.json merge under the shared lock
 
 
 # ---------------------------------------------------------------- key
@@ -191,7 +193,8 @@ def load_seed_files(arg: str) -> list[tuple[str, list[str]]]:
         if not f.exists():
             sys.exit(f"seed file not found: {f}")
         niche = "default" if f.stem == "seeds" else f.stem.lower()
-        kws = [ln.strip() for ln in f.read_text().splitlines() if ln.strip() and not ln.startswith("#")]
+        # 2026-11-01: a trailing " # note" is a comment, so an uncommented BORDERLINE line ("kw   # opp ...") searches just "kw"
+        kws = [k for k in (ln.split(" #")[0].strip() for ln in f.read_text().splitlines() if not ln.startswith("#")) if k]
         out.append((niche, kws))
     return out
 
@@ -364,10 +367,15 @@ def main():
         print(f"\ndry run: wrote {csv_path} and {json_path}; queue untouched ({len(results)} keywords scored)"); return
 
     q_path = QUEUE / "01-concepts.json"
-    existing = json.loads(q_path.read_text()) if q_path.exists() else {"generated": None, "queue": []}
-    before = len(existing.get("queue", []))
-    merged, stats = merge_queue(existing, results, niche_of, stamp, args.min_opportunity)
-    tmp = q_path.with_suffix(".tmp"); tmp.write_text(json.dumps(merged, indent=2)); tmp.replace(q_path)
+    box = {}
+
+    def apply(existing):                                   # 2026-11-01: merge under the shared lock (BENCH decides concurrently)
+        box["before"] = len(existing.get("queue", []))
+        merged, box["stats"] = merge_queue(existing, results, niche_of, stamp, args.min_opportunity)
+        return merged
+
+    merged = update_json(q_path, {"generated": None, "queue": []}, apply)
+    before, stats = box["before"], box["stats"]
 
     print(f"\nwrote {csv_path}, {json_path}")
     print(f"queue: {before} -> {len(merged['queue'])} concepts  (+{stats['new']} new, {stats['refreshed']} refreshed, {stats['kept_decided']} decided & kept, {stats['below_floor']} below opportunity floor)")

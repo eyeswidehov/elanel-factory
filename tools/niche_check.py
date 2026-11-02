@@ -31,7 +31,7 @@ def main():
     if not seed.exists():
         bad("missing"); kws = []
     else:
-        kws = [ln.strip() for ln in seed.read_text().splitlines() if ln.strip() and not ln.startswith("#")]   # SCOUT's rule
+        kws = [k for k in (ln.split(" #")[0].strip() for ln in seed.read_text().splitlines() if not ln.startswith("#")) if k]   # SCOUT's rule (trailing " #" = comment)
         seen = collections.Counter(k.lower() for k in kws)
         for k in kws:
             n = len(k.split()); c = {"keyword": k}
