@@ -1,4 +1,5 @@
-# seeds/christmas.txt — SCOUT seeds, niche "christmas" — rev5 — 2026-11-01 13:25 PST (was rev4)
+# seeds/christmas.txt — SCOUT seeds, niche "christmas" — rev6 — 2026-11-01 21:25 PST (was rev5)
+# rev6: Hov's 10 keywords measured (dry run 2026-11-01 21:17): 8 kept, 2 borderline.
 # rev5: pruned from the dry run 2026-11-01 12:57 (37 seeds + expand). Keep = opp >= 1.5 and demand >= 100, or demand >= 300; supply over 300k with low opp = a search term (dead).
 # rev4: rebuilt with elanel-niche-builder rev2: taste lines, phrase bank, digital-first anchors. rev3 backup in out/.
 # One keyword per line, the way a BUYER types it into Etsy search. Lines starting with # are ignored.
@@ -95,7 +96,27 @@ christmas sign svg
 funny christmas svg
 # opp 0.54 demand 322 supply 48135  kept on demand
 
+# --- Hov's keywords (measured 21:17)
+santa tray svg
+# opp 5.39 demand 1199 supply 1681  Hov's; laser and cricut files: buyers want cut geometry (ledger 10)
+christmas keychain svg
+# opp 3.57 demand 513 supply 1760  Hov's; laser and cricut files: buyers want cut geometry (ledger 10)
+christmas countdown svg
+# opp 3.29 demand 420 supply 2359  Hov's
+kitsch christmas png
+# opp 3.28 demand 879 supply 504  Hov's
+mid century christmas png
+# opp 1.87 demand 781 supply 1261  Hov's
+cookie tray svg
+# opp 1.83 demand 226 supply 1100  Hov's; laser and cricut files: buyers want cut geometry (ledger 10)
+reindeer name svg
+# opp 1.53 demand 167 supply 1100  Hov's
+christmas mug wrap png
+# opp 1.46 demand 453 supply 9996  Hov's; kept on demand. Wide wrap layout: FORGE renders square and portrait only
+
 # ---------------------------------------------- BORDERLINE (commented; real but thin; uncomment to try)
+# pink christmas svg                # opp 1.33 demand 103 supply 9066 (Hov's)
+# christmas tumbler wrap png        # opp 0.00 demand 296 supply 39679 (Hov's; wide wrap layout)
 # christmas sublimation png         # opp 0.21 demand 652 supply 374854: 375k listings, a search term by the rule; Hov's call
 # funny christmas png               # opp 0.00 demand 249 supply 114446
 # christmas tree svg                # opp 0.55 demand 194 supply 49687
@@ -107,16 +128,6 @@ funny christmas svg
 
 # ---------------------------------------------- HOV'S
 # (add new keywords here; they get measured on the next dry run)
-kitsch christmas png
-pink christmas svg
-mid century christmas png
-christmas mug wrap png
-christmas tumbler wrap png
-christmas keychain svg
-cookie tray svg
-santa tray svg
-christmas countdown svg
-reindeer name svg
 
 # ---------------------------------------------- TO TEST (unmeasured)
 
