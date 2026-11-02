@@ -31,7 +31,6 @@ Dear Santa I Can Explain
 Santa's Favorite
 Running on Cookies
 Christmas Calories Don't Count
-Cookies for Santa
 Most Likely To Burn the Cookies
 Most Likely To Be on the Naughty List
 Most Likely To Fall Asleep Before Santa
@@ -61,4 +60,22 @@ Believe
 Teacher of Little Elves
 Nurse Christmas Crew
 Feliz Navidad
+# ---------------------------------------------- signs and trays
+Days Until Christmas
+Dear Santa
+Cookies for Santa
+Carrots For The Reindeer
+Santa Please Stop Here
+Milk And Cookies
+North Pole Mail
+Reindeer Feed
+# ---------------------------------------------- modern and aesthetic
+Have A Holly Jolly Christmas
+Merry And Pink
+Pink Christmas
+Have A Cup Of Cheer
+Hot Cocoa And Christmas Movies
+Baking Spirits Bright
+Making Spirits Bright
 # --- mined (the phrase miner writes below this line)
+

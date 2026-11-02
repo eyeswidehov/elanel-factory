@@ -43,4 +43,27 @@ Mama of the Bride
 Head Bridesmaid
 Bride's Right Hand
 Team Bride Forever
+# ---------------------------------------------- drinkware and gifts
+Bridesmaid Fuel
+Maid of Honor Juice
+Getting Ready Drink
+Bridal Party Fuel
+Liquid Liquid Courage
+Cheers To The Bride
+# ---------------------------------------------- extended family
+Sister of the Bride
+Sister of the Groom
+Aunt of the Bride
+Aunt of the Groom
+Grandma of the Bride
+Grandma of the Groom
+Step Mom of the Bride
+# ---------------------------------------------- modern and aesthetic
+In My Bridesmaid Era
+Bridesmaid Vibes
+Retro Bride Squad
+The Bridal Club
+Bridesmaid Support Crew
+VIP Bridal Crew
 # --- mined (the phrase miner writes below this line)
+

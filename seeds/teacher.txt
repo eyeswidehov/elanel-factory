@@ -49,6 +49,16 @@ teacher appreciation
 
 # ---------------------------------------------- HOV'S
 # (add new keywords here; they get measured on the next dry run)
+art teacher png
+music teacher svg
+pe teacher shirt design
+school counselor svg
+male teacher shirt
+principal sweatshirt
+history teacher png
+science teacher bundle
+daycare provider svg
+preschool teacher png
 
 # ---------------------------------------------- TO TEST (unmeasured)
 

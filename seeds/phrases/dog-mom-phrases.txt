@@ -46,4 +46,21 @@ Mama of Fur Babies
 Spoiled Dog Mom
 Leash Walks and Lattes
 Professional Treat Dispenser
+# ---------------------------------------------- hyper-specific parenting
+My Dog Eats Better Than Me
+Personal Dog Chef
+Ring Bell For Potty
+Trained By My Dog
+Spoiled Rotten And Loved
+My Dog Is My Favorite Child
+Stay Home Dog Mom
+# ---------------------------------------------- additional breeds
+Maltipoo Mom
+Husky Mom
+Bulldog Mom
+Poodle Mom
+Chihuahua Mom
+Great Dane Mom
+Beagle Mom
 # --- mined (the phrase miner writes below this line)
+

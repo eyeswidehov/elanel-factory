@@ -54,6 +54,15 @@ future mrs svg
 
 # ---------------------------------------------- HOV'S
 # (add new keywords here; they get measured on the next dry run)
+coquette bride png
+y2k bride png
+bride jacket svg
+retro bride svg
+bride hanger decal svg
+anti bride png
+cool bride svg
+bride slippers svg
+pearl bride png
 
 # ---------------------------------------------- TO TEST (unmeasured)
 

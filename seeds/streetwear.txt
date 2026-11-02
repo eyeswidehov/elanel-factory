@@ -48,14 +48,14 @@ retro streetwear png
 # opp 0.0 demand 342 supply 4887  kept on demand
 
 # ---------------------------------------------- BORDERLINE (commented; real but thin; uncomment to try)
-# streetwear hoodie design          # opp 0.00 demand 254 supply 23033
-# streetwear svg                    # opp 1.26 demand 193 supply 11598 (approved concept 2026-10-31-006)
-# streetwear design                 # opp 0.40 demand 181 supply 155697 (from expand)
-# streetwear graphic png            # opp 0.68 demand 170 supply 15709 (approved concept 2026-10-21-012)
-# back print streetwear png         # opp 1.23 demand 168 supply 545
-# distressed svg                    # opp 1.21 demand 163 supply 25933 (from expand)
-# oversized tee design png          # opp 0.00 demand 131 supply 1562
-# typography shirt design           # opp 0.00 demand 101 supply 37174
+streetwear hoodie design          # opp 0.00 demand 254 supply 23033
+streetwear svg                    # opp 1.26 demand 193 supply 11598 (approved concept 2026-10-31-006)
+streetwear design                 # opp 0.40 demand 181 supply 155697 (from expand)
+streetwear graphic png            # opp 0.68 demand 170 supply 15709 (approved concept 2026-10-21-012)
+back print streetwear png         # opp 1.23 demand 168 supply 545
+distressed svg                    # opp 1.21 demand 163 supply 25933 (from expand)
+oversized tee design png          # opp 0.00 demand 131 supply 1562
+typography shirt design           # opp 0.00 demand 101 supply 37174
 
 # ---------------------------------------------- PARKED (not this niche; also in seeds/parked/backlog.txt)
 # tshirt design bundle              # dry run 2026-11-01 14:46: opp 1.87 demand 504 supply 64017 (from expand): format-only bundle -> backlog 'bundles'
@@ -64,7 +64,13 @@ retro streetwear png
 
 # ---------------------------------------------- HOV'S
 # (add new keywords here; they get measured on the next dry run)
-
+kids streetwear png
+youth urban graphic svg
+teen streetwear shirt design
+y2k aesthetic png bundle
+edgy graphic tee svg
+streetwear back print bundle
+urban streetwear elements png
 # ---------------------------------------------- TO TEST (unmeasured)
 
 # ---------------------------------------------- DEAD (commented, with the number that killed it)

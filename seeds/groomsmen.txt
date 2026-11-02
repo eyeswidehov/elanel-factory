@@ -47,6 +47,14 @@ groomsman proposal
 
 # ---------------------------------------------- HOV'S
 # (add new keywords here; they get measured on the next dry run)
+groomsmen proposal bundle
+groom squad svg
+bachelor party png bundle
+best man proposal svg
+groomsmen patch svg
+groomsman flask design
+ring security badge svg
+team groom png
 
 # ---------------------------------------------- TO TEST (unmeasured)
 

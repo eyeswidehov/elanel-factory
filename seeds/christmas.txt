@@ -107,6 +107,16 @@ funny christmas svg
 
 # ---------------------------------------------- HOV'S
 # (add new keywords here; they get measured on the next dry run)
+kitsch christmas png
+pink christmas svg
+mid century christmas png
+christmas mug wrap png
+christmas tumbler wrap png
+christmas keychain svg
+cookie tray svg
+santa tray svg
+christmas countdown svg
+reindeer name svg
 
 # ---------------------------------------------- TO TEST (unmeasured)
 

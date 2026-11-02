@@ -7,7 +7,7 @@
 #   are common here. Groom's side -> groomsmen.txt.
 # Text on these designs comes from seeds/phrases/bachelorette-phrases.txt.
 # Kept out: Drunk in Love (song title). Let's Go Girls, Brides Gone Wild and Bridechella are IN the phrase list on Hov's call
-#   (2026-11-01). Not Hov's products: tumblers, cups, sashes, bags.
+#   (2026-11-01). Not Hov's products: sashes, bags.
 # Peak season: trips run Mar–Sep before summer weddings; shirts ordered 4–8 weeks ahead, so listings live by February.
 
 # ---------------------------------------------- STYLE TASTE
@@ -53,6 +53,16 @@ disco cowgirl
 
 # ---------------------------------------------- HOV'S
 # (add new keywords here; they get measured on the next dry run)
+bachelorette tumbler wrap png
+bachelorette cup svg
+bachelorette favor svg
+custom bachelorette tumbler
+vegas bachelorette svg
+nashville bachelorette png
+retro bachelorette bundle
+coquette bachelorette svg
+y2k bachelorette png
+groovy bachelorette svg
 
 # ---------------------------------------------- TO TEST (unmeasured)
 
@@ -66,3 +76,4 @@ disco cowgirl
 # cowgirl bachelorette              # dry run 2026-11-01 11:59: supply 46k, opp 0.31 (from expand)
 # bachelorette tumbler              # 2026-10-29: opp 0.39 demand 84; not a product Hov makes
 # personalized bachelorette shirts  # dry run 2026-10-30 0001: demand 59
+
