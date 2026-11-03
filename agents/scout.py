@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """
-scout-rev4-2026-10-24.py
+scout-rev6-2026-11-02.py
 Elanel Agent Factory — SCOUT (Agent 1: Demand)
 Created: 2026-10-19 08:00 PDT (rev1)  ·  rev2 2026-10-21 23:10 PDT  ·  rev3 02:20 PDT  ·  rev4 2026-10-24 02:50 PDT
+rev6 2026-11-02 23:15 PST — classify_products checks digital before not_mine: a digital file for a mug or porch sign is
+  sellable; only the physical object is not Hov's. Those keywords were hidden in BENCH as NOT MINE.
 rev4: TWO SCORES, because Hov chases both small uncontested keywords and big markets.
   opportunity = median fav/day * 1000 / log(supply)   demand per unit of competition; favors small supply (unchanged)
   demand      = top-quartile fav/day * 1000            how fast the WINNERS in this keyword earn favorites, supply ignored;
@@ -237,7 +239,7 @@ def _load_catalog():
 
 def classify_products(keyword: str, digital: bool) -> list[str]:
     """Product keys from catalog/products.yaml that this keyword can be made as.
-    ["not_mine"] when a not_mine word matches; ["unclassified"] when nothing matches; ["no_catalog"] if the files are missing.
+    Digital keywords get the digital products. Otherwise ["not_mine"] when a not_mine word matches; ["unclassified"] when nothing matches; ["no_catalog"] if the files are missing.
     Whole-word matching so 'shirt' does not match inside 'sweatshirt'. Derived data: recomputed every run, never kept on merge."""
     cat = _load_catalog()
     if not cat:
@@ -246,10 +248,10 @@ def classify_products(keyword: str, digital: bool) -> list[str]:
     k = (keyword or "").lower()
     def hit(words):
         return any(_re.search(r"\b" + _re.escape(w.lower()) + r"s?\b", k) for w in words)
+    if digital:                                            # rev6: before not_mine; the file is the product, not the object
+        return [p for p, v in products.items() if v.get("digital")] or ["unclassified"]
     if hit(classes.get("not_mine", [])):
         return ["not_mine"]
-    if digital:
-        return [p for p, v in products.items() if v.get("digital")] or ["unclassified"]
     out = []
     for cls, words in classes.items():
         if cls == "not_mine" or not hit(words):

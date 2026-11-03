@@ -1,8 +1,16 @@
 #!/usr/bin/env python3
 """
-herald-rev8-2026-10-24.py
+herald-rev11-2026-11-03.py
 Elanel Agent Factory — HERALD (Agent 7: publish + watch)
 Created: 2026-10-22 03:05 PDT  (rev1)
+rev11 2026-11-03 PST — tags and materials are sent as one comma-separated value. As a list, httpx repeats the form field and
+  Etsy keeps only the last value (read back 2026-11-03: draft 4607231394 had 1 of 13 tags, 1 of 4 materials).
+rev10 2026-11-02 23:25 PST — BENCH's decision counts at publish time: a listing whose design is not approved is held, checked
+  again just before each draft. `stale` lists drafts already on Etsy whose design is no longer approved (local files only).
+  HERALD still never deletes a listing.
+rev9 2026-11-02 23:15 PST — a missing category raises RuntimeError instead of sys.exit, so the rev4 rule holds: one listing
+  failing is recorded and the run continues. SystemExit went past `except Exception` and the first physical listing without a
+  category stopped the run. `publish` still refuses before any draft when ETSY_TAXONOMY_DIGITAL is missing.
 rev8 2026-10-24 11:00 PDT — Etsy (live 400): a US destination needs EITHER shipping_carrier_id + mail_class OR
   min/max delivery days. `herald.py carriers` prints Etsy's carrier list (GET /shipping-carriers?origin_country_iso=US);
   put SHIP_US_CARRIER_ID and SHIP_US_MAIL_CLASS in .env (or SHIP_US_MIN_DAYS / SHIP_US_MAX_DAYS), then setup-physical.
@@ -50,6 +58,7 @@ rev2 2026-10-24 01:20 PDT — a listing is a DESIGN with FILES:
   test     publishes ONE ready design as a draft (images + files) so you can see it in Shop Manager
   publish  every ready design not yet published (still draft)
   stats    views/favorites per active listing -> out/stats/weekly-<date>.json
+  stale    drafts on Etsy whose design is no longer approved (local files only; deleting one is Hov's call in Shop Manager)
 
 Auth facts (from https://developers.etsy.com/documentation/essentials/authentication, read 2026-10-22):
   authorize  GET  https://www.etsy.com/oauth/connect  ?response_type=code&client_id=KEYSTRING&redirect_uri=...&scope=a%20b&state=...&code_challenge=...&code_challenge_method=S256
@@ -67,6 +76,7 @@ Usage (from ~/elanel-factory, venv active):
   python3 agents/herald.py test
   python3 agents/herald.py publish
   python3 agents/herald.py stats
+  python3 agents/herald.py stale
 """
 
 import base64
@@ -351,7 +361,7 @@ def taxonomy_id_for(digital: bool, L: dict | None = None) -> int:
         return int(L["taxonomy_id"])          # physical: the catalog names the category per product
     key = "ETSY_TAXONOMY_DIGITAL" if digital else "ETSY_TAXONOMY_PHYSICAL"
     if not e.get(key):
-        sys.exit(f"{key} is not set in .env. Find it: python3 agents/herald.py taxonomy <words>   (then add {key}=<id> to .env)")
+        raise RuntimeError(f"{key} is not set in .env. Find it: python3 agents/herald.py taxonomy <words>   (then add {key}=<id> to .env)")
     return int(e[key])
 
 
@@ -365,8 +375,8 @@ def create_draft(c: httpx.Client, shop_id: str, L: dict, price: float) -> dict:
         "who_made": L.get("who_made", "i_did"),
         "when_made": L.get("when_made", "2020_2026"),
         "taxonomy_id": taxonomy_id_for(digital, L),
-        "tags": L["tags"][:13],
-        "materials": L["materials"][:13],
+        "tags": ",".join(L["tags"][:13]),
+        "materials": ",".join(L["materials"][:13]),
         "is_supply": bool(L.get("is_supply", False)),
         "state": "draft",
         "type": "download" if digital else "physical",
@@ -389,6 +399,7 @@ def create_draft(c: httpx.Client, shop_id: str, L: dict, price: float) -> dict:
     return r.json()
 
 
+APPROVED = ("approved", "hov_star")    # BENCH reads legacy hov_star as approved
 MAX_FILE_BYTES = 20 * 1024 * 1024     # Etsy digital file limit per file
 IMG_PX = 2000
 
@@ -438,6 +449,18 @@ def etsy_filename(slug: str, suffix: str) -> str:
     return name if len(name) >= 3 else f"design{suffix}"
 
 
+def design_statuses() -> dict:
+    """{variant_id: status} as BENCH last wrote it. A variant that is not in the file reads as None: not approved."""
+    p = QUEUE / "03-designs.json"
+    designs = json.loads(p.read_text()).get("designs", []) if p.exists() else []
+    return {v.get("variant_id"): v.get("status") for d in designs for v in d.get("variants", [])}
+
+
+def stale_drafts(published: list[dict], statuses: dict) -> list[dict]:
+    """Records with a listing on Etsy whose design is no longer approved. Old per-concept records have no variant to check."""
+    return [p for p in published if p.get("listing_id") and p.get("variant_id") and statuses.get(p["variant_id"]) not in APPROVED]
+
+
 def do_publish(limit: int | None):
     e = env_read()
     shop_id = e.get("ETSY_SHOP_ID") or sys.exit("run whoami first")
@@ -448,18 +471,31 @@ def do_publish(limit: int | None):
     by_variant = {p.get("variant_id"): p for p in pub["published"] if p.get("variant_id")}
     todo = [l for l in data["listings"] if l.get("status") == "ready" and l.get("variant_id") and l.get("files")
             and not by_variant.get(l["variant_id"], {}).get("complete")]
+    statuses = design_statuses()
+    held = [l for l in todo if statuses.get(l["variant_id"]) not in APPROVED]
+    todo = [l for l in todo if l not in held]
+    for l in held:
+        print(f"  {l['variant_id']}\n    HELD: design is {statuses.get(l['variant_id'])}, not approved")
+    stale = len(stale_drafts(pub["published"], statuses))
+    stale_note = f" {stale} older draft(s) for designs no longer approved: herald.py stale." if stale else ""
     if limit:
         todo = todo[:limit]
     if not todo:
-        print("nothing ready to publish (approve designs, run studio.py files, then scribe.py)"); return
-    taxonomy_id_for(True)   # fail early, before any draft is created
+        print(f"nothing ready to publish, {len(held)} held (approve designs, run studio.py files, then scribe.py).{stale_note}"); return
+    try:
+        taxonomy_id_for(True)   # fail early, before any draft is created
+    except RuntimeError as err:
+        sys.exit(str(err))
 
     def save():
         pub["generated"] = datetime.now().isoformat(timespec="minutes"); pub_path.write_text(json.dumps(pub, indent=2))
 
-    skipped = failed = 0
+    skipped = failed = late = 0
     with client() as c:
         for L in todo:
+            now = design_statuses().get(L["variant_id"])      # BENCH may have decided since the run started
+            if now not in APPROVED:
+                print(f"  {L['variant_id']}\n    HELD: design is {now}, not approved"); late += 1; continue
             price = L.get("price_target") or 4.99
             files = L["files"]; slug = slugify(L["title"])
             if not L.get("digital", True) and not (env_read().get("ETSY_SHIPPING_PROFILE_US") and env_read().get("ETSY_READINESS_STATE_ID")):
@@ -476,7 +512,7 @@ def do_publish(limit: int | None):
                 if rec not in pub["published"]: pub["published"].append(rec)
                 by_variant[L["variant_id"]] = rec; save()
                 print(f"    FAILED (will retry next run): {rec['error'][:200]}")
-    print(f"done — {len(todo) - skipped - failed} draft(s) complete, {skipped} skipped (physical), {failed} failed. Shop Manager > Listings > Drafts. Nothing was activated.")
+    print(f"done — {len(todo) - skipped - failed - late} draft(s) complete, {skipped} skipped (physical), {len(held) + late} held (design not approved), {failed} failed. Shop Manager > Listings > Drafts. Nothing was activated.{stale_note}")
 
 
 def publish_one(c, shop_id, L, price, files, slug, rec, pub, by_variant, save):
@@ -527,6 +563,19 @@ def publish_one(c, shop_id, L, price, files, slug, rec, pub, by_variant, save):
             print(f"    {rec.get('url')}")
 
 
+# ---------------------------------------------------------------- stale
+def do_stale():
+    """Read-only, from the local queue files: no API call and no .env. The state shown is the one recorded at draft time."""
+    pp = QUEUE / "07-published.json"
+    published = json.loads(pp.read_text())["published"] if pp.exists() else []
+    statuses = design_statuses()
+    rows = stale_drafts(published, statuses)
+    for p in rows:
+        print(f"  listing {p['listing_id']}  state {p.get('state')}  design {statuses.get(p['variant_id'])}  {p['variant_id']}\n    {p.get('url')}")
+    old = sum(1 for p in published if p.get("listing_id") and not p.get("variant_id"))
+    print(f"{len(rows)} draft(s) for designs no longer approved; {old} older per-concept draft(s) have no design to check. HERALD never deletes: Shop Manager > Listings > Drafts.")
+
+
 # ---------------------------------------------------------------- stats
 def do_stats():
     e = env_read()
@@ -556,4 +605,4 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "help"
     {"auth": do_auth, "whoami": do_whoami, "test": lambda: do_publish(1), "taxonomy": lambda: do_taxonomy(sys.argv[2:]),
      "publish": lambda: do_publish(None), "stats": do_stats, "setup-physical": do_setup_physical, "partners": do_partners,
-     "properties": lambda: do_properties(sys.argv[2:]), "ship": lambda: do_ship(sys.argv[2:]), "carriers": do_carriers}.get(cmd, lambda: print(__doc__))()
+     "properties": lambda: do_properties(sys.argv[2:]), "ship": lambda: do_ship(sys.argv[2:]), "carriers": do_carriers, "stale": do_stale}.get(cmd, lambda: print(__doc__))()

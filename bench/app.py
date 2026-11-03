@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-bench/app.py — BENCH v2.9 (rev9, 2026-10-24 05:30 PDT) — concept reasons (steer SCOUT) separate from design reasons (steer FORGE/LENS); score scale served to the page
+bench/app.py — BENCH v2.12 (2026-11-02 23:15 PST) — Floor: log tail is the newest log by time; 04-files and 07-published are counted. v2.9 (rev9, 2026-10-24 05:30 PDT) — concept reasons (steer SCOUT) separate from design reasons (steer FORGE/LENS); score scale served to the page
 Elanel Agent Factory — the screen you work at.
 
 Serves the queue files as JSON and accepts your decisions. Agents never depend
@@ -233,12 +233,13 @@ def floor():
     queues = {}
     for f in sorted(QUEUE.glob("*.json")):
         data = read_json(f, {})
-        items = data.get("queue") or data.get("items") or data.get("listings") or data.get("briefs") or []
+        items = data.get("queue") or data.get("items") or data.get("listings") or data.get("briefs") or data.get("files") or data.get("published") or []
         if "designs" in data:   # 03-designs.json: count variants
             items = [v for c in data["designs"] for v in c.get("variants", [])]
         counts = {}
         for it in items:
-            counts[it.get("status", "?")] = counts.get(it.get("status", "?"), 0) + 1
+            st = it.get("status") or it.get("state") or "?"   # v2.12: published records carry a state
+            counts[st] = counts.get(st, 0) + 1
         queues[f.name] = {"total": len(items), "by_status": counts, "generated": data.get("generated")}
 
     demand = sorted(OUT.glob("demand-*.csv"))
@@ -254,7 +255,7 @@ def floor():
             services[unit] = "unknown"
 
     # last 30 lines of the newest log, if any
-    logs = sorted((ROOT / "out").glob("*.log"))
+    logs = sorted((ROOT / "out").glob("*.log"), key=lambda p: p.stat().st_mtime)   # v2.12: by time; by name warden-* always won
     tail = []
     if logs:
         try:
