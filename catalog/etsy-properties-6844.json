@@ -1,0 +1,537 @@
+{
+ "generated": "2026-11-03 PST, GET /seller-taxonomy/nodes/6844/properties",
+ "taxonomy_id": 6844,
+ "path": "Craft Supplies & Tools > Canvas & Surfaces > Stencils, Templates & Transfers > Clip Art & Image Files",
+ "properties": [
+  {
+   "property_id": 47626759760,
+   "name": "Craft type",
+   "is_required": true,
+   "is_multivalued": true,
+   "max_values_allowed": 5,
+   "possible_values": [
+    {
+     "value_id": 538,
+     "name": "Card making & stationery"
+    },
+    {
+     "value_id": 541,
+     "name": "Collage"
+    },
+    {
+     "value_id": 562,
+     "name": "Kids' crafts"
+    },
+    {
+     "value_id": 584,
+     "name": "Scrapbooking"
+    }
+   ]
+  },
+  {
+   "property_id": 200,
+   "name": "Primary color",
+   "is_required": false,
+   "is_multivalued": false,
+   "max_values_allowed": 5,
+   "possible_values": [
+    {
+     "value_id": 1213,
+     "name": "Beige"
+    },
+    {
+     "value_id": 1,
+     "name": "Black"
+    },
+    {
+     "value_id": 2,
+     "name": "Blue"
+    },
+    {
+     "value_id": 1216,
+     "name": "Bronze"
+    },
+    {
+     "value_id": 3,
+     "name": "Brown"
+    },
+    {
+     "value_id": 1219,
+     "name": "Clear"
+    },
+    {
+     "value_id": 1218,
+     "name": "Copper"
+    },
+    {
+     "value_id": 1214,
+     "name": "Gold"
+    },
+    {
+     "value_id": 5,
+     "name": "Gray"
+    },
+    {
+     "value_id": 4,
+     "name": "Green"
+    },
+    {
+     "value_id": 6,
+     "name": "Orange"
+    },
+    {
+     "value_id": 7,
+     "name": "Pink"
+    },
+    {
+     "value_id": 8,
+     "name": "Purple"
+    },
+    {
+     "value_id": 1220,
+     "name": "Rainbow"
+    },
+    {
+     "value_id": 9,
+     "name": "Red"
+    },
+    {
+     "value_id": 1217,
+     "name": "Rose gold"
+    },
+    {
+     "value_id": 1215,
+     "name": "Silver"
+    },
+    {
+     "value_id": 10,
+     "name": "White"
+    },
+    {
+     "value_id": 11,
+     "name": "Yellow"
+    }
+   ]
+  },
+  {
+   "property_id": 52047899002,
+   "name": "Secondary color",
+   "is_required": false,
+   "is_multivalued": false,
+   "max_values_allowed": 5,
+   "possible_values": [
+    {
+     "value_id": 1213,
+     "name": "Beige"
+    },
+    {
+     "value_id": 1,
+     "name": "Black"
+    },
+    {
+     "value_id": 2,
+     "name": "Blue"
+    },
+    {
+     "value_id": 1216,
+     "name": "Bronze"
+    },
+    {
+     "value_id": 3,
+     "name": "Brown"
+    },
+    {
+     "value_id": 1219,
+     "name": "Clear"
+    },
+    {
+     "value_id": 1218,
+     "name": "Copper"
+    },
+    {
+     "value_id": 1214,
+     "name": "Gold"
+    },
+    {
+     "value_id": 5,
+     "name": "Gray"
+    },
+    {
+     "value_id": 4,
+     "name": "Green"
+    },
+    {
+     "value_id": 6,
+     "name": "Orange"
+    },
+    {
+     "value_id": 7,
+     "name": "Pink"
+    },
+    {
+     "value_id": 8,
+     "name": "Purple"
+    },
+    {
+     "value_id": 1220,
+     "name": "Rainbow"
+    },
+    {
+     "value_id": 9,
+     "name": "Red"
+    },
+    {
+     "value_id": 1217,
+     "name": "Rose gold"
+    },
+    {
+     "value_id": 1215,
+     "name": "Silver"
+    },
+    {
+     "value_id": 10,
+     "name": "White"
+    },
+    {
+     "value_id": 11,
+     "name": "Yellow"
+    }
+   ]
+  },
+  {
+   "property_id": 46803063641,
+   "name": "Occasion",
+   "is_required": false,
+   "is_multivalued": false,
+   "max_values_allowed": 5,
+   "possible_values": [
+    {
+     "value_id": 2773,
+     "name": "1st birthday"
+    },
+    {
+     "value_id": 12,
+     "name": "Anniversary"
+    },
+    {
+     "value_id": 13,
+     "name": "Baby shower"
+    },
+    {
+     "value_id": 14,
+     "name": "Bachelor party"
+    },
+    {
+     "value_id": 15,
+     "name": "Bachelorette party"
+    },
+    {
+     "value_id": 16,
+     "name": "Back to school"
+    },
+    {
+     "value_id": 17,
+     "name": "Baptism"
+    },
+    {
+     "value_id": 18,
+     "name": "Bar & Bat Mitzvah"
+    },
+    {
+     "value_id": 19,
+     "name": "Birthday"
+    },
+    {
+     "value_id": 20,
+     "name": "Bridal shower"
+    },
+    {
+     "value_id": 21,
+     "name": "Confirmation"
+    },
+    {
+     "value_id": 26,
+     "name": "Divorce & breakup"
+    },
+    {
+     "value_id": 22,
+     "name": "Engagement"
+    },
+    {
+     "value_id": 23,
+     "name": "First Communion"
+    },
+    {
+     "value_id": 24,
+     "name": "Graduation"
+    },
+    {
+     "value_id": 25,
+     "name": "Grief & mourning"
+    },
+    {
+     "value_id": 27,
+     "name": "Housewarming"
+    },
+    {
+     "value_id": 2774,
+     "name": "LGBTQ pride"
+    },
+    {
+     "value_id": 50,
+     "name": "Moving"
+    },
+    {
+     "value_id": 28,
+     "name": "Pet loss"
+    },
+    {
+     "value_id": 29,
+     "name": "Prom"
+    },
+    {
+     "value_id": 30,
+     "name": "Quincea\u00f1era & Sweet 16"
+    },
+    {
+     "value_id": 31,
+     "name": "Retirement"
+    },
+    {
+     "value_id": 32,
+     "name": "Wedding"
+    }
+   ]
+  },
+  {
+   "property_id": 46803063659,
+   "name": "Holiday",
+   "is_required": false,
+   "is_multivalued": false,
+   "max_values_allowed": 5,
+   "possible_values": [
+    {
+     "value_id": 35,
+     "name": "Christmas"
+    },
+    {
+     "value_id": 36,
+     "name": "Cinco de Mayo"
+    },
+    {
+     "value_id": 37,
+     "name": "Easter"
+    },
+    {
+     "value_id": 38,
+     "name": "Father's Day"
+    },
+    {
+     "value_id": 39,
+     "name": "Halloween"
+    },
+    {
+     "value_id": 40,
+     "name": "Hanukkah"
+    },
+    {
+     "value_id": 41,
+     "name": "Independence Day"
+    },
+    {
+     "value_id": 42,
+     "name": "Kwanzaa"
+    },
+    {
+     "value_id": 34,
+     "name": "Lunar New Year"
+    },
+    {
+     "value_id": 43,
+     "name": "Mother's Day"
+    },
+    {
+     "value_id": 44,
+     "name": "New Year's"
+    },
+    {
+     "value_id": 47,
+     "name": "Passover"
+    },
+    {
+     "value_id": 45,
+     "name": "St Patrick's Day"
+    },
+    {
+     "value_id": 46,
+     "name": "Thanksgiving"
+    },
+    {
+     "value_id": 48,
+     "name": "Valentine's Day"
+    },
+    {
+     "value_id": 49,
+     "name": "Veterans Day"
+    }
+   ]
+  },
+  {
+   "property_id": 400394338806,
+   "name": "Art subject",
+   "is_required": false,
+   "is_multivalued": true,
+   "max_values_allowed": 3,
+   "possible_values": [
+    {
+     "value_id": 2817,
+     "name": "Abstract & geometric"
+    },
+    {
+     "value_id": 2558,
+     "name": "Animal"
+    },
+    {
+     "value_id": 2559,
+     "name": "Anime & cartoon"
+    },
+    {
+     "value_id": 3641,
+     "name": "Architecture & cityscape"
+    },
+    {
+     "value_id": 406,
+     "name": "Beach & tropical"
+    },
+    {
+     "value_id": 2562,
+     "name": "Comics & manga"
+    },
+    {
+     "value_id": 421,
+     "name": "Fantasy & Sci Fi"
+    },
+    {
+     "value_id": 3691,
+     "name": "Fashion"
+    },
+    {
+     "value_id": 2952,
+     "name": "Flowers"
+    },
+    {
+     "value_id": 425,
+     "name": "Food & drink"
+    },
+    {
+     "value_id": 2957,
+     "name": "Geography & locale"
+    },
+    {
+     "value_id": 2953,
+     "name": "Horror & gothic"
+    },
+    {
+     "value_id": 2954,
+     "name": "Humorous saying"
+    },
+    {
+     "value_id": 2955,
+     "name": "Inspirational saying"
+    },
+    {
+     "value_id": 3644,
+     "name": "Landscape & scenery"
+    },
+    {
+     "value_id": 2774,
+     "name": "LGBTQ pride"
+    },
+    {
+     "value_id": 439,
+     "name": "Love & friendship"
+    },
+    {
+     "value_id": 2549,
+     "name": "Military"
+    },
+    {
+     "value_id": 3692,
+     "name": "Movie"
+    },
+    {
+     "value_id": 442,
+     "name": "Music"
+    },
+    {
+     "value_id": 443,
+     "name": "Nautical"
+    },
+    {
+     "value_id": 447,
+     "name": "Patriotic & flags"
+    },
+    {
+     "value_id": 3694,
+     "name": "People & portrait"
+    },
+    {
+     "value_id": 2340,
+     "name": "Pet portrait"
+    },
+    {
+     "value_id": 2962,
+     "name": "Phrase & saying"
+    },
+    {
+     "value_id": 2530,
+     "name": "Plants & trees"
+    },
+    {
+     "value_id": 456,
+     "name": "Religious"
+    },
+    {
+     "value_id": 458,
+     "name": "Science & tech"
+    },
+    {
+     "value_id": 461,
+     "name": "Sports & fitness"
+    },
+    {
+     "value_id": 2532,
+     "name": "Stars & celestial"
+    },
+    {
+     "value_id": 2533,
+     "name": "Steampunk"
+    },
+    {
+     "value_id": 2571,
+     "name": "Superhero"
+    },
+    {
+     "value_id": 470,
+     "name": "Travel & transportation"
+    },
+    {
+     "value_id": 3693,
+     "name": "TV"
+    },
+    {
+     "value_id": 2575,
+     "name": "Video game"
+    },
+    {
+     "value_id": 474,
+     "name": "Western & cowboy"
+    },
+    {
+     "value_id": 2534,
+     "name": "Zodiac"
+    }
+   ]
+  }
+ ]
+}

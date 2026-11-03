@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """
-herald-rev11-2026-11-03.py
+herald-rev12-2026-11-03.py
 Elanel Agent Factory — HERALD (Agent 7: publish + watch)
 Created: 2026-10-22 03:05 PDT  (rev1)
+rev12 2026-11-03 PST — Etsy attributes (updateListingProperty): publish sets a record's "attributes" on new drafts and reads them
+  back. `attributes [variant_id] [--apply]` does the same for existing drafts, dry run unless --apply. Names and ids come from
+  catalog/etsy-properties-6844.json; `attr-cache` refreshes it from Etsy.
 rev11 2026-11-03 PST — tags and materials are sent as one comma-separated value. As a list, httpx repeats the form field and
   Etsy keeps only the last value (read back 2026-11-03: draft 4607231394 had 1 of 13 tags, 1 of 4 materials).
 rev10 2026-11-02 23:25 PST — BENCH's decision counts at publish time: a listing whose design is not approved is held, checked
@@ -77,6 +80,8 @@ Usage (from ~/elanel-factory, venv active):
   python3 agents/herald.py publish
   python3 agents/herald.py stats
   python3 agents/herald.py stale
+  python3 agents/herald.py attributes [variant_id] [--apply]
+  python3 agents/herald.py attr-cache
 """
 
 import base64
@@ -400,6 +405,7 @@ def create_draft(c: httpx.Client, shop_id: str, L: dict, price: float) -> dict:
 
 
 APPROVED = ("approved", "hov_star")    # BENCH reads legacy hov_star as approved
+PROPS_CACHE = ROOT / "catalog" / "etsy-properties-6844.json"
 MAX_FILE_BYTES = 20 * 1024 * 1024     # Etsy digital file limit per file
 IMG_PX = 2000
 
@@ -559,8 +565,89 @@ def publish_one(c, shop_id, L, price, files, slug, rec, pub, by_variant, save):
                 fr = upload_file(c, shop_id, lid, path, name, rank)
                 rec["files"].append({"rank": rank, "name": name, "listing_file_id": fr.get("listing_file_id"), "bytes": size}); save()
                 print(f"    file {rank}: {name} ({size/1048576:.1f} MB) -> {fr.get('listing_file_id')}"); rank += 1
+            if L.get("attributes") and "attributes" not in rec:
+                try:
+                    rec["attributes"] = set_attributes(c, shop_id, lid, L["attributes"]); rec.pop("attributes_error", None); save()
+                    print(f"    attributes: {list(rec['attributes'])}")
+                except (httpx.HTTPError, RuntimeError, ValueError) as err:      # the draft and its files are still good
+                    rec["attributes_error"] = str(err)[:300]; save()
+                    print(f"    attributes FAILED (herald.py attributes retries): {str(err)[:200]}")
             rec["complete"] = True; save()
             print(f"    {rec.get('url')}")
+
+
+# ---------------------------------------------------------------- attributes
+def attribute_bodies(attrs: dict) -> list[tuple[str, int, dict]]:
+    """[(name, property_id, form body)]. Raises if a name or value is not on Etsy's list for the category."""
+    table = {p["name"]: p for p in json.loads(PROPS_CACHE.read_text())["properties"]}
+    out = []
+    for name, vals in attrs.items():
+        vals = [vals] if isinstance(vals, str) else vals
+        ids = {v["name"]: v["value_id"] for v in table[name]["possible_values"]} if name in table else {}
+        unknown = [v for v in vals if v not in ids]
+        if unknown:
+            raise ValueError(f"{name}: not on Etsy's list: {unknown}")
+        out.append((name, table[name]["property_id"], {"value_ids": ",".join(str(ids[v]) for v in vals), "values": ",".join(vals)}))
+    return out
+
+
+def set_attributes(c: httpx.Client, shop_id: str, listing_id: int, attrs: dict) -> dict:
+    """PUT each attribute, then read them back. Raises if Etsy does not hold what was sent."""
+    sent = attribute_bodies(attrs)
+    for name, pid, body in sent:
+        r = c.put(f"/shops/{shop_id}/listings/{listing_id}/properties/{pid}", data=body)
+        if r.status_code != 200:
+            raise RuntimeError(f"{name}: {r.status_code} {r.text[:200]}")
+    r = c.get(f"/shops/{shop_id}/listings/{listing_id}/properties"); r.raise_for_status()
+    held = {p["property_id"]: p.get("values") or [] for p in r.json().get("results", [])}
+    wrong = {name: held.get(pid) for name, pid, body in sent if sorted(held.get(pid) or []) != sorted(body["values"].split(","))}
+    if wrong:
+        raise RuntimeError(f"Etsy holds something else: {wrong}")
+    return {name: body["values"].split(",") for name, pid, body in sent}
+
+
+def do_attributes(args: list[str]):
+    """Existing drafts. Dry run unless --apply. Without a variant_id, only approved designs that have no attributes yet."""
+    apply = "--apply" in args
+    only = next((a for a in args if not a.startswith("--")), None)
+    listings = {l.get("variant_id"): l for l in json.loads((QUEUE / "05-listings.json").read_text())["listings"]}
+    pub_path = QUEUE / "07-published.json"
+    pub = json.loads(pub_path.read_text())
+    statuses = design_statuses()
+    todo = [p for p in pub["published"] if p.get("variant_id") and p.get("listing_id") and listings.get(p["variant_id"], {}).get("attributes")
+            and "attributes" not in p and (p["variant_id"] == only if only else statuses.get(p["variant_id"]) in APPROVED)]
+    if not apply:
+        for p in todo:
+            print(f"  listing {p['listing_id']}  {p['variant_id']}")
+            for name, pid, body in attribute_bodies(listings[p["variant_id"]]["attributes"]):
+                print(f"    PUT properties/{pid}  {name}: {body['values']}")
+        print(f"dry run: {len(todo)} draft(s), nothing sent. --apply sends these.")
+        return
+    shop_id = env_read().get("ETSY_SHOP_ID") or sys.exit("run whoami first")
+    ok = 0
+    with client() as c:
+        for p in todo:
+            try:
+                p["attributes"] = set_attributes(c, shop_id, p["listing_id"], listings[p["variant_id"]]["attributes"])
+                p.pop("attributes_error", None); ok += 1
+                print(f"  listing {p['listing_id']}  OK  {p['attributes']}")
+            except (httpx.HTTPError, RuntimeError, ValueError) as err:
+                p["attributes_error"] = str(err)[:300]
+                print(f"  listing {p['listing_id']}  FAILED  {str(err)[:300]}")
+            pub_path.write_text(json.dumps(pub, indent=2))
+    print(f"{ok} of {len(todo)} draft(s) have their attributes.")
+
+
+def do_attr_cache():
+    """Refresh the cached attribute lists from Etsy. Read-only on Etsy."""
+    tax = taxonomy_id_for(True)
+    with client() as c:
+        r = c.get(f"/seller-taxonomy/nodes/{tax}/properties"); r.raise_for_status()
+    keep = [{"property_id": p["property_id"], "name": p["name"], "is_required": p["is_required"], "is_multivalued": p["is_multivalued"], "max_values_allowed": p["max_values_allowed"],
+             "possible_values": [{"value_id": v["value_id"], "name": v["name"]} for v in p["possible_values"]]}
+            for p in r.json()["results"] if p.get("supports_attributes") and p.get("possible_values")]
+    PROPS_CACHE.write_text(json.dumps({"generated": datetime.now().isoformat(timespec="minutes"), "taxonomy_id": tax, "properties": keep}, indent=1))
+    print(f"{len(keep)} attributes for category {tax} -> {PROPS_CACHE}")
 
 
 # ---------------------------------------------------------------- stale
@@ -605,4 +692,4 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "help"
     {"auth": do_auth, "whoami": do_whoami, "test": lambda: do_publish(1), "taxonomy": lambda: do_taxonomy(sys.argv[2:]),
      "publish": lambda: do_publish(None), "stats": do_stats, "setup-physical": do_setup_physical, "partners": do_partners,
-     "properties": lambda: do_properties(sys.argv[2:]), "ship": lambda: do_ship(sys.argv[2:]), "carriers": do_carriers, "stale": do_stale}.get(cmd, lambda: print(__doc__))()
+     "properties": lambda: do_properties(sys.argv[2:]), "ship": lambda: do_ship(sys.argv[2:]), "carriers": do_carriers, "stale": do_stale, "attributes": lambda: do_attributes(sys.argv[2:]), "attr-cache": do_attr_cache}.get(cmd, lambda: print(__doc__))()
