@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-scribe-rev8-2026-11-03.py
+scribe-rev9-2026-11-03.py
 Elanel Agent Factory — SCRIBE (Agent 5: listing copy)
 Created: 2026-10-22 02:25 PDT  (rev1)
+rev9 2026-11-03 PST — the tags carry the search phrase the listing was made for, as sold and without the format word, where they fit 20 characters.
 rev8 2026-11-03 PST — Etsy attributes on every digital record: colors measured from the file, craft type fixed, subject, holiday
   and occasion picked by the model from Etsy's lists. `--attributes` fills records that have none, without touching the copy.
 rev7 2026-11-03 PST — the listing says only what the buyer gets. The model writes the opening; files, sizes (measured), delivery,
@@ -370,6 +371,22 @@ def repair_tags(L: "Listing", files: dict, pool: list[str]) -> tuple["Listing", 
     return L, dropped
 
 
+def keyword_tags(keyword: str, files: dict) -> list[str]:
+    """The search phrase as sold, and without the format word when that leaves 2+ words. Only what fits a tag. rev9"""
+    sold = re.sub(r"\b(\w+)(?: \1\b)+", r"\1", sell_keyword(keyword, files).lower())        # "cricut svg" sells as "png png"
+    core = " ".join(w for w in sold.split() if w not in ("png", "svg"))
+    if not core: return []
+    want = dict.fromkeys([sold] + ([core] if len(core.split()) >= 2 else []))
+    return [t for t in want if len(t) <= TAG_MAX_LEN and re.fullmatch(r"[a-z0-9 \-']+", t) and not mentions(t, missing_format_words(files))]
+
+
+def add_keyword_tags(L: "Listing", keyword: str, files: dict) -> list[str]:
+    """Put the missing keyword tags first; the model's last tags make room. Returns what was added. rev9"""
+    added = [t for t in keyword_tags(keyword, files) if t not in L.tags]
+    L.tags = (added + L.tags)[:TAG_COUNT]
+    return added
+
+
 def format_violations(L: "Listing", files: dict) -> list[str]:
     """Words for formats the folder does not contain, in title / description / materials (tags are repaired separately)."""
     bad = missing_format_words(files)
@@ -459,6 +476,9 @@ def write_listing(c: dict, reasoning_budget, log, entries, v: dict | None = None
             L, dropped = repair_tags(L, files_, clean_tags)
             if dropped:
                 log(f"    tags repaired: dropped {dropped}")
+            added = add_keyword_tags(L, c["keyword"], files_)                 # rev9
+            if added:
+                log(f"    keyword tags added: {added}")
             bad_words = missing_format_words(files_)
             if mentions(L.title, bad_words) or PACK_RE.search(L.title):
                 L.title = drop_pack_words(sanitize_copy(L.title, files_))[:TITLE_MAX]; log(f"    title sanitized -> {L.title}")

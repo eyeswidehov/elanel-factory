@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-scout-rev6-2026-11-02.py
+scout-rev7-2026-11-03.py
 Elanel Agent Factory — SCOUT (Agent 1: Demand)
 Created: 2026-10-19 08:00 PDT (rev1)  ·  rev2 2026-10-21 23:10 PDT  ·  rev3 02:20 PDT  ·  rev4 2026-10-24 02:50 PDT
+rev7 2026-11-03 PST — a merge keeps a concept's card `phrases`.
 rev6 2026-11-02 23:15 PST — classify_products checks digital before not_mine: a digital file for a mug or porch sign is
   sellable; only the physical object is not Hov's. Those keywords were hidden in BENCH as NOT MINE.
 rev4: TWO SCORES, because Hov chases both small uncontested keywords and big markets.
@@ -214,7 +215,7 @@ def clean_tag_banks(results: list[dict], share: float = 0.6) -> list[str]:
     return sorted(generic)
 
 
-KEEP_ON_MERGE = ("concept_id", "status", "reasons", "note", "decided_at", "warden", "niche")
+KEEP_ON_MERGE = ("concept_id", "status", "reasons", "note", "decided_at", "warden", "niche", "phrases")
 
 
 import re as _re

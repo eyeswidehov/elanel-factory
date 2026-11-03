@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """
-foreman-rev4-2026-10-31.py
+foreman-rev5-2026-11-03.py
 Elanel Agent Factory — FOREMAN (the supervisor)
 Created: 2026-10-24 05:10 PDT  (rev1)
+rev5 2026-11-03 PST — step status from the counts in the "done" line, not only the exit code (new status PARTIAL). selfcheck first: a failure
+  stops the cycle and the report says why. laser_log after every SCOUT run. briefs_unrendered counts only what FORGE rev16 will render.
+  Render cap 15 -> 5 concepts (40 images, about 80 min at 118 s).
 rev4 2026-10-31 06:45 PDT — SCRIBE moved after STUDIO. It ran in the text window BEFORE files existed, so a design
   approved today got files tonight and a listing tomorrow night (two nights to an Etsy draft). llama-server is back
   up after the image window closes, so SCRIBE now runs once, after STUDIO, and HERALD drafts the same night.
@@ -58,6 +61,7 @@ The systemd timer (systemd/foreman.timer) runs `run` on the schedule Hov sets; s
 import argparse
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -66,6 +70,8 @@ from datetime import datetime
 from pathlib import Path
 
 import httpx
+
+from forge import not_listable
 
 
 class Interrupted(SystemExit):
@@ -115,7 +121,7 @@ def load_env():
 load_env()
 STATE = OUT / "foreman-state.json"
 SCOUT_EVERY_DAYS = 7
-RENDER_LIMIT = 15          # rev3: concepts per cycle (Hov, 2026-10-31); 4 variants x 2 seeds x ~50 s ≈ 100 min
+RENDER_LIMIT = 5           # rev5: concepts per cycle; 4 variants x 2 seeds x ~118 s ≈ 80 min. Was 15 (Hov, 2026-10-31), about 4 h
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "http://localhost:8080/v1")
 COMFY_URL = os.environ.get("COMFY_URL", "http://localhost:8188").rstrip("/")
 
@@ -151,6 +157,18 @@ def wait_for(fn, seconds, label, log):
     log(f"  !! {label} did not come up in {seconds}s"); return False
 
 
+def step_status(name, returncode, out):
+    """rev5: judged by the last "done" line's counts too: forge render exits 0 with every image failed. Scout must reach its queue line."""
+    if returncode != 0: return "FAILED"
+    if name == "scout" and "queue:" not in out: return "FAILED"
+    done = re.findall(r"^\s*done\b.*$", out, re.M)
+    if not done: return "ok"
+    bad = sum(int(n) for n in re.findall(r"(\d+) (?:failed|parked)\b", done[-1]))
+    if not bad: return "ok"
+    good = re.search(r"(\d+) (?:rendered|ready|draft\(s\) complete)\b", done[-1])
+    return "PARTIAL" if good and int(good.group(1)) else "FAILED"
+
+
 class Cycle:
     def __init__(self, dry):
         self.dry = dry
@@ -163,7 +181,7 @@ class Cycle:
     def log(self, s):
         print(s); self.logf.write(s + "\n"); self.logf.flush()
 
-    def agent(self, name, *args, needs=None, summary_tail=1):
+    def agent(self, name, *args, needs=None, summary_tail=1, where=AGENTS):
         """Run agents/<name>.py with args; capture output; last line(s) become the summary. Never raises."""
         label = f"{name} {' '.join(args)}".strip()
         if self.dry:
@@ -174,12 +192,12 @@ class Cycle:
             self.steps.append((label, "skipped", 0, "ComfyUI not reachable")); self.log(f"  SKIP {label}: ComfyUI not reachable"); return ""
         self.log(f"\n== {label}  [{datetime.now():%H:%M:%S}]")
         t0 = time.time()
-        r = subprocess.run([PY, str(AGENTS / f"{name}.py"), *args], cwd=ROOT, capture_output=True, text=True)
+        r = subprocess.run([PY, str(where / f"{name}.py"), *args], cwd=ROOT, capture_output=True, text=True)
         out = (r.stdout + r.stderr).strip()
         for ln in out.splitlines()[-40:]:
             self.log("  " + ln)
         tail = " | ".join(out.splitlines()[-summary_tail:]) if out else ""
-        status = "ok" if r.returncode == 0 else "FAILED"
+        status = step_status(name, r.returncode, out)
         self.steps.append((label, status, round(time.time() - t0), tail[:300]))
         return out
 
@@ -218,11 +236,13 @@ def pending_counts():
     listings = rj("05-listings.json", {"listings": []})["listings"]
     published = rj("07-published.json", {"published": []})["published"]
     rendered_briefs = {(v.get("brief_at")) for v in variants}
+    status = {c.get("concept_id"): c.get("status") or "" for c in concepts}
     return {
         "concepts_pending": sum(1 for c in concepts if c.get("status") == "pending_trademark"),
         "concepts_approved": sum(1 for c in concepts if c.get("status") in ("approved", "hov_star")),
         "concepts_flagged_pending": sum(1 for c in concepts if c.get("status") == "pending_trademark" and (c.get("warden") or {}).get("flagged")),
-        "briefs_unrendered": sum(1 for b in briefs if b.get("status") == "ready" and b.get("briefed_at") not in rendered_briefs),
+        "briefs_unrendered": sum(1 for b in briefs if b.get("status") == "ready" and b.get("briefed_at") not in rendered_briefs
+                                 and not not_listable(b, status.get(b.get("concept_id"), ""))),   # rev5: what FORGE rev16 will render
         "designs_pending": sum(1 for v in variants if v.get("status") == "pending_lens"),
         "designs_fix": sum(1 for v in variants if v.get("status") == "fix" and not (v.get("fix_state") or {}).get("status") in ("rendered", "dormant_prestyle")),   # rev3
         "designs_approved_no_files": sum(1 for v in variants if v.get("status") == "approved" and not v.get("files")),
@@ -259,6 +279,21 @@ def cmd_status():
 
 
 # ---------------------------------------------------------------- the cycle
+class SelfcheckFailed(Exception):
+    pass
+
+
+def preflight(cy):
+    """rev5: bring the services up the way the cycle would, then check. A failed check stops the cycle before it spends anything."""
+    if not cy.dry:
+        cy.text_window()
+        if not comfy_up():
+            systemctl("start", "comfyui"); wait_for(comfy_up, 180, "ComfyUI", cy.log)
+    cy.agent("selfcheck")
+    if cy.steps[-1][1] not in ("ok", "dry"):
+        raise SelfcheckFailed(cy.steps[-1][3])
+
+
 def cmd_run(args):
     if LOCK.exists():
         pid, alive = lock_holder(LOCK)
@@ -275,6 +310,7 @@ def cmd_run(args):
     log(f"  before: {json.dumps(before)}")
     interrupted = None
     try:
+        preflight(cy)
         # ---- text window
         if cy.text_window():
             due, why = scout_due()
@@ -282,6 +318,7 @@ def cmd_run(args):
                 log(f"  scouting: {'--scout' if args.scout else why}")
                 out = cy.agent("scout", "--seeds", "seeds/", summary_tail=3)
                 if not cy.dry and "queue:" in out: mark_scouted()
+                cy.agent("laser_log", where=ROOT / "tools")                      # rev5: after every SCOUT run
             else:
                 log(f"  scout not due ({why})")
             cy.agent("warden")
@@ -313,6 +350,9 @@ def cmd_run(args):
             cy.agent("herald", "publish", summary_tail=1)
         if datetime.now().weekday() == 6:
             cy.agent("herald", "stats")
+    except SelfcheckFailed as e:
+        interrupted = f"selfcheck failed: {e}"
+        log(f"\n  !! cycle not started: {interrupted}")
     except Interrupted as e:
         interrupted = e.signame
         log(f"\n  !! cycle interrupted by {e.signame} at step {len(cy.steps)+1}; writing the report and releasing the lock")
@@ -341,6 +381,13 @@ def _report(self, before, after, args, interrupted=None):
         L.append(f"## CYCLE DID NOT FINISH — {interrupted}")
         L.append(f"Stopped after step {len(self.steps)} of the plan. Steps below are what completed; the pipeline counts are real.")
         L.append("")
+    sc = OUT / "status" / "selfcheck.json"
+    if sc.exists():
+        s = json.loads(sc.read_text())
+        L.append(f"## selfcheck {'passed' if s['ok'] else 'FAILED'}")
+        L += [f"- {c['name']}: {c['detail']}" for c in s["checks"] if not c["ok"]]
+        L += [f"- note: {n}" for n in s["notes"]]
+        L.append("")
     L.append("## Needs you")
     L.append(f"- **{after['concepts_pending']} concepts** to approve on BENCH ({after['concepts_flagged_pending']} carry a TM flag)")
     L.append(f"- **{after['designs_pending']} designs** to judge ({after['lens_fail']} failed a LENS gate; those sort last)")
@@ -352,7 +399,7 @@ def _report(self, before, after, args, interrupted=None):
     L.append("")
     L.append("## This cycle")
     for name, status, secs, tail in self.steps:
-        mark = {"ok": "✓", "FAILED": "✗", "skipped": "–", "dry": "·"}.get(status, "?")
+        mark = {"ok": "✓", "PARTIAL": "!", "FAILED": "✗", "skipped": "–", "dry": "·"}.get(status, "?")
         L.append(f"- {mark} `{name}` {status} {secs}s" + (f": {tail}" if tail else ""))
     L.append("")
     L.append("## Pipeline")
@@ -362,7 +409,7 @@ def _report(self, before, after, args, interrupted=None):
         L.append(f"- {label}: {before[k]} → {after[k]}")
     text = "\n".join(L)
     p = REPORTS / f"foreman-{self.started:%Y-%m-%d-%H%M}.md"
-    p.write_text(text + f"\n\n_generated {datetime.now():%Y-%m-%d %H:%M} PDT by FOREMAN rev4_\n")
+    p.write_text(text + f"\n\n_generated {datetime.now():%Y-%m-%d %H:%M} PDT by FOREMAN rev5_\n")
     (REPORTS / "latest.md").write_text(p.read_text())
     self.log("\n" + text)
     self.log(f"\nreport: {p}")

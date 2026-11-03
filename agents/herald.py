@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """
-herald-rev12-2026-11-03.py
+herald-rev15-2026-11-03.py
 Elanel Agent Factory — HERALD (Agent 7: publish + watch)
 Created: 2026-10-22 03:05 PDT  (rev1)
+rev15 2026-11-03 PST — buyer file names: the title's first phrase, ending before the first format word, cut between words.
+rev14 2026-11-03 PST — publish --variant <variant_id> drafts one chosen listing; every other publish check still applies.
+rev13 2026-11-03 PST — publish holds every listing that isn't digital, whatever the physical settings say. Lift this when the physical line starts.
 rev12 2026-11-03 PST — Etsy attributes (updateListingProperty): publish sets a record's "attributes" on new drafts and reads them
   back. `attributes [variant_id] [--apply]` does the same for existing drafts, dry run unless --apply. Names and ids come from
   catalog/etsy-properties-6844.json; `attr-cache` refreshes it from Etsy.
@@ -446,6 +449,14 @@ def slugify(s: str, n: int = 40) -> str:
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")[:n].strip("-")
 
 
+def file_slug(title: str, n: int = 40) -> str:
+    """Buyer file names: the title's first phrase, ending before the first format word, cut between words. rev15"""
+    s = re.sub(r"[^a-z0-9]+", "-", title.split("|")[0].lower().replace("'", "")).strip("-")
+    s = re.split(r"-(?:png|svg|digital-download)(?:-|$)", s)[0]
+    if len(s) > n: s = s[: n + 1].rsplit("-", 1)[0]
+    return s or slugify(title, n)
+
+
 def etsy_filename(slug: str, suffix: str) -> str:
     """Etsy: 3-70 chars, letters/numbers/hyphens/underscores/periods only."""
     name = f"{slug}{suffix}"
@@ -467,7 +478,7 @@ def stale_drafts(published: list[dict], statuses: dict) -> list[dict]:
     return [p for p in published if p.get("listing_id") and p.get("variant_id") and statuses.get(p["variant_id"]) not in APPROVED]
 
 
-def do_publish(limit: int | None):
+def do_publish(limit: int | None, variant: str | None = None):
     e = env_read()
     shop_id = e.get("ETSY_SHOP_ID") or sys.exit("run whoami first")
     lp = QUEUE / "05-listings.json"
@@ -477,6 +488,10 @@ def do_publish(limit: int | None):
     by_variant = {p.get("variant_id"): p for p in pub["published"] if p.get("variant_id")}
     todo = [l for l in data["listings"] if l.get("status") == "ready" and l.get("variant_id") and l.get("files")
             and not by_variant.get(l["variant_id"], {}).get("complete")]
+    if variant:                                               # rev14
+        todo = [l for l in todo if l["variant_id"] == variant]
+        if not todo:
+            sys.exit(f"{variant}: no ready listing with files that isn't already a complete draft")
     statuses = design_statuses()
     held = [l for l in todo if statuses.get(l["variant_id"]) not in APPROVED]
     todo = [l for l in todo if l not in held]
@@ -504,8 +519,8 @@ def do_publish(limit: int | None):
                 print(f"  {L['variant_id']}\n    HELD: design is {now}, not approved"); late += 1; continue
             price = L.get("price_target") or 4.99
             files = L["files"]; slug = slugify(L["title"])
-            if not L.get("digital", True) and not (env_read().get("ETSY_SHIPPING_PROFILE_US") and env_read().get("ETSY_READINESS_STATE_ID")):
-                print(f"  {L['variant_id']}\n    SKIP physical listing: run herald.py setup-physical first"); skipped += 1; continue
+            if L.get("digital") is not True:
+                print(f"  {L['variant_id']}\n    SKIP physical listing: digital only until the physical line starts"); skipped += 1; continue
             rec = by_variant.get(L["variant_id"])
             if rec and rec.get("failed"):
                 rec.pop("failed", None); rec.pop("error", None)   # retry
@@ -546,14 +561,15 @@ def publish_one(c, shop_id, L, price, files, slug, rec, pub, by_variant, save):
                 rec["images"].append({"rank": rank, "listing_image_id": im.get("listing_image_id")}); save()
                 print(f"    image {rank}: {path.name} -> {im.get('listing_image_id')}")
             uploads = []
+            fname = file_slug(L["title"])
             if not L.get("digital", True):
                 uploads = []                                  # physical: no digital files on the listing
             elif files.get("svg"):
-                uploads.append((OUT / files["svg"], etsy_filename(slug, ".svg")))
+                uploads.append((OUT / files["svg"], etsy_filename(fname, ".svg")))
             if L.get("digital", True) and files.get("print_png"):
-                uploads.append((OUT / files["print_png"], etsy_filename(slug, f"-{files.get('print_px')}px.png")))
+                uploads.append((OUT / files["print_png"], etsy_filename(fname, f"-{files.get('print_px')}px.png")))
             if L.get("digital", True) and files.get("transparent_png"):
-                uploads.append((OUT / files["transparent_png"], etsy_filename(slug, "-transparent.png")))
+                uploads.append((OUT / files["transparent_png"], etsy_filename(fname, "-transparent.png")))
             have_files = {f["name"] for f in rec.get("files", [])}
             rank = len(rec.get("files", [])) + 1
             for path, name in uploads:
@@ -691,5 +707,5 @@ def do_stats():
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "help"
     {"auth": do_auth, "whoami": do_whoami, "test": lambda: do_publish(1), "taxonomy": lambda: do_taxonomy(sys.argv[2:]),
-     "publish": lambda: do_publish(None), "stats": do_stats, "setup-physical": do_setup_physical, "partners": do_partners,
+     "publish": lambda: do_publish(None, sys.argv[sys.argv.index("--variant") + 1] if "--variant" in sys.argv else None), "stats": do_stats, "setup-physical": do_setup_physical, "partners": do_partners,
      "properties": lambda: do_properties(sys.argv[2:]), "ship": lambda: do_ship(sys.argv[2:]), "carriers": do_carriers, "stale": do_stale, "attributes": lambda: do_attributes(sys.argv[2:]), "attr-cache": do_attr_cache}.get(cmd, lambda: print(__doc__))()

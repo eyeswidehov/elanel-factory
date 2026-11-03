@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """
-forge-rev15-2026-11-01.py
+forge-rev17-2026-11-03.py
 Elanel Agent Factory — FORGE (Agent 3: design)
 Created: 2026-10-22 23:25 PDT  (rev1)
+rev17 2026-11-03 PST — a repeated phrase across variants fails validation when there are enough phrases to go round.
+rev16 2026-11-03 PST — brief and render take only what can list today: digital, not a pack, active niche (seed file + phrases file);
+  render also needs the concept still approved. --concept or --all skips the gate; fix requests aren't touched.
 rev15 2026-11-01 22:10 PST — brief max_tokens 2500 -> 8000: 16-piece packs were cut off mid-JSON at ~7500 chars (parked as "Expecting ',' delimiter").
 rev14 2026-11-01 16:55 PST — the rev10 race fix, finished: `brief`'s fix re-briefs (rebrief_fixes) wrote all of 03-designs.json
   from the copy loaded before minutes of model calls, reverting BENCH decisions made meanwhile. fix_state now goes through
@@ -385,6 +388,18 @@ def is_pack(c) -> bool:
     k = (c.get("keyword") or "").lower()
     return bool(c.get("pack")) or any(re.search(r"\b" + re.escape(w) + r"s?\b", k) for w in PACK_WORDS)
 
+def active_niche(niche) -> bool:
+    """Hov 2026-11-03: a niche is active when it has a seed file and a phrases file. rev16"""
+    return (ROOT / "seeds" / f"{niche}.txt").exists() and (ROOT / "seeds" / "phrases" / f"{niche}-phrases.txt").exists()
+
+def not_listable(c, status=None) -> str:
+    """Why this concept or brief can't become a listing today; "" if it can. status: the concept's status, when the caller has it. rev16"""
+    if status is not None and status not in ("approved", "hov_star"): return f"concept {status or 'missing'}"
+    if c.get("digital") is not True: return "physical"
+    if is_pack(c): return "pack"
+    niche = c.get("niche", "default")
+    return "" if active_niche(niche) else f"inactive niche {niche}"
+
 def pack_size(c) -> int:
     if c.get("pack_size"): return int(c["pack_size"])
     k = (c.get("keyword") or "").lower()
@@ -485,6 +500,10 @@ def check_text_choice(variants, opts, source) -> str:
             return f"variant {v.name} text '{t}' is not one of text_options; use one exactly or no text."
         if source == "none":
             return f"variant {v.name} has text '{t}' but no text is allowed; set lines: []."
+    texts = [_norm(" ".join(v.lines)) for v in variants if " ".join(v.lines).strip()]   # rev17
+    dupes = sorted({t for t in texts if texts.count(t) > 1})
+    if dupes and (not opts or len(allowed) >= len(texts)):
+        return f"phrase repeated across variants: {dupes}. Use a different phrase for each variant."
     return ""
 
 _FAKE_ALPHA = re.compile(r",?\s*\b(?:on a |with a |against a )?(?:transparent|checkerboard|checkered|transparency)\b(?: background| grid| pattern)?", re.I)
@@ -646,6 +665,13 @@ def cmd_brief(args):
     done = {b["concept_id"] for b in briefs["briefs"] if b.get("status") != "dormant_prestyle"}   # rev11: a dormant brief does not count as briefed
     if not args.redo:
         todo = [c for c in todo if c["concept_id"] not in done]
+    if not (getattr(args, "concept", "") or getattr(args, "all", False)):     # rev16
+        held = {}
+        for c in todo:
+            why = not_listable(c)
+            if why: held[why] = held.get(why, 0) + 1
+        todo = [c for c in todo if not not_listable(c)]
+        if held: log(f"  held back, can't list yet: {held}")
     if args.limit:
         todo = todo[: args.limit]
     if getattr(args, "concept", ""): todo = [c for c in todo if c["concept_id"] == args.concept]   # rev9
@@ -858,12 +884,20 @@ def cmd_render(args):
     nfix = render_fixes(designs, w, briefs, fix_briefs, args, log)
 
     todo = []
+    held = {}
+    gated = not (args.concept or args.all)                                    # rev16
+    cstatus = {c["concept_id"]: c.get("status") or "" for c in read_json(QUEUE / "01-concepts.json", {"queue": []})["queue"]}
     for b in briefs:
         rendered = by_id.get(b["concept_id"], {}).get("variants", [])
         have = {v["name"] for v in rendered if v.get("brief_at") == b.get("briefed_at")}   # renders of THIS brief
         missing = [v for v in b["variants"] if (want_variants is None or v["name"] in want_variants) and (args.reseed or v["name"] not in have)]
         if missing:
+            why = not_listable(b, cstatus.get(b["concept_id"], "")) if gated else ""
+            if why:
+                held[why] = held.get(why, 0) + 1
+                continue
             todo.append((b, missing))
+    if held: log(f"  held back, can't list yet: {held}")
     if args.limit:
         todo = todo[: args.limit]
     seeds_for = lambda b: 1 if (auto_seeds and b.get("pack")) else args.seeds   # rev9b: packs render 1 seed per piece unless --seeds given
@@ -901,7 +935,9 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("brief"); b.add_argument("--limit", type=int, default=0); b.add_argument("--redo", action="store_true"); b.add_argument("--concept", default="", help="only this concept_id")
     b.add_argument("--reasoning", type=int, default=600, help="thinking budget in tokens; 0 = off"); b.add_argument("--statuses", default="approved,hov_star")
+    b.add_argument("--all", action="store_true", help="include physical, packs and inactive niches")
     r = sub.add_parser("render"); r.add_argument("--limit", type=int, default=0)
+    r.add_argument("--all", action="store_true", help="include physical, packs, inactive niches and unapproved concepts")
     r.add_argument("--reseed", action="store_true", help="re-roll variants that already have renders for this brief")
     r.add_argument("--seeds", type=int, default=None, help="renders per variant (default 2; packs default 1)")
     r.add_argument("--concept", default="", help="only this concept_id")
