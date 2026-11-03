@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-forge-rev14-2026-11-01.py
+forge-rev15-2026-11-01.py
 Elanel Agent Factory — FORGE (Agent 3: design)
 Created: 2026-10-22 23:25 PDT  (rev1)
+rev15 2026-11-01 22:10 PST — brief max_tokens 2500 -> 8000: 16-piece packs were cut off mid-JSON at ~7500 chars (parked as "Expecting ',' delimiter").
 rev14 2026-11-01 16:55 PST — the rev10 race fix, finished: `brief`'s fix re-briefs (rebrief_fixes) wrote all of 03-designs.json
   from the copy loaded before minutes of model calls, reverting BENCH decisions made meanwhile. fix_state now goes through
   DesignsWriter, only if the variant is still the fix Hov set (status and decided_at unchanged). 02-briefs.json is written
@@ -256,7 +257,7 @@ def comfy_up(timeout=3.0) -> bool:
 # ---------------------------------------------------------------- brief (text window)
 def call_llm(system, user, reasoning_budget, log):
     body = {"model": LLM_MODEL, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "max_tokens": 2500, "temperature": 0.8, "response_format": {"type": "json_object"}}
+            "max_tokens": 8000, "temperature": 0.8, "response_format": {"type": "json_object"}}
     if reasoning_budget is not None:
         # llama.cpp server (verified in tools/server/server-common.cpp, 2026-10-22): per-request thinking is
         # enabled with chat_template_kwargs.enable_thinking and capped with reasoning_budget_tokens.
