@@ -11,3 +11,6 @@ __pycache__/
 *.ckpt
 *.png
 queue/*.lock
+
+# reference images Hov saves by hand (other sellers' designs: never pushed)
+refs/

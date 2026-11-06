@@ -1,0 +1,197 @@
+# seeds/typeset/christmas.txt — TYPESET word file — niche "christmas" — rev3 — 2026-11-06 08:05 PST
+# Hov's lines for typeset designs (agents/typeset.py). FORGE never reads this file; its phrase list stays seeds/phrases/christmas-phrases.txt.
+# One line per row, exactly as printed. Lines starting with # are notes.
+#
+# [support: <theme>]  small lines that back up a main phrase. 26 characters at most. A design takes its two small lines from ONE theme.
+#                     A line starting with "Est." or "Since" is only used by the poster layout: sign and crest already print "EST. 2026".
+# [main]              main phrases with the split marked by " / ". First part 12 characters at most, second part 16 at most.
+#                     Typeset also uses every phrase in seeds/phrases/christmas-phrases.txt as a main phrase and splits those itself.
+#                     A line with FOUR parts, "a / b / c / d", is for the stack layout: four rows, small / BIG / small / HUGE,
+#                     16, 12, 14 and 10 characters at most.
+# [icons: <theme>]    the objects typeset may draw for a theme, one per row, 1 to 5 plain words. A design only uses icons from its
+#                     theme's list. The stack layout picks its theme from these lists.
+# To add a theme: a new [support: name] header and its lines. To add a line: type it under its header. Then run `typeset.py check`.
+
+[support: baking]
+Freshly Baked
+Made With Love
+Secret Recipe
+Baked Fresh Daily
+100% Sweet
+Tasting Crew
+
+[support: santa]
+North Pole
+Special Delivery
+Official Nice List
+Est. 1897
+Santa Approved
+Overnight Express
+
+[support: cozy]
+Premium Quality
+Warm & Fuzzy
+Authentic & Original
+Handmade Comfort
+Est. 2026
+Original Goods
+
+[support: family]
+Making Memories
+A Family Tradition
+Together for the Holidays
+Since 2026
+Official Crew
+
+[support: funny]
+100% Authentic
+Mostly Nice
+Questionable Choices
+Ask My Lawyer
+Only Here For Presents
+
+[main]
+Always / Naughty
+Always / Nice
+Santa's / Favorite
+Chief / Elf
+Holiday / Instigator
+Calories / Don't Count
+Holiday / Calories
+Powered By / Cookies
+Sweet / Tooth Season
+Let It / Snow
+Sleigh / All Day
+Merry / & Bright
+Mama / Claus
+Cozy / Season
+Deck / The Halls
+It Was / Merrier / In The / 90's
+# Hov's long phrases from the phrase list, cut in four rows for the stack layout (2026-11-06)
+Most Likely To / Burn / The / Cookies
+Most Likely To / Fall Asleep / Before / Santa
+Most Likely To / Open / Presents / Early
+Most Likely / To Be On / The Naughty / List
+Jesus Is / The Reason / For The / Season
+Christmas / Calories / Don't / Count
+
+# Icon lists drafted 2026-11-06 for Hov to edit: add, remove or rename rows freely.
+[icons: baking]
+gingerbread man
+gingerbread house
+chocolate chip cookie
+sugar cookie
+rolling pin
+whisk
+mixing bowl
+oven mitt
+cookie jar
+cupcake
+candy cane
+milk bottle
+cocoa mug
+cinnamon stick
+star cookie cutter
+measuring cup
+apron
+pie
+
+[icons: santa]
+santa hat
+sleigh
+reindeer
+wrapped gift
+gift sack
+chimney
+north pole sign
+mailbox with letters
+jingle bell
+stocking
+snow globe
+christmas tree
+elf hat
+toy train
+candy cane
+santa boot
+star
+wreath
+
+[icons: cozy]
+cocoa mug
+knit hat
+mitten
+scarf
+wool socks
+candle
+fireplace
+plaid blanket
+teapot
+pinecone
+snowflake ornament
+log cabin
+lantern
+sweater
+pillow
+holly sprig
+snowman
+stack of books
+
+[icons: family]
+christmas tree
+wrapped gift
+ornament
+star
+wreath
+stocking
+gingerbread house
+snow globe
+house with snowy roof
+candle
+holly sprig
+ribbon bow
+bell
+string of lights
+snowman
+angel
+mistletoe
+dove
+
+[icons: funny]
+ugly sweater
+lump of coal
+tangled string of lights
+wine glass
+coffee cup
+party hat
+cracked ornament
+mistletoe
+gift tag
+elf shoe
+cookie with a bite
+crooked christmas tree
+reindeer antler headband
+santa hat
+candy cane
+wrapped gift
+bell
+snowman
+
+[icons: nostalgia]
+vhs tape
+cassette tape
+boombox
+roller skate
+game controller
+old television
+vinyl record
+instant camera
+rotary phone
+radio
+lava lamp
+yo-yo
+candy cane
+string of lights
+wrapped gift
+christmas tree
+snowflake ornament
+pickup truck with tree
