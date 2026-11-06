@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-foreman-rev8-2026-11-06.py
+foreman-rev9-2026-11-06.py
 Elanel Agent Factory — FOREMAN (the supervisor)
 Created: 2026-10-24 05:10 PDT  (rev1)
+rev9 2026-11-06 PST — `typeset bundle` runs after `typeset queue`: approved typeset designs become bundle cards when a group is large enough.
 rev8 2026-11-06 PST — the image window checks that llama-server is really gone. `systemctl stop` reported stopped on 2026-11-06 while the
   process had hung and kept about 35 GB, and the kernel killed ComfyUI for memory. Now: stop, then look for the process by name; one that
   is still there is force-stopped; if it will not exit the window is not opened. A forced stop is listed under Needs you.
@@ -417,6 +418,7 @@ def cmd_run(args):
         cy.agent("studio", "files")
         if args.typeset and typeset_niche():                                     # rev7: CPU only; `queue` hands the designs to BENCH
             cy.agent("typeset", "build"); cy.agent("typeset", "cut"); cy.agent("typeset", "queue")
+            cy.agent("typeset", "bundle", "--niche", typeset_niche())             # rev9
         if not cy.text_window():                                   # rev4: llama back up (no-op if it never went down)
             cy.steps.append(("scribe", "skipped", 0, "llama-server not reachable after the image window"))
         else:
@@ -510,7 +512,7 @@ def _report(self, before, after, args, interrupted=None):
         L.append(f"- {label}: {before[k]} → {after[k]}")
     text = "\n".join(L)
     p = REPORTS / f"foreman-{self.started:%Y-%m-%d-%H%M}.md"
-    p.write_text(text + f"\n\n_generated {datetime.now():%Y-%m-%d %H:%M} PDT by FOREMAN rev8_\n")
+    p.write_text(text + f"\n\n_generated {datetime.now():%Y-%m-%d %H:%M} PDT by FOREMAN rev9_\n")
     (REPORTS / "latest.md").write_text(p.read_text())
     self.log("\n" + text)
     self.log(f"\nreport: {p}")

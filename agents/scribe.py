@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """
-scribe-rev11-2026-11-06.py
+scribe-rev12-2026-11-06.py
 Elanel Agent Factory — SCRIBE (Agent 5: listing copy)
+rev12 2026-11-06 PST — bundles and zips. A TYPESET bundle (files.bundle) is listed as a bundle: bundle, pack and zip words are allowed, the
+  title must say bundle, and the files block comes from typeset's own record of what is in the zip(s). A single design's SVG files are
+  described as one ZIP file, because Etsy takes no loose .svg (help page 115015628347, read 2026-11-06).
 rev11 2026-11-06 PST — the files block lists the cut files a TYPESET design brings (cut_svg, cut_1color_svg).
 rev10 2026-11-06 PST — print SVG (STUDIO rev8, svg_kind "print"): described as a full-color print file, and cut-file words
   (cut file, cricut, silhouette, dxf, cutting, vinyl) never appear with it. A cut SVG (svg_kind "cut" or unset) is unchanged.
@@ -212,7 +215,14 @@ def is_print_svg(files: dict) -> bool:
     return bool(files.get("svg")) and files.get("svg_kind") == "print"
 
 
+def is_bundle(files: dict) -> bool:
+    """rev12: a TYPESET bundle: several approved designs delivered in zip file(s)."""
+    return bool(files.get("bundle"))
+
+
 def formats_of(files: dict) -> list[str]:
+    if is_bundle(files):
+        return list(files["bundle"].get("formats") or [])
     out = []
     if files.get("svg"):
         out.append("SVG (full-color vector for printing and resizing, layered by color)" if is_print_svg(files) else "SVG (vector cut file, layered by color)")
@@ -236,6 +246,8 @@ def design_subject(v: dict) -> str:
 
 def file_lines(files: dict) -> list[str]:
     """One line per file HERALD uploads, measured from the file itself."""
+    if is_bundle(files):                                                 # rev12: typeset wrote these when it built the zip(s)
+        return list(files["bundle"].get("lines") or [])
     lines = []
     if files.get("svg") and (OUT / files["svg"]).stat().st_size <= FILE_MAX:
         n = len(files.get("colors") or [])
@@ -243,6 +255,8 @@ def file_lines(files: dict) -> list[str]:
     for key, label in (("cut_svg", "SVG cut file, one layer per color, no overlapping shapes"), ("cut_1color_svg", "SVG cut file in one color")):   # rev11
         if files.get(key) and (OUT / files[key]).stat().st_size <= FILE_MAX:
             lines.append(label)
+    if lines:                                                            # rev12: Etsy takes no loose .svg, so the SVG files travel in one ZIP
+        lines = [f"ZIP file with {len(lines)} SVG file{'s' if len(lines) > 1 else ''} (and a copy of the PNG): " + "; ".join(lines)]
     for key in ("print_png", "transparent_png"):
         if not files.get(key) or (OUT / files[key]).stat().st_size > FILE_MAX:
             continue
@@ -261,7 +275,8 @@ def fixed_block(c: dict, files: dict) -> str:
     if not lines:
         raise ValueError("no file HERALD could upload")
     got = "\n".join(f"- {l}" for l in lines)
-    return (f"WHAT YOU GET\nOne design, {len(lines)} file{'s' if len(lines) > 1 else ''}:\n{got}\nDownload from Etsy after purchase. Nothing is shipped.\n\n"
+    head = f"A bundle of {files['bundle']['count']} designs:" if is_bundle(files) else f"One design, {len(lines)} file{'s' if len(lines) > 1 else ''}:"   # rev12
+    return (f"WHAT YOU GET\n{head}\n{got}\nDownload from Etsy after purchase. Nothing is shipped.\n\n"
             f"USAGE\n{USAGE}\n\n{DISCLOSURE}")
 
 
@@ -282,7 +297,7 @@ def build_user_prompt(c: dict, clean_tags: list[str], v: dict | None = None) -> 
             "subject": design_subject(v), "style": v.get("style"), "angle": v.get("name"), "text_on_design": v.get("text") or "",
             "finish": v.get("finish"), "colors": files.get("colors") or [],
             "formats": [f.split()[0] for f in formats_of(files)],
-            "RULE": ("The SVG is a full-color print file, never a cut file: never write cut file, cricut, silhouette, cutting or vinyl. " if is_print_svg(files) else "") + "Name ONLY these formats in the title and tags. If SVG is not listed, the words svg, vector, cut file, cricut, silhouette must not appear anywhere. This is ONE design: no bundle, pack, set or collection.",
+            "RULE": ("The SVG is a full-color print file, never a cut file: never write cut file, cricut, silhouette, cutting or vinyl. " if is_print_svg(files) else "") + "Name ONLY these formats in the title and tags. If SVG is not listed, the words svg, vector, cut file, cricut, silhouette must not appear anywhere. " + (f"This is a BUNDLE of {files['bundle']['count']} designs: the title must say bundle and give the number of designs; never describe it as one design." if is_bundle(files) else "This is ONE design: no bundle, pack, set or collection."),
         }
     return json.dumps(body, indent=2)
 
@@ -297,6 +312,9 @@ FACT_WORDS = ["dpi", "px", "pixel", "pixels", "resolution", "unlimited", "licens
 
 
 def missing_format_words(files: dict) -> list[str]:
+    if is_bundle(files):                                                 # rev12: a bundle may say bundle and zip; format words follow what is inside it
+        b = files["bundle"]
+        return [] if b.get("cut") else ([w for w in FORMAT_WORDS["svg"] if w not in ("svg", "vector", "vectors")] if b.get("svg") else list(FORMAT_WORDS["svg"]))
     words = []
     if not files.get("svg"):
         words += FORMAT_WORDS["svg"]
@@ -319,6 +337,8 @@ def mentions(text: str, words: list[str]) -> list[str]:
 
 def sell_keyword(keyword: str, files: dict) -> str:
     """The search phrase for THIS listing: formats not in the folder are swapped for the one that is."""
+    if is_bundle(files):                                                 # rev12: a bundle is sold under its bundle keyword as it is
+        return " ".join(keyword.split())
     k = keyword
     if not files.get("svg"):
         have = "png" if (files.get("print_png") or files.get("transparent_png")) else ""
@@ -336,6 +356,10 @@ CUT_PHRASE = re.compile(r"(?i)(?:\b(?:for|with|on|and|or|your)\s+)?(?:a\s+)?\b(?
 
 def sanitize_copy(text: str, files: dict) -> str:
     """Deterministic cleanup for formats not in the folder. svg -> png when png exists; cut-file phrases removed."""
+    if is_bundle(files):                                                 # rev12: clean by what the bundle holds
+        b = files["bundle"]
+        if b.get("cut"): return text
+        files = {"svg": "x", "svg_kind": "print", "print_png": "x"} if b.get("svg") else {"print_png": "x"}
     if files.get("svg") and not is_print_svg(files):                     # rev10: a print SVG still loses cut-file phrases
         return text
     have_png = bool(files.get("print_png") or files.get("transparent_png"))
@@ -497,9 +521,9 @@ def write_listing(c: dict, reasoning_budget, log, entries, v: dict | None = None
             if added:
                 log(f"    keyword tags added: {added}")
             bad_words = missing_format_words(files_)
-            if mentions(L.title, bad_words) or PACK_RE.search(L.title):
-                L.title = drop_pack_words(sanitize_copy(L.title, files_))[:TITLE_MAX]; log(f"    title sanitized -> {L.title}")
-            L.materials = [m for m in (sanitize_copy(m, files_) for m in L.materials) if m.strip() and not mentions(m, PACK_WORDS + DELIVERY_WORDS)] or ["digital file"]
+            if mentions(L.title, bad_words) or (PACK_RE.search(L.title) and not is_bundle(files_)):
+                L.title = (sanitize_copy(L.title, files_) if is_bundle(files_) else drop_pack_words(sanitize_copy(L.title, files_)))[:TITLE_MAX]; log(f"    title sanitized -> {L.title}")
+            L.materials = [m for m in (sanitize_copy(m, files_) for m in L.materials) if m.strip() and not mentions(m, [] if is_bundle(files_) else PACK_WORDS + DELIVERY_WORDS)] or ["digital file"]
             if mentions(L.description, bad_words + FACT_WORDS):
                 new = rewrite_description(L.description, mentions(L.description, bad_words + FACT_WORDS), files_, reasoning_budget, log)
                 if new:
@@ -511,6 +535,10 @@ def write_listing(c: dict, reasoning_budget, log, entries, v: dict | None = None
                 last_err = (f"The title, description or materials mention {fv}, but those formats are NOT included. "
                             f"Remove every one of these words: {missing_format_words(v.get('files') or {})}. Only these are included: {formats_of(v.get('files') or {})}")
                 log(f"    attempt {attempt} format check failed in title/description: {fv}")
+                continue
+            if is_bundle(files_) and not mentions(L.title, ["bundle"]):          # rev12
+                last_err = f"This is a bundle of {files_['bundle']['count']} designs: the title must say bundle and the number of designs."
+                log(f"    attempt {attempt} title does not say bundle: {L.title[:60]}")
                 continue
             if c.get("digital", True) and not mentions(L.title, ["png", "svg"]):
                 last_err = "The title must name the format the buyer gets, and must not call the product a tee, shirt or print."

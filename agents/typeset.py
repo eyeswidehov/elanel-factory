@@ -23,6 +23,8 @@ Steps (each its own command, so the two models never run together):
                                                                 lines) and <stem>-cut-1color.svg (one welded shape), plus cut-sheet.jpg
   python3 agents/typeset.py queue  [--all] [--dry-run]          CPU only: each built design becomes a card in BENCH under an approved digital
                                                                 keyword of its niche, with its finished files attached (nothing goes to Etsy)
+  python3 agents/typeset.py bundle [--niche christmas] [--theme x] [--dry-run]   CPU only: approved designs -> bundles (zip file(s) and a collage),
+                                                                each a BENCH card under the niche's bundle keyword (nothing goes to Etsy)
   python3 agents/typeset.py check  [--niche christmas]          read-only: every line fits its slot and every font has its letters
 Words: main phrases come from seeds/phrases/<niche>-phrases.txt (typeset splits them) and from the [main] lines of Hov's word file
   seeds/typeset/<niche>.txt (split marked " / "). With a word file, a design's two small lines come from ONE [support: theme] group in it.
@@ -1008,7 +1010,7 @@ def cmd_queue(args):
     fp = queue / "04-files.json"; files = json.loads(fp.read_text()) if fp.exists() else {"generated": None, "files": []}
     load = {}
     for c in json.loads((queue / "03-designs.json").read_text())["designs"]:
-        load[c["concept_id"]] = sum(1 for v in c.get("variants", []) if v.get("made_by") == "typeset")
+        load[c["concept_id"]] = sum(1 for v in c.get("variants", []) if v.get("made_by") == "typeset" and not (v.get("files") or {}).get("bundle"))
     days = sorted(q for q in OUT.glob("*") if (q / "specs.json").exists())
     days = days if args.all else days[-1:]
     log(f"[{datetime.now():%Y-%m-%d %H:%M}] TYPESET queue: {len(days)} batch(es){' (DRY RUN)' if args.dry_run else ''}")
@@ -1066,6 +1068,131 @@ def cmd_queue(args):
     log(f"done: {ok} ready, 0 failed, {held} held, {already} already queued, {unbuilt} never built -> BENCH /designs")
 
 
+# ---------------------------------------------------------------- bundle: approved designs sold together
+BUNDLE_ZIP_MAX = 19 * 1024 * 1024     # Etsy: 20 MB per digital file and 5 files per listing; .zip is accepted and loose .svg is not on the
+BUNDLE_ZIPS_MAX = 5                   # accepted list (help.etsy.com/hc/en-us/articles/115015628347, read 2026-11-06)
+
+
+def bundle_concept(niche, has_svg, concepts):
+    """The approved digital bundle keyword of the niche: a plain one ("christmas png bundle"), svg-named when the bundle has SVGs."""
+    nw = set(re.findall(r"[a-z0-9']+", niche.lower())); best = None
+    for c in concepts:
+        toks = re.findall(r"[a-z0-9']+", (c.get("keyword") or "").lower())
+        if c.get("niche") != niche or c.get("status") not in ("approved", "hov_star") or c.get("digital") is not True or "bundle" not in toks: continue
+        if [t for t in toks if t not in GENERIC and t not in nw and t != "bundle"]: continue     # "clipart bundle" is for picture sets
+        key = (("svg" in toks) == has_svg, float(c.get("opportunity") or 0))
+        if best is None or key > best[0]: best = (key, c)
+    return best[1] if best else None
+
+
+def cmd_bundle(args):
+    """Approved typeset designs -> bundles, each one BENCH card for Hov to approve. A bundle is zip file(s) with every design in its own
+    folder (flat designs: PNG, SVG and two cut files; illustrated designs: PNG), plus a collage for the listing photo.
+    Bundles made: every approved flat design of the niche (--min-all or more), and every theme with --min or more approved designs.
+    A group gets a new bundle only when it has none yet, or has grown by --grow designs since its last one. Nothing goes to Etsy here."""
+    import shutil, zipfile
+    from PIL import Image, ImageDraw, ImageFont
+    from queuefile import DesignsWriter, write_json_atomic
+    log = logger()
+    queue, out = ROOT / "queue", ROOT / "out"
+    concepts = json.loads((queue / "01-concepts.json").read_text())["queue"]
+    designs = json.loads((queue / "03-designs.json").read_text())["designs"]
+    mine = [(d, v) for d in designs if d.get("niche") == args.niche for v in d.get("variants", []) if v.get("made_by") == "typeset"]
+    singles = [(d, v) for d, v in mine if v.get("status") == "approved" and not (v.get("files") or {}).get("bundle")]
+    old = [v for d, v in mine if (v.get("files") or {}).get("bundle")]
+    groups = {}
+    flat = [x for x in singles if x[1]["files"].get("cut_svg")]
+    if len(flat) >= args.min_all: groups["all"] = flat
+    by = {}
+    for x in singles: by.setdefault((x[1].get("typeset") or {}).get("theme") or "", []).append(x)
+    groups.update({th: xs for th, xs in by.items() if th and len(xs) >= args.min})
+    if args.theme: groups = {k: v for k, v in groups.items() if k == args.theme}
+    log(f"[{datetime.now():%Y-%m-%d %H:%M}] TYPESET bundle: niche {args.niche}, {len(singles)} approved design(s), {len(groups)} group(s) large enough{' (DRY RUN)' if args.dry_run else ''}")
+    fp = queue / "04-files.json"; files = json.loads(fp.read_text()) if fp.exists() else {"generated": None, "files": []}
+    w = DesignsWriter(queue / "03-designs.json"); ok = held = same = 0; new_files = []
+    for group, xs in groups.items():
+        xs = sorted(xs, key=lambda x: x[1]["variant_id"]); n = len(xs)
+        last = max((len(v["files"]["bundle"]["members"]) for v in old if (v.get("typeset") or {}).get("group") == group), default=0)
+        if last and n < last + args.grow:
+            same += 1; log(f"  {group}: {n} designs, already bundled at {last} (a new bundle at {last + args.grow})"); continue
+        k = sum(1 for _, v in xs if v["files"].get("cut_svg"))
+        c = bundle_concept(args.niche, bool(k), concepts)
+        if not c:
+            held += 1; log(f"  {group}: HELD, niche {args.niche} has no approved digital bundle keyword"); continue
+        cid = c["concept_id"]; bid = f"{slug(args.niche)}-{slug(group)}-{n}-designs-{datetime.now():%Y-%m-%d}"; vid = f"{cid}-typeset-bundle-{bid}"
+        label = args.niche.replace("-", " ").title() if group == "all" else group.title()
+        log(f"  {group}: {n} designs ({k} with SVG and cut files) -> '{c['keyword']}'  [{bid}]")
+        if args.dry_run: ok += 1; continue
+        ddir, fdir = out / "designs" / cid, out / "files" / cid / vid
+        ddir.mkdir(parents=True, exist_ok=True); fdir.mkdir(parents=True, exist_ok=True)
+        entries = []                                                          # one folder per design inside the zip
+        for i, (d, v) in enumerate(xs, 1):
+            f = v["files"]; base = f"{i:02d}-{slug(v['text'])}-{v['typeset']['template']}"
+            kinds = [("print_png", ".png")] + ([("svg", ".svg"), ("cut_svg", "-cut-file.svg"), ("cut_1color_svg", "-cut-file-1-color.svg")] if f.get("cut_svg") else [])
+            entries.append([(out / f[key], f"{base}/{base}{tail}") for key, tail in kinds if f.get(key)])
+        packs, cur, size = [], [], 0
+        for e in entries:
+            sz = sum(q.stat().st_size for q, _ in e)
+            if cur and size + sz > BUNDLE_ZIP_MAX: packs.append(cur); cur, size = [], 0
+            cur += e; size += sz
+        if cur: packs.append(cur)
+        zips = []
+        for i, pack in enumerate(packs, 1):
+            zname = f"{slug(args.niche)}-{'' if group == 'all' else slug(group) + '-'}bundle-{n}-designs"     # the name the buyer downloads
+            z = fdir / (f"{zname}.zip" if len(packs) == 1 else f"{zname}-part-{i}-of-{len(packs)}.zip")
+            with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
+                for q, arc in pack: zf.write(q, arc)
+            zips.append(z)
+        if len(zips) > BUNDLE_ZIPS_MAX or any(z.stat().st_size > 20 * 1024 * 1024 for z in zips):
+            held += 1; log(f"    HELD: {len(zips)} zip(s), largest {max(z.stat().st_size for z in zips) / 1048576:.1f} MB: over Etsy's 5 files of 20 MB"); continue
+        # the collage: a banner and every design, on a transparent ground (HERALD sets it on white and on charcoal)
+        S, band = 3000, 560
+        col = PALETTES["classic"] if args.niche == "christmas" else PALETTES["gingerbread"]
+        canvas = Image.new("RGBA", (S, S), (0, 0, 0, 0)); dr = ImageDraw.Draw(canvas)
+        dr.rectangle((0, 0, S, band), fill=(*rgb(col["pop"]), 255))
+        head = f"{n} {label.upper()} DESIGNS"; sub = "  ·  ".join((["SVG", "CUT FILES"] if k else []) + ["PNG", "BUNDLE"])
+        size_ = 250
+        while size_ > 90 and dr.textlength(head, font=ImageFont.truetype(str(FONT_DIR / "alfaslabone/AlfaSlabOne-Regular.ttf"), size_)) > S - 240: size_ -= 10
+        f1 = ImageFont.truetype(str(FONT_DIR / "alfaslabone/AlfaSlabOne-Regular.ttf"), size_); f2 = ImageFont.truetype(str(FONT_DIR / "zillaslab/ZillaSlab-Medium.ttf"), 110)
+        dr.text((S / 2, 215), head, font=f1, fill=(*rgb(col["paper"]), 255), anchor="mm"); dr.text((S / 2, 430), sub, font=f2, fill=(*rgb(col["paper"]), 255), anchor="mm")
+        cols = math.ceil(math.sqrt(n)); rows = math.ceil(n / cols); cw, ch = (S - 80) / cols, (S - band - 80) / rows
+        for i, (d, v) in enumerate(xs):
+            with Image.open(out / v["files"]["print_png"]) as im:
+                im = im.convert("RGBA"); im.thumbnail((int(cw - 50), int(ch - 50)), Image.LANCZOS)
+            x0 = 40 + (i % cols) * cw + (cw - im.width) / 2; y0 = band + 40 + (i // cols) * ch + (ch - im.height) / 2
+            canvas.alpha_composite(im, (int(x0), int(y0)))
+        canvas.save(fdir / "bundle-3000.png")
+        white = Image.new("RGB", (S, S), "white"); white.paste(canvas, mask=canvas.split()[3]); white.thumbnail((1400, 1400))
+        white.save(fdir / "preview.jpg", quality=90); card = ddir / f"typeset-bundle-{bid}.jpg"; shutil.copy2(fdir / "preview.jpg", card)
+        z = len(zips); rel = lambda q: str(q.relative_to(out))
+        lines = [f"{z} ZIP file{'s' if z > 1 else ''} with {n} designs, each in its own folder",
+                 "Every design as a PNG with a transparent background, 3600 px wide (12 in at 300 DPI)"]
+        if k == n: lines.append("Every design also as an SVG vector file, an SVG cut file layered by color and an SVG cut file in one color")
+        elif k: lines.append(f"{k} of the {n} designs also as an SVG vector file and two SVG cut files (layered by color, and one color)")
+        texts = list(dict.fromkeys(v["text"] for _, v in xs)); now = datetime.now().isoformat(timespec="seconds")
+        vfiles = {"bundle": {"count": n, "zips": [rel(q) for q in zips], "members": [v["variant_id"] for _, v in xs], "lines": lines, "svg": bool(k), "cut": k == n,
+                             "formats": (["SVG (vector and cut files, layered by color)"] if k else []) + ["PNG 3600px transparent background, 300 DPI print size"],
+                             "previews": [v["files"]["preview"] for _, v in xs if v["files"].get("preview")][:8]},
+                  "print_png": rel(fdir / "bundle-3000.png"), "print_px": S, "preview": rel(fdir / "preview.jpg"), "svg_kind": "typeset" if k == n else "print"}
+        variant = {"variant_id": vid, "name": "typeset-bundle", "style": f"bundle of {n} typeset designs", "style_id": "typeset_bundle", "text_source": "typeset",
+                   "text": f"{label} bundle, {n} designs", "lines": texts, "finish": "typeset",
+                   "brief_prompt": f"A bundle of {n} {args.niche.replace('-', ' ')} designs set in lettering with small pictures. The designs read: " + "; ".join(texts) + ".",
+                   "aspect": "square", "width": S, "height": S, "file": str(card.relative_to(out)), "rendered_at": now, "status": "pending_lens", "made_by": "typeset",
+                   "typeset": {"bundle": True, "group": group, "template": "bundle", "palette": "", "theme": "" if group == "all" else group},
+                   "lens": {"score": 100, "gates": {"text": "pass", "print": "pass"}, "flags": [], "ocr": [], "by": "typeset: a bundle of approved designs", "checked_at": now},
+                   "files": vfiles}
+        w.append(cid, variant, meta={"keyword": c["keyword"], "niche": c.get("niche", args.niche), "digital": c.get("digital")})
+        new_files.append({**vfiles, "finish": "typeset", "status": "ready", "made_at": now, "made_by": "typeset", "concept_id": cid, "variant_id": vid,
+                          "keyword": c["keyword"], "niche": c.get("niche", args.niche), "digital": c.get("digital")})
+        log(f"    {z} zip(s): {', '.join(f'{q.stat().st_size / 1048576:.1f} MB' for q in zips)}; collage and BENCH card written"); ok += 1
+    if not args.dry_run and new_files:
+        st = w.flush(); have = {f["variant_id"] for f in new_files}
+        files["files"] = [f for f in files["files"] if f.get("variant_id") not in have] + new_files
+        files["generated"] = datetime.now().isoformat(timespec="minutes"); write_json_atomic(fp, files)
+        log(f"  queue/03-designs.json: {st['appended']} bundle card(s) added; queue/04-files.json: {len(new_files)} record(s)")
+    log(f"done: {ok} ready, 0 failed, {held} held, {same} already bundled -> BENCH /designs")
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1076,9 +1203,12 @@ def main():
     b.add_argument("--art", default="", choices=["", *ART_STYLES], help="draw every picture in this art style (a flat layout then gets no cut files)")
     sub.add_parser("icons"); sub.add_parser("build"); sub.add_parser("cut")
     q = sub.add_parser("queue"); q.add_argument("--all", action="store_true", help="every batch, not only the newest"); q.add_argument("--dry-run", action="store_true")
+    u = sub.add_parser("bundle"); u.add_argument("--niche", default="christmas"); u.add_argument("--theme", default="", help="only this group (a theme, or all)")
+    u.add_argument("--min", type=int, default=4, help="approved designs a theme needs for a bundle"); u.add_argument("--min-all", type=int, default=8, help="approved flat designs the niche needs for its whole bundle")
+    u.add_argument("--grow", type=int, default=5, help="new designs a group needs before it gets another bundle"); u.add_argument("--dry-run", action="store_true")
     c = sub.add_parser("check"); c.add_argument("--niche", default="christmas")
     args = ap.parse_args()
-    {"brief": cmd_brief, "icons": cmd_icons, "build": cmd_build, "check": cmd_check, "cut": cmd_cut, "queue": cmd_queue}[args.cmd](args)
+    {"brief": cmd_brief, "icons": cmd_icons, "build": cmd_build, "check": cmd_check, "cut": cmd_cut, "queue": cmd_queue, "bundle": cmd_bundle}[args.cmd](args)
 
 
 if __name__ == "__main__":

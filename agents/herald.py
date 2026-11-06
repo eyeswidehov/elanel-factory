@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """
-herald-rev16-2026-11-06.py
+herald-rev17-2026-11-06.py
 Elanel Agent Factory — HERALD (Agent 7: publish + watch)
 Created: 2026-10-22 03:05 PDT  (rev1)
+rev17 2026-11-06 PST — zips. Etsy takes 5 digital files of 20 MB and .zip, but no loose .svg (help page 115015628347, read 2026-11-06).
+  A listing's SVG files (svg, cut_svg, cut_1color_svg) are zipped when the draft is made, with a copy of the PNG; the PNG is also
+  uploaded loose. A TYPESET bundle uploads its zip file(s) only, and adds up to 8 of its designs as extra listing photos.
 rev16 2026-11-06 PST — a TYPESET design's two cut files (cut_svg, cut_1color_svg) are uploaded with its SVG and PNG.
 rev15 2026-11-03 PST — buyer file names: the title's first phrase, ending before the first format word, cut between words.
 rev14 2026-11-03 PST — publish --variant <variant_id> drafts one chosen listing; every other publish check still applies.
@@ -425,6 +428,8 @@ def listing_images(files: dict, slug: str) -> list[tuple[str, Path]]:
         canvas = Image.new("RGB", (IMG_PX, IMG_PX), bg)
         canvas.paste(art, ((IMG_PX - art.width) // 2, (IMG_PX - art.height) // 2), art)
         p = outdir / f"{name}.jpg"; canvas.save(p, quality=90); shots.append((name.replace("-", " "), p))
+    for i, rel in enumerate(((files.get("bundle") or {}).get("previews") or [])[:8], start=1):   # rev17: a bundle also shows some of its designs
+        shots.append((f"design {i}", OUT / rel))
     return shots
 
 
@@ -537,6 +542,17 @@ def do_publish(limit: int | None, variant: str | None = None):
     print(f"done — {len(todo) - skipped - failed - late} draft(s) complete, {skipped} skipped (physical), {len(held) + late} held (design not approved), {failed} failed. Shop Manager > Listings > Drafts. Nothing was activated.{stale_note}")
 
 
+def svg_zip(files: dict, fname: str, variant_id: str) -> Path:
+    """rev17: one zip with the listing's SVG files and a copy of its PNG, built when the draft is made (Etsy takes no loose .svg)."""
+    import zipfile
+    out = OUT / "listing-files" / variant_id; out.mkdir(parents=True, exist_ok=True)
+    z = out / f"{fname}.zip"
+    with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
+        for key, tail in (("svg", ".svg"), ("cut_svg", "-cut-file.svg"), ("cut_1color_svg", "-cut-file-1-color.svg"), ("print_png", f"-{files.get('print_px')}px.png")):
+            if files.get(key): zf.write(OUT / files[key], f"{fname}{tail}")
+    return z
+
+
 def publish_one(c, shop_id, L, price, files, slug, rec, pub, by_variant, save):
     if True:
         if True:
@@ -565,15 +581,15 @@ def publish_one(c, shop_id, L, price, files, slug, rec, pub, by_variant, save):
             fname = file_slug(L["title"])
             if not L.get("digital", True):
                 uploads = []                                  # physical: no digital files on the listing
-            elif files.get("svg"):
-                uploads.append((OUT / files["svg"], etsy_filename(fname, ".svg")))
-            if L.get("digital", True) and files.get("print_png"):
+            elif files.get("bundle"):                                             # rev17: a bundle is its zip file(s), nothing else
+                zs = files["bundle"]["zips"]
+                uploads = [(OUT / z, Path(z).name) for z in zs]                   # typeset names them for the buyer: christmas-bundle-21-designs.zip
+            elif any(files.get(k) for k in ("svg", "cut_svg", "cut_1color_svg")):   # rev17: the SVG files travel in one zip
+                uploads.append((svg_zip(files, fname, L["variant_id"]), etsy_filename(fname, ".zip")))
+            if L.get("digital", True) and files.get("print_png") and not files.get("bundle"):
                 uploads.append((OUT / files["print_png"], etsy_filename(fname, f"-{files.get('print_px')}px.png")))
-            if L.get("digital", True) and files.get("transparent_png"):
+            if L.get("digital", True) and files.get("transparent_png") and not files.get("bundle"):
                 uploads.append((OUT / files["transparent_png"], etsy_filename(fname, "-transparent.png")))
-            for key, tail in (("cut_svg", "-cut-file.svg"), ("cut_1color_svg", "-cut-file-1-color.svg")):   # rev16: typeset designs
-                if L.get("digital", True) and files.get(key):
-                    uploads.append((OUT / files[key], etsy_filename(fname, tail)))
             have_files = {f["name"] for f in rec.get("files", [])}
             rank = len(rec.get("files", [])) + 1
             for path, name in uploads:
