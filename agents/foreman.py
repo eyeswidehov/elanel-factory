@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """
-foreman-rev5-2026-11-03.py
+foreman-rev6-2026-11-06.py
 Elanel Agent Factory — FOREMAN (the supervisor)
 Created: 2026-10-24 05:10 PDT  (rev1)
+rev6 2026-11-06 PST — render-time and reload alarm. After the image window FOREMAN reads ComfyUI's journal for that window: images,
+  median and slowest seconds, image-model loads. Median over RENDER_ALARM_S (150 s, Hov 2026-11-03) or more than one load of the image
+  model -> "Needs you". One line per night in out/status/render-nights.jsonl; the report shows the last 7. `render-check` runs it by hand.
 rev5 2026-11-03 PST — step status from the counts in the "done" line, not only the exit code (new status PARTIAL). selfcheck first: a failure
   stops the cycle and the report says why. laser_log after every SCOUT run. briefs_unrendered counts only what FORGE rev16 will render.
   Render cap 15 -> 5 concepts (40 images, about 80 min at 118 s).
@@ -121,6 +124,8 @@ def load_env():
 load_env()
 STATE = OUT / "foreman-state.json"
 SCOUT_EVERY_DAYS = 7
+RENDER_ALARM_S = 150       # rev6: median render seconds over this -> "Needs you" (Hov 2026-11-03)
+RENDER_NIGHTS = OUT / "status" / "render-nights.jsonl"   # rev6: one line per image window
 RENDER_LIMIT = 5           # rev5: concepts per cycle; 4 variants x 2 seeds x ~118 s ≈ 80 min. Was 15 (Hov, 2026-10-31), about 4 h
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "http://localhost:8080/v1")
 COMFY_URL = os.environ.get("COMFY_URL", "http://localhost:8188").rstrip("/")
@@ -169,6 +174,29 @@ def step_status(name, returncode, out):
     return "PARTIAL" if good and int(good.group(1)) else "FAILED"
 
 
+def render_check(since: datetime, until: datetime) -> dict:
+    """rev6: render times and model loads for one image window, from ComfyUI's journal. A healthy window loads the image model once
+    (or not at all if it was already resident); more than one load is the per-image reload found 2026-11-06."""
+    import statistics
+    r = subprocess.run(["journalctl", "--user", "-u", "comfyui", "--since", f"{since:%Y-%m-%d %H:%M:%S}", "--until", f"{until:%Y-%m-%d %H:%M:%S}",
+                        "-o", "cat", "--no-pager"], capture_output=True, text=True)
+    text = re.sub(r"\x1b\[[0-9;]*m", "", r.stdout)
+    secs = [float(x) for x in re.findall(r"Prompt executed in ([\d.]+) seconds", text)]
+    loads = re.findall(r"Requested to load (\w+)", text)
+    rc = {"factory": "elanel-etsy", "since": f"{since:%Y-%m-%d %H:%M:%S}", "until": f"{until:%Y-%m-%d %H:%M:%S}", "images": len(secs),
+          "median_s": round(statistics.median(secs), 1) if secs else None, "slowest_s": round(max(secs), 1) if secs else None,
+          "total_min": round(sum(secs) / 60, 1), "image_model_loads": loads.count("QwenImage"),
+          "text_model_loads": loads.count("QwenImageTEModel_"), "alarms": []}
+    if r.returncode != 0:
+        rc["alarms"].append(f"could not read the ComfyUI journal: {r.stderr.strip()[:160]}")
+    if secs and rc["median_s"] > RENDER_ALARM_S:
+        rc["alarms"].append(f"median render {rc['median_s']:.0f} s is over {RENDER_ALARM_S} s (slowest {rc['slowest_s']:.0f} s)")
+    if rc["image_model_loads"] > 1:
+        rc["alarms"].append(f"the image model loaded {rc['image_model_loads']} times for {len(secs)} images (should be once): the per-image reload is back; "
+                            "check the --cache-classic flag in comfyui.service and whether ComfyUI was updated")
+    return rc
+
+
 class Cycle:
     def __init__(self, dry):
         self.dry = dry
@@ -176,6 +204,7 @@ class Cycle:
         self.started = datetime.now()
         self.lines = []          # report lines
         self.steps = []          # (name, status, seconds, summary)
+        self.render_window = None   # rev6: when forge render started; the report checks ComfyUI's journal from here
         self.logf = open(OUT / f"foreman-{self.started:%Y-%m-%d}.log", "a")
 
     def log(self, s):
@@ -333,6 +362,7 @@ def cmd_run(args):
         elif not want_render:
             log("\n  nothing to render; image window not opened")
         elif cy.image_window():
+            cy.render_window = datetime.now()                                                               # rev6
             cy.agent("forge", "render", "--limit", str(args.render_limit), needs="comfy", summary_tail=2)   # rev3: cap per cycle
             cy.close_image_window()
         else:
@@ -388,7 +418,18 @@ def _report(self, before, after, args, interrupted=None):
         L += [f"- {c['name']}: {c['detail']}" for c in s["checks"] if not c["ok"]]
         L += [f"- note: {n}" for n in s["notes"]]
         L.append("")
+    rc = None
+    if self.render_window and not self.dry:                     # rev6: also runs for an interrupted cycle
+        try:
+            rc = render_check(self.render_window, datetime.now())
+            RENDER_NIGHTS.parent.mkdir(parents=True, exist_ok=True)
+            with RENDER_NIGHTS.open("a") as f:
+                f.write(json.dumps(rc) + "\n")
+        except Exception as e:
+            rc = {"alarms": [f"render check failed: {type(e).__name__}: {str(e)[:160]}"]}
     L.append("## Needs you")
+    for a in (rc or {}).get("alarms", []):
+        L.append(f"- **RENDER ALARM:** {a}")
     L.append(f"- **{after['concepts_pending']} concepts** to approve on BENCH ({after['concepts_flagged_pending']} carry a TM flag)")
     L.append(f"- **{after['designs_pending']} designs** to judge ({after['lens_fail']} failed a LENS gate; those sort last)")
     L.append(f"- **{after['drafts_on_etsy']} drafts** on Etsy (Shop Manager → Drafts); nothing was activated")
@@ -402,6 +443,15 @@ def _report(self, before, after, args, interrupted=None):
         mark = {"ok": "✓", "PARTIAL": "!", "FAILED": "✗", "skipped": "–", "dry": "·"}.get(status, "?")
         L.append(f"- {mark} `{name}` {status} {secs}s" + (f": {tail}" if tail else ""))
     L.append("")
+    if RENDER_NIGHTS.exists():                                    # rev6
+        nights = [json.loads(x) for x in RENDER_NIGHTS.read_text().splitlines() if x.strip()][-7:]
+        L.append("## Render times (last 7 image windows)")
+        L.append("| started | images | median s | slowest s | image-model loads | alarm |")
+        L.append("|---|---|---|---|---|---|")
+        for n in nights:
+            L.append(f"| {n.get('since', '?')[:16]} | {n.get('images', 0)} | {n.get('median_s') or '-'} | {n.get('slowest_s') or '-'} | "
+                     f"{n.get('image_model_loads', '?')} | {'YES' if n.get('alarms') else ''} |")
+        L.append("")
     L.append("## Pipeline")
     keys = [("concepts_approved", "approved concepts"), ("briefs_unrendered", "briefs waiting to render"), ("designs_fix", "fixes pending"),
             ("designs_approved_no_files", "approved designs without files"), ("listings_ready", "listings ready to draft")]
@@ -409,7 +459,7 @@ def _report(self, before, after, args, interrupted=None):
         L.append(f"- {label}: {before[k]} → {after[k]}")
     text = "\n".join(L)
     p = REPORTS / f"foreman-{self.started:%Y-%m-%d-%H%M}.md"
-    p.write_text(text + f"\n\n_generated {datetime.now():%Y-%m-%d %H:%M} PDT by FOREMAN rev5_\n")
+    p.write_text(text + f"\n\n_generated {datetime.now():%Y-%m-%d %H:%M} PDT by FOREMAN rev6_\n")
     (REPORTS / "latest.md").write_text(p.read_text())
     self.log("\n" + text)
     self.log(f"\nreport: {p}")
@@ -426,8 +476,13 @@ def main():
     r.add_argument("--render-limit", type=int, default=RENDER_LIMIT, help=f"concepts rendered per cycle (default {RENDER_LIMIT}; fixes are extra)")
     r.add_argument("--no-publish", action="store_true"); r.add_argument("--dry-run", action="store_true")
     sub.add_parser("status")
+    k = sub.add_parser("render-check", help="rev6: render times and model loads for a past window, from ComfyUI's journal")
+    k.add_argument("--since", required=True, help='"YYYY-MM-DD HH:MM"'); k.add_argument("--until", default=None, help='"YYYY-MM-DD HH:MM" (default now)')
     args = ap.parse_args()
     OUT.mkdir(exist_ok=True)
+    if args.cmd == "render-check":
+        rc = render_check(datetime.fromisoformat(args.since), datetime.fromisoformat(args.until) if args.until else datetime.now())
+        print(json.dumps(rc, indent=1)); sys.exit(1 if rc["alarms"] else 0)
     cmd_status() if args.cmd == "status" else cmd_run(args)
 
 
