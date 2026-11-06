@@ -1140,7 +1140,7 @@ def cmd_queue(args):
     for c in json.loads((queue / "03-designs.json").read_text())["designs"]:
         load[c["concept_id"]] = sum(1 for v in c.get("variants", []) if v.get("made_by") == "typeset" and not (v.get("files") or {}).get("bundle"))
     days = sorted(q for q in OUT.glob("*") if (q / "specs.json").exists())
-    days = days if args.all else days[-1:]
+    days = days if args.all else [latest()]                                 # rev3c: --batch picks one; else the newest
     log(f"[{datetime.now():%Y-%m-%d %H:%M}] TYPESET queue: {len(days)} batch(es){' (DRY RUN)' if args.dry_run else ''}")
     w = DesignsWriter(queue / "03-designs.json"); ok = held = already = unbuilt = 0; new_files = []
     for day in days:
@@ -1331,7 +1331,7 @@ def main():
     b.add_argument("--art", default="", help="draw the pictures in this art style, or alternate several: a,b (typeset's own or a prompts/styles.yaml id; a flat layout then gets no cut files)")   # rev3b
     for name in ("icons", "build", "cut"):
         sub.add_parser(name).add_argument("--batch", default="", help="this batch folder under out/typeset (default: the newest)")   # rev3c
-    q = sub.add_parser("queue"); q.add_argument("--all", action="store_true", help="every batch, not only the newest"); q.add_argument("--dry-run", action="store_true")
+    q = sub.add_parser("queue"); q.add_argument("--batch", default="", help="this batch folder under out/typeset (default: the newest)"); q.add_argument("--all", action="store_true", help="every batch, not only the newest"); q.add_argument("--dry-run", action="store_true")
     u = sub.add_parser("bundle"); u.add_argument("--niche", default="christmas"); u.add_argument("--theme", default="", help="only this group (a theme, or all)")
     u.add_argument("--min", type=int, default=4, help="approved designs a theme needs for a bundle"); u.add_argument("--min-all", type=int, default=8, help="approved flat designs the niche needs for its whole bundle")
     u.add_argument("--grow", type=int, default=5, help="new designs a group needs before it gets another bundle"); u.add_argument("--dry-run", action="store_true")
