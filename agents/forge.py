@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-forge-rev20-2026-11-06.py
+forge-rev21-2026-11-06.py
 Elanel Agent Factory — FORGE (Agent 3: design)
 Created: 2026-10-22 23:25 PDT  (rev1)
+rev21 2026-11-06 PST — a design made by TYPESET is never a FORGE fix: marking one Fix in BENCH leaves it for typeset (FOREMAN lists it).
 rev20 2026-11-06 PST — cut files off (Hov): FORGE_CUT_FILES=on brings rev19 back. Off: cricut/silhouette/laser/dxf/cut-file keywords are
   held, plain svg keywords get the rich look (STUDIO rev8 makes a print SVG), waiting flat briefs are held and re-briefed, and the
   needs_svg / wrong_finish Fix chips reseed instead of re-rendering flat.
@@ -675,7 +676,7 @@ def pending_fixes(designs):
     out = []
     for c in designs.get("designs", []):
         for v in c.get("variants", []):
-            if v.get("status") == "fix" and not v.get("fix_state"):
+            if v.get("status") == "fix" and not v.get("fix_state") and v.get("made_by") != "typeset":   # rev21
                 out.append((c, v))
     return out
 

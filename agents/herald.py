@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-herald-rev15-2026-11-03.py
+herald-rev16-2026-11-06.py
 Elanel Agent Factory — HERALD (Agent 7: publish + watch)
 Created: 2026-10-22 03:05 PDT  (rev1)
+rev16 2026-11-06 PST — a TYPESET design's two cut files (cut_svg, cut_1color_svg) are uploaded with its SVG and PNG.
 rev15 2026-11-03 PST — buyer file names: the title's first phrase, ending before the first format word, cut between words.
 rev14 2026-11-03 PST — publish --variant <variant_id> drafts one chosen listing; every other publish check still applies.
 rev13 2026-11-03 PST — publish holds every listing that isn't digital, whatever the physical settings say. Lift this when the physical line starts.
@@ -570,6 +571,9 @@ def publish_one(c, shop_id, L, price, files, slug, rec, pub, by_variant, save):
                 uploads.append((OUT / files["print_png"], etsy_filename(fname, f"-{files.get('print_px')}px.png")))
             if L.get("digital", True) and files.get("transparent_png"):
                 uploads.append((OUT / files["transparent_png"], etsy_filename(fname, "-transparent.png")))
+            for key, tail in (("cut_svg", "-cut-file.svg"), ("cut_1color_svg", "-cut-file-1-color.svg")):   # rev16: typeset designs
+                if L.get("digital", True) and files.get(key):
+                    uploads.append((OUT / files[key], etsy_filename(fname, tail)))
             have_files = {f["name"] for f in rec.get("files", [])}
             rank = len(rec.get("files", [])) + 1
             for path, name in uploads:

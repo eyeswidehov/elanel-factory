@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """
-foreman-rev6-2026-11-06.py
+foreman-rev7-2026-11-06.py
 Elanel Agent Factory — FOREMAN (the supervisor)
 Created: 2026-10-24 05:10 PDT  (rev1)
+rev7 2026-11-06 PST — TYPESET in the cycle (Hov): `typeset brief` after forge brief (text window), `typeset icons` after forge render
+  (image window; the window also opens when only typeset needs art), then `typeset build`, `cut`, `queue` (CPU). --typeset N designs a
+  night, default TYPESET_PER_NIGHT, 0 = off. One niche a night: the first with a seeds/typeset/<niche>.txt. A typeset design marked Fix
+  is not counted as a FORGE fix and is listed under Needs you.
 rev6 2026-11-06 PST — render-time and reload alarm. After the image window FOREMAN reads ComfyUI's journal for that window: images,
   median and slowest seconds, image-model loads. Median over RENDER_ALARM_S (150 s, Hov 2026-11-03) or more than one load of the image
   model -> "Needs you". One line per night in out/status/render-nights.jsonl; the report shows the last 7. `render-check` runs it by hand.
@@ -126,6 +130,7 @@ STATE = OUT / "foreman-state.json"
 SCOUT_EVERY_DAYS = 7
 RENDER_ALARM_S = 150       # rev6: median render seconds over this -> "Needs you" (Hov 2026-11-03)
 RENDER_NIGHTS = OUT / "status" / "render-nights.jsonl"   # rev6: one line per image window
+TYPESET_PER_NIGHT = 6      # rev7: typeset designs a night (2 per layout); --typeset 0 turns it off
 RENDER_LIMIT = 5           # rev5: concepts per cycle; 4 variants x 2 seeds x ~118 s ≈ 80 min. Was 15 (Hov, 2026-10-31), about 4 h
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "http://localhost:8080/v1")
 COMFY_URL = os.environ.get("COMFY_URL", "http://localhost:8188").rstrip("/")
@@ -257,6 +262,22 @@ class Cycle:
 
 
 # ---------------------------------------------------------------- what is waiting
+def typeset_niche():
+    """rev7: the niche typeset works tonight: the first with a word file, or "" when there is none."""
+    files = sorted((ROOT / "seeds" / "typeset").glob("*.txt"))
+    return files[0].stem if files else ""
+
+
+def typeset_missing() -> int:
+    """rev7: icons and illustrations the newest typeset batch still needs drawn."""
+    try:
+        import typeset
+        specs = json.loads((typeset.latest() / "specs.json").read_text())["designs"]
+        return sum(1 for x in typeset.needed(specs) if not typeset.lib_file(*x).exists())
+    except (Exception, SystemExit):
+        return 0
+
+
 def pending_counts():
     concepts = rj("01-concepts.json", {"queue": []})["queue"]
     briefs = rj("02-briefs.json", {"briefs": []})["briefs"]
@@ -273,7 +294,9 @@ def pending_counts():
         "briefs_unrendered": sum(1 for b in briefs if b.get("status") == "ready" and b.get("briefed_at") not in rendered_briefs
                                  and not not_listable(b, status.get(b.get("concept_id"), ""))),   # rev5: what FORGE rev16 will render
         "designs_pending": sum(1 for v in variants if v.get("status") == "pending_lens"),
-        "designs_fix": sum(1 for v in variants if v.get("status") == "fix" and not (v.get("fix_state") or {}).get("status") in ("rendered", "dormant_prestyle")),   # rev3
+        "designs_fix": sum(1 for v in variants if v.get("status") == "fix" and v.get("made_by") != "typeset"
+                           and not (v.get("fix_state") or {}).get("status") in ("rendered", "dormant_prestyle")),   # rev3; rev7: not typeset's
+        "typeset_fix": sum(1 for v in variants if v.get("status") == "fix" and v.get("made_by") == "typeset"),   # rev7
         "designs_approved_no_files": sum(1 for v in variants if v.get("status") == "approved" and not v.get("files")),
         "listings_ready": sum(1 for l in listings if l.get("status") == "ready" and l.get("variant_id")),
         "listings_parked": sum(1 for l in listings if l.get("status") == "needs_copy"),
@@ -352,11 +375,14 @@ def cmd_run(args):
                 log(f"  scout not due ({why})")
             cy.agent("warden")
             cy.agent("forge", "brief", needs="llama", summary_tail=2)
+            if args.typeset and typeset_niche():                                 # rev7
+                cy.agent("typeset", "brief", "--n", str(args.typeset), "--niche", typeset_niche(), needs="llama")
         else:
             cy.steps.append(("text window", "FAILED", 0, "llama-server never came up"))
         # ---- image window
         mid = pending_counts()
-        want_render = (mid["briefs_unrendered"] + mid["designs_fix"]) > 0
+        art = typeset_missing() if args.typeset and not cy.dry else 0           # rev7
+        want_render = (mid["briefs_unrendered"] + mid["designs_fix"] + art) > 0
         if args.no_render:
             log("\n  render skipped (--no-render)")
         elif not want_render:
@@ -364,12 +390,15 @@ def cmd_run(args):
         elif cy.image_window():
             cy.render_window = datetime.now()                                                               # rev6
             cy.agent("forge", "render", "--limit", str(args.render_limit), needs="comfy", summary_tail=2)   # rev3: cap per cycle
+            if art: cy.agent("typeset", "icons", needs="comfy")                                             # rev7
             cy.close_image_window()
         else:
             cy.steps.append(("image window", "FAILED", 0, "ComfyUI never came up")); cy.text_window()
         # ---- any time
         cy.agent("lens")
         cy.agent("studio", "files")
+        if args.typeset and typeset_niche():                                     # rev7: CPU only; `queue` hands the designs to BENCH
+            cy.agent("typeset", "build"); cy.agent("typeset", "cut"); cy.agent("typeset", "queue")
         if not cy.text_window():                                   # rev4: llama back up (no-op if it never went down)
             cy.steps.append(("scribe", "skipped", 0, "llama-server not reachable after the image window"))
         else:
@@ -435,6 +464,8 @@ def _report(self, before, after, args, interrupted=None):
     L.append(f"- **{after['drafts_on_etsy']} drafts** on Etsy (Shop Manager → Drafts); nothing was activated")
     if after["briefs_unrendered"]:
         L.append(f"- {after['briefs_unrendered']} styled brief(s) still waiting to render (cap {getattr(args, 'render_limit', RENDER_LIMIT)} concepts per night)")
+    if after.get("typeset_fix"):                                                 # rev7
+        L.append(f"- {after['typeset_fix']} typeset design(s) marked Fix: typeset can't act on Fix yet. Reject it, or approve it as it is")
     if after["listings_parked"]:
         L.append(f"- {after['listings_parked']} listings parked (needs_copy): SCRIBE could not write honest copy; see out/scribe log")
     L.append("")
@@ -459,7 +490,7 @@ def _report(self, before, after, args, interrupted=None):
         L.append(f"- {label}: {before[k]} → {after[k]}")
     text = "\n".join(L)
     p = REPORTS / f"foreman-{self.started:%Y-%m-%d-%H%M}.md"
-    p.write_text(text + f"\n\n_generated {datetime.now():%Y-%m-%d %H:%M} PDT by FOREMAN rev6_\n")
+    p.write_text(text + f"\n\n_generated {datetime.now():%Y-%m-%d %H:%M} PDT by FOREMAN rev7_\n")
     (REPORTS / "latest.md").write_text(p.read_text())
     self.log("\n" + text)
     self.log(f"\nreport: {p}")
@@ -475,6 +506,7 @@ def main():
     r.add_argument("--scout", action="store_true"); r.add_argument("--no-render", action="store_true")
     r.add_argument("--render-limit", type=int, default=RENDER_LIMIT, help=f"concepts rendered per cycle (default {RENDER_LIMIT}; fixes are extra)")
     r.add_argument("--no-publish", action="store_true"); r.add_argument("--dry-run", action="store_true")
+    r.add_argument("--typeset", type=int, default=TYPESET_PER_NIGHT, help=f"typeset designs made per cycle (default {TYPESET_PER_NIGHT}; 0 = none)")   # rev7
     sub.add_parser("status")
     k = sub.add_parser("render-check", help="rev6: render times and model loads for a past window, from ComfyUI's journal")
     k.add_argument("--since", required=True, help='"YYYY-MM-DD HH:MM"'); k.add_argument("--until", default=None, help='"YYYY-MM-DD HH:MM" (default now)')

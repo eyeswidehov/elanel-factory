@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-studio-rev8-2026-11-06.py
+studio-rev9-2026-11-06.py
 Elanel Agent Factory — STUDIO (Agent 6: print files, later mockups and video)
 Created: 2026-10-23 07:30 PDT  (rev1 — the "files" step only)
+rev9 2026-11-06 PST — a design made by TYPESET (made_by "typeset") is skipped, also with --redo: its files are final and already attached.
 rev8 2026-11-06 PST — print SVG (Hov: no cut files for now). Every rich design also gets design.svg (svg_kind "print"), traced in
   full color (PRINT_COLORS_MAX) to match the art; fidelity < PRINT_FIDELITY_MIN -> PNG only, reason on the card. Art that is black or
   white gets a 1-color file (pure #000000 / #FFFFFF) only when that is as faithful as the full trace; 1 color never takes precedence.
@@ -313,6 +314,8 @@ def cmd_files(args):
     todo = []
     for c in designs["designs"]:
         for v in c.get("variants", []):
+            if v.get("made_by") == "typeset":                     # rev9: typeset attaches its own finished files
+                continue
             if v.get("status") != "approved" or not v.get("file"):
                 continue
             if args.variant and v["variant_id"] != args.variant:

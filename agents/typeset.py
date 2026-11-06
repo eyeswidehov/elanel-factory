@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """
-typeset-rev1-2026-11-06.py
+typeset-rev2-2026-11-06.py
 Elanel Agent Factory — TYPESET (layout designs: words set in real fonts by code, icons from the icon library)
-Created: 2026-11-06 06:45 PST  (rev1 — a batch tool; not in the nightly cycle, nothing written to queue/)
+Created: 2026-11-06 06:20 PST  (rev1 — a batch tool)
+rev2 2026-11-06 08:49 PST — wired into the factory (Hov): `queue` hands each built design to BENCH under an approved digital keyword of its
+  niche, with its finished files attached (queue/03-designs.json through the lock, queue/04-files.json). FOREMAN rev7 runs brief, icons,
+  build, cut and queue every night. A main phrase is not made twice in the same layout. Also since rev1: cut files, icon lists, the
+  frame and stack layouts, the antique worn finish.
 
 Why (Hov 2026-11-06): the image model cannot be trusted with lettering, and lettering was the top reject reason. Hov's reference
 designs (refs/christmas/) are layouts: a few fonts and small flat icons, arranged. So here the work is split:
@@ -17,6 +21,8 @@ Steps (each its own command, so the two models never run together):
   python3 agents/typeset.py build                               CPU only: <nn>-<slug>.svg (outlined), .png (transparent, 3600 px), sheet.jpg
   python3 agents/typeset.py cut                                 CPU only: <stem>-cut.svg (a layer per color, nothing overlapping, no stroked
                                                                 lines) and <stem>-cut-1color.svg (one welded shape), plus cut-sheet.jpg
+  python3 agents/typeset.py queue  [--all] [--dry-run]          CPU only: each built design becomes a card in BENCH under an approved digital
+                                                                keyword of its niche, with its finished files attached (nothing goes to Etsy)
   python3 agents/typeset.py check  [--niche christmas]          read-only: every line fits its slot and every font has its letters
 Words: main phrases come from seeds/phrases/<niche>-phrases.txt (typeset splits them) and from the [main] lines of Hov's word file
   seeds/typeset/<niche>.txt (split marked " / "). With a word file, a design's two small lines come from ONE [support: theme] group in it.
@@ -59,6 +65,7 @@ PALETTES = {
     "retro":       {"ink": "#1F5F5B", "pop": "#B5382F", "paper": "#FBF1DF"},
     "evergreen":   {"ink": "#1F4D3A", "pop": "#B8862B", "paper": "#FFF9EC"},
     "classic":     {"ink": "#1F5B38", "pop": "#B4302A", "paper": "#FBF1DF"},
+    "blush":       {"ink": "#8A2D4B", "pop": "#E38AA5", "paper": "#FFF4F6"},
 }
 TEMPLATES = {
     "sign":   "part1 is set BIG in tall capitals, part2 in script under it; top is an arch over the icons; bottom is a small line",
@@ -75,7 +82,8 @@ ART_PROMPT = ("A single cute hand-painted illustration of {what}, in a vintage 1
               "Colors: {colors}. The whole object has a clean dark brown outline. One object only, centered, filling about two thirds of the frame, "
               "isolated on a pure white background. No text, no letters, no border, no ground shadow, no other objects.")
 ART_COLORS = {"gingerbread": "caramel, warm brown, cream and a little soft red", "retro": "red, mint green, caramel and cream",
-              "evergreen": "deep green, gold, cream and a little red", "classic": "red, green, cream and black"}
+              "evergreen": "deep green, gold, cream and a little red", "classic": "red, green, cream and black", "blush": "soft pink, rose, cream and a little gold"}
+THEME_PALETTE = {"coquette": "blush", "western": "gingerbread", "cookie tray": "gingerbread", "kitsch mid century": "retro", "nostalgia": "classic"}   # a theme's own color set
 LIGHTS = ["#C8392E", "#E8B92F", "#2E8B57", "#2F7FB8", "#E07B2A"]      # bulb colors on a string of lights
 STACK_LIMITS = (16, 12, 14, 10)                                       # characters per row of the stack layout
 ICON_PROMPT = ("A single flat vector icon of {what}. Exactly two colors: a solid caramel-brown fill with cream-white line details. "
@@ -702,16 +710,23 @@ def cmd_brief(args):
     if not forge.llama_up():
         sys.exit(f"llama-server not reachable at {forge.LLM_BASE_URL}. Start it: systemctl --user start llama-server")
     bank = phrases(args.niche); entries = load_blocklist(BLOCKLIST); support, mains = wordfile(args.niche); four = stacks(args.niche); icons = iconlists(args.niche)
+    if args.themes:                                                      # only these themes' small lines and icons are offered
+        keep = {t.strip().lower() for t in args.themes.split(",")}
+        support = {k: v for k, v in support.items() if k in keep}; icons = {k: v for k, v in icons.items() if k in keep}
     tnames, pnames = ([args.layout] if args.layout else [t for t in TEMPLATES if t not in ("frame", "stack")]), list(PALETTES)
     system = SYSTEM_HEAD + (SYSTEM_THEMED if support else SYSTEM_PLAIN) + (SYSTEM_STACK if "stack" in tnames else "") + SYSTEM_ICONS + (SYSTEM_LISTS if icons else "")
     plan = [{"n": i + 1, "template": tnames[i % len(tnames)], "palette": args.palette or pnames[(i // len(tnames) + i) % len(pnames)]} for i in range(args.n)]
     drawn = sorted(p.stem.replace("-", " ") for p in ICON_DIR.glob("*.png"))
     log(f"[{datetime.now():%Y-%m-%d %H:%M}] TYPESET brief: {args.n} design(s), niche {args.niche}, {len(bank)} phrases, {sum(len(v) for v in support.values())} small lines in {len(support)} theme(s), {len(mains)} fixed splits, {len(drawn)} icons in the library")
+    made = {}                                                            # {layout: main phrases already built in an earlier batch}: not made twice
+    for f in OUT.glob("*/specs.json"):
+        for d in json.loads(f.read_text())["designs"]:
+            if (f.parent / f"{d['n']:02d}-{slug(d['main'])}.svg").exists(): made.setdefault(d["template"], set()).add(" ".join(d["main"].lower().split()))
     done, errors = {}, {}
     for attempt in (1, 2, 3, 4):
         todo = [p for p in plan if p["n"] not in done]
         if not todo: break
-        user = json.dumps({"designs": [{"n": p["n"], "layout": p["template"], "how_it_is_set": TEMPLATES[p["template"]],
+        user = json.dumps({"designs": [{"n": p["n"], "layout": p["template"], "how_it_is_set": TEMPLATES[p["template"]], "main_phrases_already_made_in_this_layout": sorted(made.get(p["template"], ())),
                                         **({"fix_these_errors": errors[p["n"]]} if p["n"] in errors else {})} for p in todo],
                            "main_phrases_already_used": sorted(d["main"] for d in done.values()),
                            **({"SUPPORT": support} if support else {}), **({"MAIN_SPLITS": [f"{x} / {y}" for x, y in mains]} if mains else {}),
@@ -725,14 +740,18 @@ def cmd_brief(args):
             p = next((q for q in todo if q["n"] == x.get("n")), None)
             if not p or p["n"] in done: continue
             errs = check_spec(x, bank, {" ".join(d["main"].lower().split()) for d in done.values()}, entries, support, mains, p["template"], four, icons)
+            if not errs:
+                mainx = " ".join((" ".join(x["lines"]) if p["template"] == "stack" else f"{x['part1']} {x['part2']}").lower().split())
+                if mainx in made.get(p["template"], ()): errs = [f"'{mainx}' was already made in the {p['template']} layout in an earlier batch: choose another main phrase"]
             if errs:
                 errors[p["n"]] = errs; log(f"    design {p['n']} attempt {attempt}: {'; '.join(errs)[:260]}"); continue
             sm = list(dict.fromkeys(str(s).strip().lower() for s in x["small_icons"]))[:5]
             words = ({"lines": [l.strip() for l in x["lines"]], "main": " ".join(l.strip() for l in x["lines"]), "finish": "worn"} if p["template"] == "stack" else
                      {"top": x["top"].strip(), "part1": x["part1"].strip(), "part2": x["part2"].strip(), "bottom": x["bottom"].strip(), "main": f"{x['part1'].strip()} {x['part2'].strip()}"})
-            done[p["n"]] = {**p, "factory": "elanel-etsy", "niche": args.niche, "theme": str(x.get("theme", "")).strip().lower(), **words,
+            theme = " ".join(str(x.get("theme", "")).lower().split())
+            done[p["n"]] = {**p, "palette": args.palette or THEME_PALETTE.get(theme) or p["palette"], "factory": "elanel-etsy", "niche": args.niche, "theme": theme, **words,
                             "hero_icon": x["hero_icon"].strip().lower(), "side_icon": x["side_icon"].strip().lower(), "small_icons": sm}
-            log(f"    {p['n']:2} {p['template']:6} {p['palette']:11} {done[p['n']]['main']!r}  [{done[p['n']]['theme']}]  " + (f"rows={words['lines']}" if "lines" in words else f"top={x['top']!r} bottom={x['bottom']!r}") + f"  icons={[done[p['n']]['hero_icon'], done[p['n']]['side_icon'], *sm]}")
+            log(f"    {p['n']:2} {p['template']:6} {done[p['n']]['palette']:11} {done[p['n']]['main']!r}  [{done[p['n']]['theme']}]  " + (f"rows={words['lines']}" if "lines" in words else f"top={x['top']!r} bottom={x['bottom']!r}") + f"  icons={[done[p['n']]['hero_icon'], done[p['n']]['side_icon'], *sm]}")
     day = OUT / f"{datetime.now():%Y-%m-%d-%H%M}"; day.mkdir(parents=True, exist_ok=True)      # one folder per batch
     specs = [done[n] for n in sorted(done)]
     (day / "specs.json").write_text(json.dumps({"generated": datetime.now().isoformat(timespec="minutes"), "designs": specs}, indent=1))
@@ -769,6 +788,10 @@ def cmd_icons(args):
     log(f"[{datetime.now():%Y-%m-%d %H:%M}] TYPESET icons: {len(needed(specs))} needed, {len(missing)} to render (about {len(missing) * 35 // 60 + 3} min)")
     if missing and not forge.comfy_up():
         sys.exit(f"ComfyUI not reachable at {forge.COMFY_URL}")
+    import subprocess                                                    # 2026-11-06: a hung llama-server kept 35 GB and the kernel killed ComfyUI twice
+    if missing and subprocess.run(["pgrep", "-f", "llama-server -m"], capture_output=True).returncode == 0:
+        sys.exit("llama-server is still running: the image model does not fit in memory beside it. Stop it: systemctl --user stop llama-server "
+                 "(if the process is still there afterwards: pkill -9 -f 'llama-server -m')")
     ok = bad = 0
     w = h = ICON_PX
     for kind, palette, name in missing:
@@ -780,7 +803,7 @@ def cmd_icons(args):
             g["58"]["inputs"]["width"], g["58"]["inputs"]["height"] = w, h
             g["60"]["inputs"]["filename_prefix"] = "typeset/icon"
             try:
-                outputs, secs = forge.wait_for(forge.submit(g, f"icon-{uuid.uuid4()}"), 1800, lambda *a: None)
+                outputs, secs = forge.wait_for(forge.submit(g, f"icon-{uuid.uuid4()}"), 420, lambda *a: None)   # 25 s each, about 3 min with a model load; 1800 hid a dead ComfyUI for half an hour
                 forge.fetch_images(outputs, dest.parent, slug(name))
             except Exception as e:
                 log(f"  {name}: FAILED {type(e).__name__}: {str(e)[:160]}"); continue
@@ -907,16 +930,126 @@ def cmd_cut(args):
     log(f"done: {len(tiles)} ready, {len(specs) - len(tiles)} failed -> {day}")
 
 
+# ---------------------------------------------------------------- queue: hand finished designs to the factory (BENCH, then copy and drafts)
+GENERIC = {"svg", "png", "file", "files", "shirt", "design", "designs", "and", "the", "a", "to", "for", "of"}   # keyword words any design matches
+STYLE_NAMES = {"sign": "vintage sign lettering with small icons", "crest": "round crest lettering with small icons", "poster": "bold poster lettering with small icons",
+               "frame": "framed card lettering with five illustrations", "stack": "stacked slab lettering with illustrations and string lights"}
+
+
+def design_words(d):
+    """Every word a keyword could match: the main phrase, the theme, the layout and the main icon. Not the small lines or small icons:
+    an ornament in a corner does not make an ornament design, and "Est. 2026" does not make a Christmas 2026 design."""
+    text = " ".join([d["main"], d.get("theme", ""), d["template"], d["hero_icon"]])
+    words = set(re.findall(r"[a-z0-9']+", text.lower().replace("&", " and ")))
+    words |= {x[:-2] for x in words if x.endswith("'s")}                 # "santa's" also counts as "santa"
+    if d.get("theme") == "nostalgia" or d.get("finish") == "worn": words |= {"retro", "vintage"}
+    return words
+
+
+def match_concept(d, concepts, load):
+    """(concept, the keyword's own words) this design is listed under. The keyword must be an approved digital one in the design's niche
+    (its `digital` flag is SCOUT's and is carried, never re-decided here). Illustrated layouts go under png keywords; flat layouts under
+    svg or png keywords, svg first when two fit equally. A keyword fits when every word of its own (not the niche, not svg/png) is in the design; the most specific fit wins, then
+    a fit on the design's theme, then
+    the keyword with the fewest typeset designs so far, then SCOUT's opportunity. (None, []) when the niche has no keyword to use."""
+    import forge
+    fmts = ("png",) if d["template"] in ("frame", "stack") else ("svg", "png")   # a flat design ships both an SVG and a PNG
+    words, best = design_words(d), None
+    for c in concepts:
+        if c.get("niche") != d["niche"] or c.get("status") not in ("approved", "hov_star") or c.get("digital") is not True or forge.is_pack(c): continue
+        toks = re.findall(r"[a-z0-9']+", (c.get("keyword") or "").lower())
+        if not any(f in toks for f in fmts): continue
+        own = [t for t in toks if t not in GENERIC and t != d["niche"]]
+        if own and not set(own) <= words: continue
+        on_theme = bool(set(own) & set(re.findall(r"[a-z0-9']+", (d.get("theme") or "").lower())))   # the theme outranks the layout or a stray word
+        key = (len(own), on_theme, fmts[0] in toks, -load.get(c["concept_id"], 0), float(c.get("opportunity") or 0))
+        if best is None or key > best[0]: best = (key, c, own)
+    return (best[1], best[2]) if best else (None, [])
+
+
+def cmd_queue(args):
+    """Built designs -> queue/03-designs.json as cards for Hov to judge in BENCH, with their finished files already attached
+    (out/files/<concept>/<variant>/ and a queue/04-files.json record), so STUDIO has nothing to do and SCRIBE and HERALD take an
+    approved one from there. Nothing is sent to Etsy here. --dry-run prints the keyword matches and writes nothing."""
+    import shutil
+    from PIL import Image
+    from queuefile import DesignsWriter, write_json_atomic
+    log = logger()
+    queue, out = ROOT / "queue", ROOT / "out"
+    concepts = json.loads((queue / "01-concepts.json").read_text())["queue"]
+    fp = queue / "04-files.json"; files = json.loads(fp.read_text()) if fp.exists() else {"generated": None, "files": []}
+    load = {}
+    for c in json.loads((queue / "03-designs.json").read_text())["designs"]:
+        load[c["concept_id"]] = sum(1 for v in c.get("variants", []) if v.get("made_by") == "typeset")
+    days = sorted(q for q in OUT.glob("*") if (q / "specs.json").exists())
+    days = days if args.all else days[-1:]
+    log(f"[{datetime.now():%Y-%m-%d %H:%M}] TYPESET queue: {len(days)} batch(es){' (DRY RUN)' if args.dry_run else ''}")
+    w = DesignsWriter(queue / "03-designs.json"); ok = held = already = unbuilt = 0; new_files = []
+    for day in days:
+        sp = day / "specs.json"; j = json.loads(sp.read_text())
+        for d in j["designs"]:
+            stem = f"{d['n']:02d}-{slug(d['main'])}"
+            if d.get("variant_id"): already += 1; continue
+            if not all((day / f"{stem}{x}").exists() for x in (".svg", ".png", "-preview.jpg")):
+                unbuilt += 1; continue
+            c, own = match_concept(d, concepts, load)
+            if not c:
+                held += 1; log(f"  {day.name}/{stem}  HELD: niche {d['niche']} has no approved digital {'png' if d['template'] in ('frame', 'stack') else 'svg'} keyword"); continue
+            cid = c["concept_id"]; vid = f"{cid}-typeset-{day.name}-{d['n']:02d}"; load[cid] = load.get(cid, 0) + 1
+            log(f"  {day.name}/{stem}  -> '{c['keyword']}'  ({'matched on ' + ', '.join(own) if own else 'the plain keyword'})")
+            if args.dry_run: ok += 1; continue
+            ddir, fdir = out / "designs" / cid, out / "files" / cid / vid
+            ddir.mkdir(parents=True, exist_ok=True); fdir.mkdir(parents=True, exist_ok=True)
+            card = ddir / f"typeset-{day.name}-{d['n']:02d}.jpg"                  # what BENCH shows: the design on white
+            shutil.copy2(day / f"{stem}-preview.jpg", card)
+            copies = {"svg": ("", ".svg", "design.svg"), "print_png": ("", ".png", "design-3600.png"), "preview": ("-preview", ".jpg", "preview.jpg"),
+                      "cut_svg": ("-cut", ".svg", "design-cut.svg"), "cut_1color_svg": ("-cut-1color", ".svg", "design-cut-1color.svg")}
+            vfiles = {}
+            for key, (tail, ext, name) in copies.items():
+                src = day / f"{stem}{tail}{ext}"
+                if src.exists(): shutil.copy2(src, fdir / name); vfiles[key] = str((fdir / name).relative_to(out))
+            with Image.open(fdir / "design-3600.png") as im: wpx, hpx = im.size
+            flat = "cut_svg" in vfiles
+            pal = PALETTES[d["palette"]]
+            vfiles.update({"svg_kind": "typeset" if flat else "print", "print_px": wpx, **({"colors": [pal["ink"], pal["pop"], pal["paper"]]} if flat else {})})
+            rows = d["lines"] if "lines" in d else [d["top"], d["part1"], d["part2"], d["bottom"]]
+            small = "" if "lines" in d else f' with the smaller lines "{d["top"]}" and "{d["bottom"]}"'
+            now = datetime.now().isoformat(timespec="seconds")
+            variant = {"variant_id": vid, "name": f"typeset-{d['template']}", "style": STYLE_NAMES[d["template"]], "style_id": f"typeset_{d['template']}",
+                       "text_source": "typeset", "text": d["main"], "lines": rows, "finish": "typeset",
+                       "brief_prompt": f'The words "{d["main"]}" set as {STYLE_NAMES[d["template"]]}{small}, with {d.get("theme") or d["niche"]} pictures: '
+                                       + ", ".join(dict.fromkeys(n for k, pl, n in needed([d]))) + ".",
+                       "aspect": "portrait" if hpx > wpx * 1.1 else "square", "width": wpx, "height": hpx, "file": str(card.relative_to(out)),
+                       "rendered_at": now, "status": "pending_lens", "made_by": "typeset",
+                       "typeset": {"batch": day.name, "n": d["n"], "template": d["template"], "palette": d["palette"], "theme": d.get("theme", ""), "keyword_matched_on": own},
+                       "lens": {"score": 100, "gates": {"text": "pass", "print": "pass"}, "flags": [], "ocr": [], "by": "typeset: the words are set by code", "checked_at": now},
+                       "files": vfiles}
+            w.append(cid, variant, meta={"keyword": c["keyword"], "niche": c.get("niche", d["niche"]), "digital": c.get("digital")})
+            new_files.append({**vfiles, "finish": "typeset", "source": str((day / f"{stem}.png").relative_to(out)), "status": "ready", "made_at": now, "made_by": "typeset",
+                              "concept_id": cid, "variant_id": vid, "keyword": c["keyword"], "niche": c.get("niche", d["niche"]), "digital": c.get("digital")})
+            d.update({"variant_id": vid, "concept_id": cid, "keyword": c["keyword"]}); ok += 1
+        if not args.dry_run: sp.write_text(json.dumps(j, indent=1))
+    if not args.dry_run and new_files:
+        st = w.flush()
+        have = {f["variant_id"] for f in new_files}
+        files["files"] = [f for f in files["files"] if f.get("variant_id") not in have] + new_files
+        files["generated"] = datetime.now().isoformat(timespec="minutes"); write_json_atomic(fp, files)
+        log(f"  queue/03-designs.json: {st['appended']} card(s) added, {st['skipped_existing']} already there; queue/04-files.json: {len(new_files)} record(s)")
+    log(f"done: {ok} ready, 0 failed, {held} held, {already} already queued, {unbuilt} never built -> BENCH /designs")
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("brief"); b.add_argument("--n", type=int, default=12); b.add_argument("--niche", default="christmas")
     b.add_argument("--layout", default="", choices=["", *TEMPLATES], help="only this layout (frame and stack are only made when asked for)")
     b.add_argument("--palette", default="", choices=["", *PALETTES], help="only this color set")
+    b.add_argument("--themes", default="", help="only these themes, comma-separated (default: all in the word file)")
     sub.add_parser("icons"); sub.add_parser("build"); sub.add_parser("cut")
+    q = sub.add_parser("queue"); q.add_argument("--all", action="store_true", help="every batch, not only the newest"); q.add_argument("--dry-run", action="store_true")
     c = sub.add_parser("check"); c.add_argument("--niche", default="christmas")
     args = ap.parse_args()
-    {"brief": cmd_brief, "icons": cmd_icons, "build": cmd_build, "check": cmd_check, "cut": cmd_cut}[args.cmd](args)
+    {"brief": cmd_brief, "icons": cmd_icons, "build": cmd_build, "check": cmd_check, "cut": cmd_cut, "queue": cmd_queue}[args.cmd](args)
 
 
 if __name__ == "__main__":

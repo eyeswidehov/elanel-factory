@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-scribe-rev10-2026-11-06.py
+scribe-rev11-2026-11-06.py
 Elanel Agent Factory — SCRIBE (Agent 5: listing copy)
+rev11 2026-11-06 PST — the files block lists the cut files a TYPESET design brings (cut_svg, cut_1color_svg).
 rev10 2026-11-06 PST — print SVG (STUDIO rev8, svg_kind "print"): described as a full-color print file, and cut-file words
   (cut file, cricut, silhouette, dxf, cutting, vinyl) never appear with it. A cut SVG (svg_kind "cut" or unset) is unchanged.
 Created: 2026-10-22 02:25 PDT  (rev1)
@@ -239,6 +240,9 @@ def file_lines(files: dict) -> list[str]:
     if files.get("svg") and (OUT / files["svg"]).stat().st_size <= FILE_MAX:
         n = len(files.get("colors") or [])
         lines.append("SVG vector file" + (f", {n} colors" if n else "") + ("; for printing and resizing, not a single-color cut file" if is_print_svg(files) else ""))
+    for key, label in (("cut_svg", "SVG cut file, one layer per color, no overlapping shapes"), ("cut_1color_svg", "SVG cut file in one color")):   # rev11
+        if files.get(key) and (OUT / files[key]).stat().st_size <= FILE_MAX:
+            lines.append(label)
     for key in ("print_png", "transparent_png"):
         if not files.get(key) or (OUT / files[key]).stat().st_size > FILE_MAX:
             continue

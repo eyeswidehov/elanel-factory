@@ -1,4 +1,4 @@
-# seeds/typeset/christmas.txt — TYPESET word file — niche "christmas" — rev3 — 2026-11-06 08:05 PST
+# seeds/typeset/christmas.txt — TYPESET word file — niche "christmas" — rev4 — 2026-11-06 09:00 PST
 # Hov's lines for typeset designs (agents/typeset.py). FORGE never reads this file; its phrase list stays seeds/phrases/christmas-phrases.txt.
 # One line per row, exactly as printed. Lines starting with # are notes.
 #
@@ -50,6 +50,41 @@ Questionable Choices
 Ask My Lawyer
 Only Here For Presents
 
+[support: cookie tray]
+Carrots For Reindeer
+Milk & Cookies
+Baked Fresh For Santa
+Official Taste Tester
+Fuel For The Flight
+
+[support: western]
+Premium Western Goods
+Wild & Merry
+Desert Winter Tradition
+Saddle Up For Santa
+Outlaw Cheer
+
+[support: kitsch mid century]
+Authentic 1950s Style
+Classic Holiday Cheer
+Kitsch & Cozy
+Original Festive Goods
+Good Old Days
+
+[support: coquette]
+Very Merry & Coquette
+Hand-Tied With Love
+Cute & Festive
+Holiday Princess
+Sweet & Sassy
+
+[support: mama]
+Holiday Magic Maker
+Running On Eggnog
+Surviving The Season
+Chief Memory Maker
+Powered By Caffeine
+
 [main]
 Always / Naughty
 Always / Nice
@@ -66,6 +101,22 @@ Merry / & Bright
 Mama / Claus
 Cozy / Season
 Deck / The Halls
+# Added 2026-11-06 with the five themes above (cookie tray, western, kitsch mid century, coquette, mama)
+Santa's / Snacks
+Cookie / Crew
+Sweet / Treats
+Howdy / Holidays
+Merry / Cowboy
+Rodeo / Reindeer
+Jolly / Good Time
+Retro / Claus
+Vintage / Wonderland
+Merry / Girl
+Pink / Holidays
+Bows / & Holly
+Merry / Mama
+Mother / Of Elves
+Chaos / Claus
 It Was / Merrier / In The / 90's
 # Hov's long phrases from the phrase list, cut in four rows for the stack layout (2026-11-06)
 Most Likely To / Burn / The / Cookies
@@ -195,3 +246,84 @@ wrapped gift
 christmas tree
 snowflake ornament
 pickup truck with tree
+
+# Icon lists for the five themes added 2026-11-06, drafted for Hov to edit like the ones above.
+[icons: cookie tray]
+chocolate chip cookie
+plate of cookies
+glass of milk
+milk bottle
+carrot
+gingerbread man
+cookie jar
+santa hat
+sleigh
+reindeer
+candy cane
+wrapped gift
+jingle bell
+star
+
+[icons: western]
+cowboy boot
+cowboy hat
+cactus with string lights
+horseshoe
+lasso
+sheriff star
+saddle
+bandana
+wagon wheel
+guitar
+longhorn
+pine wreath
+candy cane
+christmas tree
+
+[icons: kitsch mid century]
+ceramic christmas tree
+bubble light
+starburst ornament
+tinsel tree
+old television
+reindeer figurine
+atomic star
+shiny ornament
+candy dish
+record player
+gift with bow
+snowman
+bottle brush tree
+cocktail glass
+
+[icons: coquette]
+ribbon bow
+pink ornament
+ballet slipper
+heart ornament
+pearl necklace
+candy cane with bow
+pink christmas tree
+perfume bottle
+teacup
+cherry
+swan
+gift with bow
+wreath with bow
+star
+
+[icons: mama]
+coffee cup
+wine glass
+santa hat
+wrapped gift
+christmas tree
+shopping bag
+cocoa mug
+heart
+stocking
+candle
+ornament
+star
+gift tag
+slipper
