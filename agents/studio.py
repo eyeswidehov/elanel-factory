@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """
-studio-rev9-2026-11-06.py
+studio-rev10-2026-11-06.py
 Elanel Agent Factory — STUDIO (Agent 6: print files, later mockups and video)
 Created: 2026-10-23 07:30 PDT  (rev1 — the "files" step only)
+rev10 2026-11-06 PST — background removal that takes the paper grain with it (`remove_paper`). The renders sit on cream paper with grain;
+  the corner flood fill left the grain as light specks, on some designs as white clouds that would print on a dark shirt. Now the paper
+  color is measured on the edge ring and everything within PAPER_TOL of it that is connected to the edge is cleared, plus paper-colored
+  specks. A render with an uneven edge keeps the old method. Known cost: a white outline or light streak touching the background goes too.
 rev9 2026-11-06 PST — a design made by TYPESET (made_by "typeset") is skipped, also with --redo: its files are final and already attached.
 rev8 2026-11-06 PST — print SVG (Hov: no cut files for now). Every rich design also gets design.svg (svg_kind "print"), traced in
   full color (PRINT_COLORS_MAX) to match the art; fidelity < PRINT_FIDELITY_MIN -> PNG only, reason on the card. Art that is black or
@@ -89,6 +93,8 @@ PRINT_PX = 3600          # 12 in at 300 dpi
 PATH_BUDGET = 150        # a cut file is tens of paths; above this it is a picture, not a cut file
 FIDELITY_MIN = 0.95      # fraction of pixels the SVG must reproduce (within COLOR_TOL); the clean test badge scores 0.98, a trace that lost its pearls 0.90
 COLOR_TOL = 60           # per-pixel |dR|+|dG|+|dB| counted as "same"
+PAPER_TOL = 24           # rev10: largest channel difference from the paper color that still counts as paper (16 keeps more light art, leaves some paper)
+PAPER_EDGE_MAX = 25      # rev10: an edge ring less even than this is not paper (a full-bleed picture): the old method is used
 BG_TOL = 28              # flood-fill tolerance for "white" background (model renders are not pure white)
 PRINT_COLORS_MAX = 48                # rev8: full color; Hov 2026-11-06: an SVG is not reduced to the fewest colors
 ONE_COLOR_SLACK = 0.01               # rev8: a black-or-white design gets 1 color only if within this of the full-color fidelity
@@ -123,6 +129,31 @@ def remove_background(img: Image.Image, tol=BG_TOL) -> Image.Image:
             continue
         ImageDraw.floodfill(rgba, seed, (0, 0, 0, 0), thresh=tol)
     return rgba
+
+
+def remove_paper(img: Image.Image, tol=None, speck=5) -> Image.Image:
+    """rev10: the render with its paper made transparent. The paper color is the median of the 12 px edge ring; a pixel is paper when it
+    is within `tol` of that color (largest channel difference) and connected to the edge through such pixels. Paper-colored specks a
+    few pixels across go too; ink never does. Enclosed light areas (a cream fill inside a letter) stay. Falls back to remove_background
+    when the edge is not one even color."""
+    import numpy as np
+    from PIL import ImageFilter
+    tol = PAPER_TOL if tol is None else tol
+    a = np.asarray(img.convert("RGB")).astype(int); h, w = a.shape[:2]
+    ring = np.concatenate([a[:12].reshape(-1, 3), a[-12:].reshape(-1, 3), a[:, :12].reshape(-1, 3), a[:, -12:].reshape(-1, 3)])
+    paper = np.median(ring, axis=0)
+    if np.percentile(np.abs(ring - paper).max(-1), 90) > PAPER_EDGE_MAX:
+        return remove_background(img)
+    dist = np.abs(a - paper).max(-1)
+    cand = Image.fromarray(np.where(dist <= tol, 255, 0).astype("uint8"), "L").copy()
+    for seed in [(x, y) for x in range(0, w, 48) for y in (0, h - 1)] + [(x, y) for y in range(0, h, 48) for x in (0, w - 1)]:
+        if cand.getpixel(seed) == 255:
+            ImageDraw.floodfill(cand, seed, 128)
+    alpha = np.where(np.array(cand) == 128, 0, 255).astype("uint8")
+    kept = np.array(Image.fromarray(alpha, "L").filter(ImageFilter.MedianFilter(speck)))
+    alpha[(kept == 0) & (dist <= 110)] = 0                             # specks that are paper-like; ink is never dropped
+    alpha = np.array(Image.fromarray(alpha, "L").filter(ImageFilter.GaussianBlur(0.7)))
+    return Image.fromarray(np.dstack([a.astype("uint8"), alpha]), "RGBA")
 
 
 def trim(rgba: Image.Image, pad=24) -> Image.Image:
@@ -259,7 +290,7 @@ def make_files(src: Path, dest: Path, finish: str, log) -> dict:
     t0 = time.time()
     dest.mkdir(parents=True, exist_ok=True)
     img = Image.open(src)
-    rgba = trim(remove_background(img))
+    rgba = trim(remove_paper(img))                                   # rev10
     rgba.save(dest / "design-transparent.png")
     out = {"finish": finish, "source": rel(src), "transparent_png": rel(dest / "design-transparent.png"),
            "size_px": list(rgba.size)}

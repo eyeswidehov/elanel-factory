@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """
-scribe-rev12-2026-11-06.py
+scribe-rev13-2026-11-06.py
 Elanel Agent Factory — SCRIBE (Agent 5: listing copy)
+rev13 2026-11-06 PST — Etsy refuses a title in which more than 3 words start with two capital letters (create failed 400, all_caps).
+  `fix_caps` keeps a repeated capital word (SVG, PNG) once and sets any still over the limit in title case.
 rev12 2026-11-06 PST — bundles and zips. A TYPESET bundle (files.bundle) is listed as a bundle: bundle, pack and zip words are allowed, the
   title must say bundle, and the files block comes from typeset's own record of what is in the zip(s). A single design's SVG files are
   described as one ZIP file, because Etsy takes no loose .svg (help page 115015628347, read 2026-11-06).
@@ -311,6 +313,24 @@ DELIVERY_WORDS = ["zip", "zipped", "unzip", "archive"]
 FACT_WORDS = ["dpi", "px", "pixel", "pixels", "resolution", "unlimited", "license", "licence", "licensed", "commercial", "resell", "resale", "reselling", "business", "ai", "file", "files", "single", "background", "backgrounds", "isolated", "flat", "shading", "cutting", "vinyl"]
 
 
+CAPS_RE = re.compile(r"\b[A-Z]{2}[A-Za-z0-9]*")
+TITLE_CAPS_MAX = 3               # rev13: Etsy's limit on title words that start with two capital letters
+
+
+def fix_caps(title: str) -> str:
+    """rev13: at most TITLE_CAPS_MAX words in capitals. A repeated one is kept once; any still over the limit go to title case."""
+    seen = set()
+    def once(m):
+        w = m.group(0)
+        if w in seen: return ""
+        seen.add(w); return w
+    t = CAPS_RE.sub(once, title)
+    t = re.sub(r"\s+([,:])", r"\1", t); t = re.sub(r",(?:\s*,)+", ",", t); t = re.sub(r"\|(?:\s*\|)+", "|", t); t = " ".join(t.split()).strip(" ,|-:")
+    for w in CAPS_RE.findall(t)[TITLE_CAPS_MAX:]:
+        t = re.sub(r"\b" + re.escape(w) + r"\b", w.capitalize(), t)
+    return t
+
+
 def missing_format_words(files: dict) -> list[str]:
     if is_bundle(files):                                                 # rev12: a bundle may say bundle and zip; format words follow what is inside it
         b = files["bundle"]
@@ -523,6 +543,8 @@ def write_listing(c: dict, reasoning_budget, log, entries, v: dict | None = None
             bad_words = missing_format_words(files_)
             if mentions(L.title, bad_words) or (PACK_RE.search(L.title) and not is_bundle(files_)):
                 L.title = (sanitize_copy(L.title, files_) if is_bundle(files_) else drop_pack_words(sanitize_copy(L.title, files_)))[:TITLE_MAX]; log(f"    title sanitized -> {L.title}")
+            if len(CAPS_RE.findall(L.title)) > TITLE_CAPS_MAX:                   # rev13
+                L.title = fix_caps(L.title)[:TITLE_MAX]; log(f"    title had too many words in capitals for Etsy -> {L.title}")
             L.materials = [m for m in (sanitize_copy(m, files_) for m in L.materials) if m.strip() and not mentions(m, [] if is_bundle(files_) else PACK_WORDS + DELIVERY_WORDS)] or ["digital file"]
             if mentions(L.description, bad_words + FACT_WORDS):
                 new = rewrite_description(L.description, mentions(L.description, bad_words + FACT_WORDS), files_, reasoning_budget, log)
