@@ -1,4 +1,5 @@
 # CLAUDE.md: Elanel Factory (~/elanel-factory on the GMKtec EVO-X2)
+# rev29, 2026-11-06 10:23 PST. TYPESET art styles (doodle, midcentury, kitsch) and the atomic color set, from Hov's 10 newer references.
 # rev28, 2026-11-06 10:12 PST. Five more typeset themes and a 12-design batch queued in BENCH; the llama-server hang and out-of-memory incident; FOREMAN guard still owed.
 # rev27, 2026-11-06 08:49 PST. TYPESET wired into the factory: BENCH cards, files, copy and draft hand-off, FOREMAN rev7 nightly steps (Hov).
 # rev26, 2026-11-06 08:44 PST. Snapshot check (Hov): SCOUT is rev7, BENCH is running older code than disk, rev header times corrected to the real clock.
@@ -99,6 +100,13 @@
     - The text model pairs a main phrase with a theme loosely (Chief Elf under mama, Holiday Instigator under cookie tray): main phrases are not tied to themes in the word file.
     - INCIDENT 09:05-09:37: `systemctl --user stop llama-server` reported stopped, but the llama-server process had hung (it ignored SIGTERM; `kill -9` ended it) and kept about 35 GB. ComfyUI then loaded beside it and the kernel OOM-killed ComfyUI twice (09:06, 09:37). Typeset waited 30 minutes on the dead job. 1 of 7 stops that day hung. Fixed in typeset: `icons` refuses to start while a `llama-server -m` process exists, and waits 420 s per icon, not 1800. NOT fixed in FOREMAN: its image window trusts `systemctl stop` and a 3 s sleep, so a hung stop on an unattended night would fail every render. Proposed to Hov (check the process is gone, force-stop if not); no answer yet. Do this before the timer goes on.
     - Hov added 10 more references at 10:09 (`refs/christmas/IMG_5196.jpg` to `IMG_5205.jpg`); 20 in the folder.
+  - Art styles, added 2026-11-06 10:23 from Hov's 10 newer references (IMG_5196-5205: nine clip-art sets and a tree of stacked tapes, no word layouts):
+    - `ART_STYLES`: `painted` (the first one), `doodle` (black marker outline, flat fills; IMG_5196-5199), `midcentury` (flat atomic-age shapes; IMG_5201), `kitsch` (painted 1950s; IMG_5202, 5203, 5205). A design names its style in `art_style`; the library is `out/art/<style>/<palette>/` (painted stays at `out/art/<palette>/`).
+    - `brief --art <style>` draws every picture of the batch in that style, in any layout; a flat layout drawn this way has full-color pictures and gets no cut files. By default only frame and stack use a theme's style (`THEME_ART`: nostalgia -> doodle, kitsch mid century -> kitsch).
+    - 6th color set `atomic` (pink, turquoise, cherry red), now the kitsch mid century theme's color set.
+    - Test batch `out/typeset/2026-11-06-1016/` (three earlier designs redrawn, picked by hand): 15 of 15 illustrations usable; the designs are queued (BENCH holds 33 typeset cards). Seen on the sheet: the doodle pictures carry a white sticker border, and "vhs tape" came out as a second cassette. Hov has not judged them.
+    - The typeset guard against a live text model now matches the process by name (`pgrep -x llama-server`); the `-f` form also matched any shell whose command line mentioned it.
+    - Not built from these references: clip-art sets as a product (would serve the held keywords christmas clipart, christmas clipart bundle, christmas png bundle; needs zipped multi-file listings), gift tags (IMG_5204), the stacked-tape tree (IMG_5200; its movie titles are names the phrase list keeps out).
   - Still not built: icon approval, warp lettering, more niches' word files. `out/` is not in git and has no backup: the designs and both libraries exist only on this disk.
 - **Niches** are built and pruned with the project skill `.claude/skills/elanel-niche-builder/`. Read-only checker: `tools/niche_check.py <niche>`. Moving concepts between niches: `tools/relabel_niche.py` (dry run unless `--apply`). Hov's phrases go above the `# --- mined` line.
   Seed files: 1980s, bachelorette, bridal-party, bride, christmas, dog-mom, groomsmen, hardgoods (no phrases or taste), mama, nurse, streetwear, teacher, wedding, western. `seeds/digital.txt` is gone, but 18 concepts still carry niche `digital`.
@@ -260,7 +268,7 @@ From the cloud chat, missing from rev12 (added 2026-11-03):
 - Vehicle names: original car art is fine; model names in titles and tags are the takedown risk. WARDEN flags them and Hov decides.
 
 ## Owed by Hov
-- Verdicts on the 30 typeset cards in BENCH (3 batches, 2026-11-06), and what's wrong by layout, font, color set or icon
+- Verdicts on the 33 typeset cards in BENCH (4 batches, 2026-11-06), and what's wrong by layout, font, color set or icon
 - Cut files: typeset's flat designs now carry two cut files each (Hov wanted the cut-file product on). Owed: open one in Cricut Design Space before any is sold. FORGE_CUT_FILES stays off (it brings back the flat look that went 3 of 16)
 - Photos of the shirt blanks for mock-ups (`catalog/blanks/`, see OPEN 4), best-selling colors first
 - Hoodie pocket measurement

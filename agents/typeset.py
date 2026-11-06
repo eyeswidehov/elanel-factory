@@ -66,6 +66,7 @@ PALETTES = {
     "evergreen":   {"ink": "#1F4D3A", "pop": "#B8862B", "paper": "#FFF9EC"},
     "classic":     {"ink": "#1F5B38", "pop": "#B4302A", "paper": "#FBF1DF"},
     "blush":       {"ink": "#8A2D4B", "pop": "#E38AA5", "paper": "#FFF4F6"},
+    "atomic":      {"ink": "#1F6F74", "pop": "#D9486B", "paper": "#FFF6E9"},
 }
 TEMPLATES = {
     "sign":   "part1 is set BIG in tall capitals, part2 in script under it; top is an arch over the icons; bottom is a small line",
@@ -78,12 +79,32 @@ TEMPLATES = {
 }
 ART_DIR = ROOT / "out" / "art"                                        # full-color illustrations for the frame layout: out/art/<palette>/<slug>.png
 # 2026-11-06: the first wording said "storybook illustration" and "like a Christmas card"; 9 of 20 renders came out as a literal book or framed picture.
-ART_PROMPT = ("A single cute hand-painted illustration of {what}, in a vintage 1950s Christmas style with soft shading and gentle texture. "
-              "Colors: {colors}. The whole object has a clean dark brown outline. One object only, centered, filling about two thirds of the frame, "
-              "isolated on a pure white background. No text, no letters, no border, no ground shadow, no other objects.")
+ART_TAIL = (" Colors: {colors}. One object only, centered, filling about two thirds of the frame, isolated on a pure white background. "
+            "No text, no letters, no border, no ground shadow, no other objects.")
+# Art styles (Hov's references, 2026-11-06). "painted" is the first one and keeps its library at out/art/<palette>/; the others live in
+# out/art/<style>/<palette>/. A design names its style in "art_style"; a flat layout with a style uses these pictures in place of its icons.
+ART_STYLES = {
+    "painted":    "A single cute hand-painted illustration of {what}, in a vintage 1950s Christmas style with soft shading and gentle texture. "
+                  "The whole object has a clean dark brown outline.",
+    "doodle":     "A single hand-drawn doodle sticker of {what}: a bold, slightly wobbly black marker outline, flat color fills with no shading, "
+                  "a few tiny white highlight marks, cute and simple like a planner sticker.",
+    "midcentury": "A single flat mid-century modern illustration of {what}, 1950s atomic-age graphic style: simple geometric shapes in solid flat colors, "
+                  "starburst and diamond details, crisp edges, no outlines, no shading, no gradients, no texture.",
+    "kitsch":     "A single vintage 1950s kitsch Christmas illustration of {what}, painted like mid-century holiday advertising art: soft airbrushed shading, "
+                  "rosy highlights, a little glitter sparkle, a slightly faded print look, with a thin dark outline around the whole object.",
+}
+ART_PROMPT = ART_STYLES["painted"] + ART_TAIL                         # kept for anything that still names it
 ART_COLORS = {"gingerbread": "caramel, warm brown, cream and a little soft red", "retro": "red, mint green, caramel and cream",
-              "evergreen": "deep green, gold, cream and a little red", "classic": "red, green, cream and black", "blush": "soft pink, rose, cream and a little gold"}
-THEME_PALETTE = {"coquette": "blush", "western": "gingerbread", "cookie tray": "gingerbread", "kitsch mid century": "retro", "nostalgia": "classic"}   # a theme's own color set
+              "evergreen": "deep green, gold, cream and a little red", "classic": "red, green, cream and black", "blush": "soft pink, rose, cream and a little gold",
+              "atomic": "bubblegum pink, turquoise, cherry red, cream and a little gold"}
+THEME_PALETTE = {"coquette": "blush", "western": "gingerbread", "cookie tray": "gingerbread", "kitsch mid century": "atomic", "nostalgia": "classic"}   # a theme's own color set
+THEME_ART = {"kitsch mid century": "kitsch", "nostalgia": "doodle"}   # a theme's own art style (frame and stack; other layouts only with --art)
+
+
+def art_key(d):
+    """Where a design's illustrations live under out/art/: <palette> for the painted style, <style>/<palette> for the others."""
+    style = d.get("art_style") or "painted"
+    return d["palette"] if style == "painted" else f"{style}/{d['palette']}"
 LIGHTS = ["#C8392E", "#E8B92F", "#2E8B57", "#2F7FB8", "#E07B2A"]      # bulb colors on a string of lights
 STACK_LIMITS = (16, 12, 14, 10)                                       # characters per row of the stack layout
 ICON_PROMPT = ("A single flat vector icon of {what}. Exactly two colors: a solid caramel-brown fill with cream-white line details. "
@@ -94,6 +115,7 @@ CUT_MIN_LINE = 16                                                     # px at 36
 CUT_HALO = 14                                                         # px: the gap cut around a line that sits on another, in the 1-color file
 CUT_SCALE = 2                                                         # cut files are traced from a 2x render, for smooth curves
 _cut = False                                                          # True while a cut version is being drawn: thin lines are thickened
+_cur = None                                                           # the design being drawn, so an icon's spot knows the design's art style
 def lw(v): return max(v, CUT_MIN_LINE) if _cut else v
 
 
@@ -250,7 +272,10 @@ def place_art(name, palette, pal, cx, cy, box_w, box_h):
 
 
 def place(name, pal, cx, top, height, max_w=None):
-    """The icon centered on cx, hanging down from `top`, `height` tall (narrowed to max_w). A star stands in for a missing icon."""
+    """The icon centered on cx, hanging down from `top`, `height` tall (narrowed to max_w). A star stands in for a missing icon.
+    When the design names an art style, the full-color picture in that style is placed in the icon's spot."""
+    if _cur is not None and _cur.get("art_style"):
+        return place_art(name, art_key(_cur), pal, cx, top + height / 2, max_w or height * 1.25, height)
     ic = icon(name, pal) if name else None
     if not ic:
         return star(cx, top + height / 2, height * 0.3, pal["pop"])
@@ -395,9 +420,9 @@ def tpl_frame(d, pal):
     p.append(s.line(d["part2"], cx + 760, sb, ss, ink))
     arts = [d["side_icon"], *d["small_icons"]][:4]
     top_y, low_y = sb + 520, 3180
-    p += [place_art(arts[0], d["palette"], pal, cx - 1090, top_y, 980, 980), place_art(arts[1], d["palette"], pal, cx + 1090, top_y, 980, 980),
-          place_art(d["hero_icon"], d["palette"], pal, cx, (top_y + low_y) / 2 - 120, 1150, 1350),
-          place_art(arts[2], d["palette"], pal, cx - 1090, low_y, 980, 1050), place_art(arts[3], d["palette"], pal, cx + 1090, low_y, 980, 1050)]
+    p += [place_art(arts[0], art_key(d), pal, cx - 1090, top_y, 980, 980), place_art(arts[1], art_key(d), pal, cx + 1090, top_y, 980, 980),
+          place_art(d["hero_icon"], art_key(d), pal, cx, (top_y + low_y) / 2 - 120, 1150, 1350),
+          place_art(arts[2], art_key(d), pal, cx - 1090, low_y, 980, 1050), place_art(arts[3], art_key(d), pal, cx + 1090, low_y, 980, 1050)]
     words = d["bottom"].split()                                           # the low script line, on two rows when it is long
     cut_at = min(range(1, len(words)), key=lambda i: abs(len(" ".join(words[:i])) - len(" ".join(words[i:])))) if len(d["bottom"]) > 12 and len(words) > 1 else len(words)
     rows = [" ".join(words[:cut_at])] + ([" ".join(words[cut_at:])] if cut_at < len(words) else [])
@@ -460,8 +485,8 @@ def tpl_stack(d, pal):
     s4 = heavy.fit(l4, 3260, 1500); b4 = band + 760 + heavy.cap * s4
     p.append(heavy.line(l4, cx, b4, s4, pop))
     top4 = band + 760; ov = 0.16 * heavy.cap * s4                         # how far the illustrations reach down into the last row
-    p += [place_art(d["hero_icon"], d["palette"], pal, cx - 620, top4 + ov - 410, 1500, 820), place_art(d["side_icon"], d["palette"], pal, cx + 560, top4 + ov - 380, 1250, 760),
-          place_art(third(d), d["palette"], pal, cx + 1400, top4 + ov - 400, 520, 800)]
+    p += [place_art(d["hero_icon"], art_key(d), pal, cx - 620, top4 + ov - 410, 1500, 820), place_art(d["side_icon"], art_key(d), pal, cx + 560, top4 + ov - 380, 1250, 760),
+          place_art(third(d), art_key(d), pal, cx + 1400, top4 + ov - 400, 520, 800)]
     p.append(lights((120, top4 - 200), (700, top4 + ov * 1.5), (1700, top4 - 30), (2500, top4 - 150), (W - 120, top4 + ov * 0.6), ink))
     for dx, y, r, c in ((-1560, band + 150, 70, ink), (-1250, band + 20, 44, pop), (1120, band + 30, 52, ink), (1620, band + 950, 60, pop),
                         (-1600, b4 - 500, 66, pop), (-1560, b4 - 60, 50, ink), (1600, b4 - 160, 56, ink)):
@@ -502,13 +527,13 @@ def aged(pal, k=0.16):
 
 def assemble(d, cut=False) -> str:
     import zlib
-    global _cut
-    _cut = cut
+    global _cut, _cur
+    _cut, _cur = cut, d
     try:
         old = d.get("finish") == "worn" and not cut
         body, h = TPL[d["template"]](d, aged(PALETTES[d["palette"]]) if old else PALETTES[d["palette"]])
     finally:
-        _cut = False
+        _cut, _cur = False, None
     if old:                            # a worn print is for printing; a cut file stays clean
         body = worn(W, h, zlib.crc32(d["main"].encode())) + f'\n<g mask="url(#worn)">\n{body}\n</g>'
     return f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{h:.0f}" viewBox="0 0 {W} {h:.0f}">\n{body}\n</svg>'
@@ -749,7 +774,8 @@ def cmd_brief(args):
             words = ({"lines": [l.strip() for l in x["lines"]], "main": " ".join(l.strip() for l in x["lines"]), "finish": "worn"} if p["template"] == "stack" else
                      {"top": x["top"].strip(), "part1": x["part1"].strip(), "part2": x["part2"].strip(), "bottom": x["bottom"].strip(), "main": f"{x['part1'].strip()} {x['part2'].strip()}"})
             theme = " ".join(str(x.get("theme", "")).lower().split())
-            done[p["n"]] = {**p, "palette": args.palette or THEME_PALETTE.get(theme) or p["palette"], "factory": "elanel-etsy", "niche": args.niche, "theme": theme, **words,
+            style = args.art or (THEME_ART.get(theme, "") if p["template"] in ("frame", "stack") else "")
+            done[p["n"]] = {**p, **({"art_style": style} if style else {}), "palette": args.palette or THEME_PALETTE.get(theme) or p["palette"], "factory": "elanel-etsy", "niche": args.niche, "theme": theme, **words,
                             "hero_icon": x["hero_icon"].strip().lower(), "side_icon": x["side_icon"].strip().lower(), "small_icons": sm}
             log(f"    {p['n']:2} {p['template']:6} {done[p['n']]['palette']:11} {done[p['n']]['main']!r}  [{done[p['n']]['theme']}]  " + (f"rows={words['lines']}" if "lines" in words else f"top={x['top']!r} bottom={x['bottom']!r}") + f"  icons={[done[p['n']]['hero_icon'], done[p['n']]['side_icon'], *sm]}")
     day = OUT / f"{datetime.now():%Y-%m-%d-%H%M}"; day.mkdir(parents=True, exist_ok=True)      # one folder per batch
@@ -769,8 +795,9 @@ def needed(specs):
     """[(kind, palette, name)]: flat icons are shared by every palette; a frame design's illustrations are drawn per palette."""
     out = []
     for d in specs:
-        if d["template"] == "frame": out += [("art", d["palette"], n) for n in [d["hero_icon"], d["side_icon"], *d["small_icons"][:3]]]
-        elif d["template"] == "stack": out += [("art", d["palette"], n) for n in [d["hero_icon"], d["side_icon"], third(d)]]
+        if d["template"] == "frame": out += [("art", art_key(d), n) for n in [d["hero_icon"], d["side_icon"], *d["small_icons"][:3]]]
+        elif d["template"] == "stack": out += [("art", art_key(d), n) for n in [d["hero_icon"], d["side_icon"], third(d)]]
+        elif d.get("art_style"): out += [("art", art_key(d), n) for n in [d["hero_icon"], d["side_icon"], *d["small_icons"]]]   # a flat layout drawn with pictures
         else: out += [("icon", "", n) for n in [d["hero_icon"], d["side_icon"], *d["small_icons"]]]
     return list(dict.fromkeys(out))
 
@@ -789,7 +816,7 @@ def cmd_icons(args):
     if missing and not forge.comfy_up():
         sys.exit(f"ComfyUI not reachable at {forge.COMFY_URL}")
     import subprocess                                                    # 2026-11-06: a hung llama-server kept 35 GB and the kernel killed ComfyUI twice
-    if missing and subprocess.run(["pgrep", "-f", "llama-server -m"], capture_output=True).returncode == 0:
+    if missing and subprocess.run(["pgrep", "-x", "llama-server"], capture_output=True).returncode == 0:   # by process name: a -f match also hits any shell whose command mentions it
         sys.exit("llama-server is still running: the image model does not fit in memory beside it. Stop it: systemctl --user stop llama-server "
                  "(if the process is still there afterwards: pkill -9 -f 'llama-server -m')")
     ok = bad = 0
@@ -798,7 +825,8 @@ def cmd_icons(args):
         dest = lib_file(kind, palette, name); dest.parent.mkdir(parents=True, exist_ok=True)
         for seed in (20261106, 20261107):                                # one retry with a new seed when the render is not a clean single object
             g = forge.load_graph()
-            g["6"]["inputs"]["text"] = ART_PROMPT.format(what=name, colors=ART_COLORS[palette]) if kind == "art" else ICON_PROMPT.format(what=("a " + name))
+            style, colors = palette.split("/") if "/" in palette else ("painted", palette)       # for art, `palette` is the library key
+            g["6"]["inputs"]["text"] = (ART_STYLES[style] + ART_TAIL).format(what=name, colors=ART_COLORS[colors]) if kind == "art" else ICON_PROMPT.format(what=("a " + name))
             g["3"]["inputs"]["seed"] = seed
             g["58"]["inputs"]["width"], g["58"]["inputs"]["height"] = w, h
             g["60"]["inputs"]["filename_prefix"] = "typeset/icon"
@@ -902,8 +930,8 @@ def cmd_cut(args):
     tiles = []
     for d in specs:
         t0 = time.time(); stem = f"{d['n']:02d}-{slug(d['main'])}"
-        if d["template"] in ("frame", "stack"):
-            log(f"  {stem}  skipped: this layout has shaded full-color art, which can't be cut"); continue
+        if d["template"] in ("frame", "stack") or d.get("art_style"):
+            log(f"  {stem}  skipped: this design has full-color pictures, which can't be cut"); continue
         try:
             r = cut_files(d, day, stem)
             ims = []
@@ -1045,6 +1073,7 @@ def main():
     b.add_argument("--layout", default="", choices=["", *TEMPLATES], help="only this layout (frame and stack are only made when asked for)")
     b.add_argument("--palette", default="", choices=["", *PALETTES], help="only this color set")
     b.add_argument("--themes", default="", help="only these themes, comma-separated (default: all in the word file)")
+    b.add_argument("--art", default="", choices=["", *ART_STYLES], help="draw every picture in this art style (a flat layout then gets no cut files)")
     sub.add_parser("icons"); sub.add_parser("build"); sub.add_parser("cut")
     q = sub.add_parser("queue"); q.add_argument("--all", action="store_true", help="every batch, not only the newest"); q.add_argument("--dry-run", action="store_true")
     c = sub.add_parser("check"); c.add_argument("--niche", default="christmas")
