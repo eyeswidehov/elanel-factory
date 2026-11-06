@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """
-foreman-rev7-2026-11-06.py
+foreman-rev8-2026-11-06.py
 Elanel Agent Factory — FOREMAN (the supervisor)
 Created: 2026-10-24 05:10 PDT  (rev1)
+rev8 2026-11-06 PST — the image window checks that llama-server is really gone. `systemctl stop` reported stopped on 2026-11-06 while the
+  process had hung and kept about 35 GB, and the kernel killed ComfyUI for memory. Now: stop, then look for the process by name; one that
+  is still there is force-stopped; if it will not exit the window is not opened. A forced stop is listed under Needs you.
 rev7 2026-11-06 PST — TYPESET in the cycle (Hov): `typeset brief` after forge brief (text window), `typeset icons` after forge render
   (image window; the window also opens when only typeset needs art), then `typeset build`, `cut`, `queue` (CPU). --typeset N designs a
   night, default TYPESET_PER_NIGHT, 0 = off. One niche a night: the first with a seeds/typeset/<niche>.txt. A typeset design marked Fix
@@ -150,6 +153,11 @@ def llama_up(t=2.0):
     except Exception: return False
 
 
+def llama_alive() -> bool:
+    """rev8: a llama-server process exists, whether or not it answers on its port (a hung one holds its memory)."""
+    return subprocess.run(["pgrep", "-x", "llama-server"], capture_output=True).returncode == 0
+
+
 def comfy_up(t=3.0):
     try: httpx.get(f"{COMFY_URL}/system_stats", timeout=t).raise_for_status(); return True
     except Exception: return False
@@ -210,6 +218,8 @@ class Cycle:
         self.lines = []          # report lines
         self.steps = []          # (name, status, seconds, summary)
         self.render_window = None   # rev6: when forge render started; the report checks ComfyUI's journal from here
+        self.forced_stops = 0       # rev8: times llama-server had to be force-stopped
+        self.window_fail = ""       # rev8: why the image window did not open
         self.logf = open(OUT / f"foreman-{self.started:%Y-%m-%d}.log", "a")
 
     def log(self, s):
@@ -244,8 +254,16 @@ class Cycle:
 
     def image_window(self):
         if self.dry: return True
-        if llama_up():
+        if llama_up() or llama_alive():
             self.log("  stopping llama-server (image window)"); systemctl("stop", "llama-server"); time.sleep(3)
+        if llama_alive():                                                        # rev8: stopped on paper, still holding its memory
+            self.log("  !! llama-server is still running after the stop: force-stopping it")
+            subprocess.run(["pkill", "-9", "-x", "llama-server"]); self.forced_stops += 1
+            t0 = time.time()
+            while llama_alive() and time.time() - t0 < 30: time.sleep(1)
+            if llama_alive():
+                self.window_fail = "llama-server would not exit, so ComfyUI was not loaded beside it"
+                self.log(f"  !! {self.window_fail}"); return False
         if not comfy_up():
             self.log("  starting comfyui"); systemctl("start", "comfyui")
         return wait_for(comfy_up, 180, "ComfyUI", self.log)
@@ -393,7 +411,7 @@ def cmd_run(args):
             if art: cy.agent("typeset", "icons", needs="comfy")                                             # rev7
             cy.close_image_window()
         else:
-            cy.steps.append(("image window", "FAILED", 0, "ComfyUI never came up")); cy.text_window()
+            cy.steps.append(("image window", "FAILED", 0, cy.window_fail or "ComfyUI never came up")); cy.text_window()
         # ---- any time
         cy.agent("lens")
         cy.agent("studio", "files")
@@ -464,6 +482,8 @@ def _report(self, before, after, args, interrupted=None):
     L.append(f"- **{after['drafts_on_etsy']} drafts** on Etsy (Shop Manager → Drafts); nothing was activated")
     if after["briefs_unrendered"]:
         L.append(f"- {after['briefs_unrendered']} styled brief(s) still waiting to render (cap {getattr(args, 'render_limit', RENDER_LIMIT)} concepts per night)")
+    if self.forced_stops:                                                        # rev8
+        L.append(f"- **llama-server hung when stopped and was force-stopped ({self.forced_stops}x).** The cycle went on. If this shows up often, look at llama-server")
     if after.get("typeset_fix"):                                                 # rev7
         L.append(f"- {after['typeset_fix']} typeset design(s) marked Fix: typeset can't act on Fix yet. Reject it, or approve it as it is")
     if after["listings_parked"]:
@@ -490,7 +510,7 @@ def _report(self, before, after, args, interrupted=None):
         L.append(f"- {label}: {before[k]} → {after[k]}")
     text = "\n".join(L)
     p = REPORTS / f"foreman-{self.started:%Y-%m-%d-%H%M}.md"
-    p.write_text(text + f"\n\n_generated {datetime.now():%Y-%m-%d %H:%M} PDT by FOREMAN rev7_\n")
+    p.write_text(text + f"\n\n_generated {datetime.now():%Y-%m-%d %H:%M} PDT by FOREMAN rev8_\n")
     (REPORTS / "latest.md").write_text(p.read_text())
     self.log("\n" + text)
     self.log(f"\nreport: {p}")
