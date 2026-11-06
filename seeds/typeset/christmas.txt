@@ -1,4 +1,4 @@
-# seeds/typeset/christmas.txt — TYPESET word file — niche "christmas" — rev4 — 2026-11-06 09:00 PST
+# seeds/typeset/christmas.txt — TYPESET word file — niche "christmas" — rev5 — 2026-11-06 14:19 PST
 # Hov's lines for typeset designs (agents/typeset.py). FORGE never reads this file; its phrase list stays seeds/phrases/christmas-phrases.txt.
 # One line per row, exactly as printed. Lines starting with # are notes.
 #
@@ -10,6 +10,8 @@
 #                     16, 12, 14 and 10 characters at most.
 # [icons: <theme>]    the objects typeset may draw for a theme, one per row, 1 to 5 plain words. A design only uses icons from its
 #                     theme's list. The stack layout picks its theme from these lists.
+# [hero: <theme>]     full subjects (a character, animal, vehicle, treat or small scene, 3 to 7 words) a layout with one big picture
+#                     (hero) may draw for a theme. Drafted by Claude 2026-11-06 for Hov to edit; no named characters, brands or people.
 # To add a theme: a new [support: name] header and its lines. To add a line: type it under its header. Then run `typeset.py check`.
 
 [support: baking]
@@ -327,3 +329,80 @@ ornament
 star
 gift tag
 slipper
+
+[hero: baking]
+gingerbread man holding a rolling pin
+plate of frosted sugar cookies
+christmas cookie jar full of cookies
+mixing bowl with a wooden spoon and sprinkles
+stack of gingerbread cookies tied with ribbon
+
+[hero: santa]
+santa claus face with rosy cheeks and a big beard
+santa claus waving in his sleigh
+santa boots beside a sack of gifts
+reindeer with a red nose and a bell collar
+santa hat on a stack of wrapped gifts
+
+[hero: cozy]
+mug of cocoa with marshmallows and a candy cane
+cozy armchair with a plaid blanket by a window
+pair of knitted socks by a fireplace
+lit candle with pine branches and berries
+small cabin in the snow with a glowing window
+
+[hero: family]
+decorated christmas tree with gifts under it
+snow globe with a little village inside
+wrapped gifts stacked with bows
+wreath with a big red bow
+stockings hanging on a mantel
+
+[hero: funny]
+elf shoe tangled in string lights
+lump of coal with a tiny bow
+ugly christmas sweater on a hanger
+reindeer wearing sunglasses
+snowman melting beside a cup of coffee
+
+[hero: nostalgia]
+vintage red pickup truck carrying a christmas tree
+cassette tape with a bow on it
+old television set showing a snowy scene
+retro string of big colored bulbs
+christmas tree made of stacked vhs tapes
+
+[hero: cookie tray]
+tray of decorated christmas cookies
+milk glass and a plate of cookies for santa
+gingerbread house with icing roof
+cookie cutters in star and tree shapes
+oven mitt holding a sheet of cookies
+
+[hero: western]
+cowboy boots with holly and jingle bells
+cowboy hat with a sprig of holly
+cactus wrapped in christmas lights
+longhorn skull with a red bow
+lasso wrapped around a candy cane
+
+[hero: kitsch mid century]
+atomic starburst christmas tree ornament
+pink ceramic christmas tree with lights
+mid century living room with a tinsel tree
+retro aluminum tree with a color wheel
+retro atomic starburst clock with tinsel
+
+[hero: coquette]
+big satin bow with pearls
+ballet slipper with a pink ribbon
+pink ornament with a bow and lace
+heart shaped box of chocolates with a ribbon
+pink wrapped gift with a huge bow
+
+[hero: mama]
+coffee mug with a big red bow
+cozy slippers with a pine sprig
+gift bag spilling tissue paper and candy
+reindeer mama and baby reindeer
+cocoa mug with a heart of marshmallows

@@ -1,0 +1,210 @@
+# seeds/typeset/western.txt — TYPESET word file — niche "western" — rev1 — 2026-11-06 14:19 PST
+# Drafted by Claude from seeds/phrases/western-phrases.txt and Hov's references (refs/western/, 15 images) for Hov to edit.
+# Same format as christmas.txt. FORGE never reads this file. Kept out on purpose (phrase-list rule): singers' names, show characters, brands.
+# [support: <theme>]  small lines, 26 characters at most; a design takes its two from ONE theme.
+# [main]              main phrases split "part1 / part2" (12 and 16 characters at most); typeset also splits the phrase-list lines itself.
+# [icons: <theme>]    objects a design may draw small, 1 to 5 words. [hero: <theme>] full subjects a hero layout may draw large.
+
+[support: cowgirl]
+Wild & Free
+Boots and Sass
+Est. Way Out West
+Saddle Up Darlin
+Raised on Country
+Dusty Boots Club
+
+[support: rodeo]
+Not My First Rodeo
+Rodeo Season
+Hold On Tight
+Eight Seconds
+Buckle Up Buttercup
+Est. Rodeo Days
+
+[support: howdy]
+Howdy Y'all
+Giddy Up
+Wild West Vibes
+Yeehaw
+Come On In
+Est. Out West
+
+[support: country music]
+Honky Tonk Nights
+Two Step Ready
+Cold Drinks Warm Nights
+Boots on the Dance Floor
+Small Town Saturday
+Est. Front Porch
+
+[support: buckaroo]
+Little Cowboy
+Mama's Little Buckaroo
+Future Bull Rider
+Raised on Ranch Life
+Tough As Nails
+Little Cowgirl
+
+[support: boutique]
+Turquoise & Leopard
+Boho Glam
+Boots and Bling
+Rhinestone Ready
+Desert Boutique
+Western Chic
+
+[main]
+Howdy / Y'all
+Howdy / Partner
+Long Live / Cowgirls
+Not My / First Rodeo
+Cowgirl / Up
+Saddle / Up
+Rodeo / Queen
+Rodeo / Babe
+Rhinestone / Cowgirl
+Cosmic / Cowgirl
+Coastal / Cowgirl
+Desert / Cowgirl
+Country / Girl
+Denim and / Pearls
+Wild / West
+Honky / Tonk
+Dusty / Boots
+Little / Buckaroo
+Future / Cowboy
+Rodeo / Dad
+Western / Mama
+Ranch / Life
+Boots and / Bling
+Boots and / Sass
+Giddy / Up
+Barrel / Racer
+Cowboy / Kisses
+Get / Western
+
+[icons: cowgirl]
+cowboy boot
+cowboy hat
+horseshoe
+lasso
+cactus
+desert sun
+wildflower
+turquoise stone
+feather
+bandana
+saddle
+wagon wheel
+
+[icons: rodeo]
+bull head
+rodeo buckle
+lasso
+cowboy hat
+cowboy boot
+horseshoe
+bucking horse
+sheriff star
+fence post
+hay bale
+rope coil
+spur
+
+[icons: howdy]
+cowboy hat
+cactus
+horseshoe
+sheriff star
+desert sun
+tumbleweed
+lasso
+cowboy boot
+longhorn skull
+saloon doors
+wanted poster frame
+rattlesnake
+
+[icons: country music]
+acoustic guitar
+cowboy boot
+cowboy hat
+vinyl record
+beer bottle
+jukebox
+microphone
+banjo
+campfire
+pickup truck
+string lights
+dance floor boots
+
+[icons: buckaroo]
+cowboy hat
+cowboy boot
+rocking horse
+lasso
+sheriff star
+horseshoe
+cactus
+teddy bear in a cowboy hat
+hay bale
+pony
+bandana
+wagon
+
+[icons: boutique]
+cowboy boot
+leopard print bow
+turquoise stone
+disco ball
+cowboy hat
+feather
+horseshoe
+fringe jacket
+pearl strand
+cactus
+rhinestone star
+western belt buckle
+
+[hero: cowgirl]
+cowgirl boots with wildflowers
+cowboy hat with a turquoise band and feather
+horse with a flower crown
+cactus in a terracotta pot with a hat on it
+western saddle with wildflowers
+
+[hero: rodeo]
+bucking horse with a rider holding on
+bull with a big rodeo buckle
+rodeo cowboy on a bucking bull
+pair of spurs on worn boots
+rodeo arena gate with a banner
+
+[hero: howdy]
+longhorn skull with wildflowers
+cactus wearing a cowboy hat and bandana
+armadillo wearing a cowboy hat
+desert sunset with a saguaro cactus
+rattlesnake coiled around a cowboy boot
+
+[hero: country music]
+acoustic guitar with a cowboy hat on its neck
+pickup truck tailgate with a guitar
+jukebox glowing in a honky tonk
+cowboy boots on a wooden dance floor
+campfire with a guitar leaning on a log
+
+[hero: buckaroo]
+little cowboy riding a rocking horse
+pony wearing a tiny cowboy hat
+teddy bear in a cowboy hat and boots
+toy wagon full of hay and a lasso
+little cowgirl boots next to a big pair of boots
+
+[hero: boutique]
+cowboy boots with leopard print and turquoise
+disco ball cowboy hat
+fringe jacket on a hanger with a turquoise necklace
+cowgirl hat with pearls and a leopard band
+western belt buckle with rhinestones

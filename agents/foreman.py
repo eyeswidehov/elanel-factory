@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-foreman-rev10-2026-11-06.py
+foreman-rev11-2026-11-06.py
 Elanel Agent Factory — FOREMAN (the supervisor)
 Created: 2026-10-24 05:10 PDT  (rev1)
+rev11 2026-11-06 PST — typeset's niche rotates: the word-file niche whose newest typeset batch is oldest gets the night.
 rev10 2026-11-06 PST — approved designs held from Etsy by the dark-background check (agents/darkcheck.py) are counted and listed under Needs you.
 rev9 2026-11-06 PST — `typeset bundle` runs after `typeset queue`: approved typeset designs become bundle cards when a group is large enough.
 rev8 2026-11-06 PST — the image window checks that llama-server is really gone. `systemctl stop` reported stopped on 2026-11-06 while the
@@ -284,9 +285,18 @@ class Cycle:
 
 # ---------------------------------------------------------------- what is waiting
 def typeset_niche():
-    """rev7: the niche typeset works tonight: the first with a word file, or "" when there is none."""
-    files = sorted((ROOT / "seeds" / "typeset").glob("*.txt"))
-    return files[0].stem if files else ""
+    """rev11: the niche typeset works tonight: of the niches with a word file, the one whose newest typeset batch is oldest (never
+    briefed first, then by name), so they take turns. "" when there is no word file."""
+    niches = sorted(p.stem for p in (ROOT / "seeds" / "typeset").glob("*.txt"))
+    if not niches: return ""
+    last = {}
+    for f in sorted((ROOT / "out" / "typeset").glob("*/specs.json")):
+        try:
+            for d in json.loads(f.read_text()).get("designs", []):
+                if d.get("niche") in niches: last[d["niche"]] = f.parent.name
+        except Exception:
+            continue
+    return min(niches, key=lambda n: (last.get(n, ""), n))
 
 
 def typeset_missing() -> int:
@@ -517,7 +527,7 @@ def _report(self, before, after, args, interrupted=None):
         L.append(f"- {label}: {before[k]} → {after[k]}")
     text = "\n".join(L)
     p = REPORTS / f"foreman-{self.started:%Y-%m-%d-%H%M}.md"
-    p.write_text(text + f"\n\n_generated {datetime.now():%Y-%m-%d %H:%M} PDT by FOREMAN rev10_\n")
+    p.write_text(text + f"\n\n_generated {datetime.now():%Y-%m-%d %H:%M} PDT by FOREMAN rev11_\n")
     (REPORTS / "latest.md").write_text(p.read_text())
     self.log("\n" + text)
     self.log(f"\nreport: {p}")

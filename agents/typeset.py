@@ -3,6 +3,9 @@
 typeset-rev3-2026-11-06.py
 Elanel Agent Factory — TYPESET (layout designs: words set in real fonts by code, icons from the icon library)
 Created: 2026-11-06 06:20 PST  (rev1 — a batch tool)
+rev3c 2026-11-06 PST — ready for a second niche: `[hero: theme]` lists in the word file (a hero subject comes from the design's theme's list when
+  there is one); the brief is told which main phrases are still free in a layout, not only which are taken; icons/build/cut take `--batch <name>`;
+  the `turquoise` color set. FOREMAN rev11 rotates the niche across the word files.
 rev3b 2026-11-06 PST — pictures in a picture-line style: `art_style` may be a prompts/styles.yaml id (its art_direction becomes the picture
   prompt); `brief --art a,b` alternates styles across a batch. The hero layout (layouts/hero.yaml) is the first use: the combined line.
 rev3 2026-11-06 PST — layouts are files (Hov: piece 1 of "the factory reads the references"): layouts/<name>.yaml, read at start and drawn by
@@ -78,6 +81,7 @@ PALETTES = {
     "classic":     {"ink": "#1F5B38", "pop": "#B4302A", "paper": "#FBF1DF"},
     "blush":       {"ink": "#8A2D4B", "pop": "#E38AA5", "paper": "#FFF4F6"},
     "atomic":      {"ink": "#1F6F74", "pop": "#D9486B", "paper": "#FFF6E9"},
+    "turquoise":   {"ink": "#3B2A1A", "pop": "#2A8C86", "paper": "#FFF6E8"},   # western: dark leather brown and turquoise on cream
 }
 LAYOUT_DIR = ROOT / "layouts"                                        # rev3: one file per layout; read at start (LAYOUTS, below)
 ART_DIR = ROOT / "out" / "art"                                        # full-color illustrations for the frame layout: out/art/<palette>/<slug>.png
@@ -118,10 +122,11 @@ def art_prompt(style: str) -> str:
     if style not in bank: raise KeyError(f"unknown art style {style!r}: not in typeset ({', '.join(ART_STYLES)}) and not a prompts/styles.yaml id")
     wording = PICTURE_WORDING.get(style) or bank[style]["art_direction"].rstrip(". ")
     return "A single illustration of {what}, drawn in this style: " + wording + "." + PICTURE_GUARD
-ART_COLORS = {"gingerbread": "caramel, warm brown, cream and a little soft red", "retro": "red, mint green, caramel and cream",
+ART_COLORS = {"gingerbread": "caramel, warm brown, cream and a little soft red", "retro": "red, mint green, caramel and cream", "turquoise": "turquoise, leather brown, caramel, cream and a little rust red",
               "evergreen": "deep green, gold, cream and a little red", "classic": "red, green, cream and black", "blush": "soft pink, rose, cream and a little gold",
               "atomic": "bubblegum pink, turquoise, cherry red, cream and a little gold"}
-THEME_PALETTE = {"coquette": "blush", "western": "gingerbread", "cookie tray": "gingerbread", "kitsch mid century": "atomic", "nostalgia": "classic"}   # a theme's own color set
+THEME_PALETTE = {"coquette": "blush", "western": "gingerbread", "cookie tray": "gingerbread", "kitsch mid century": "atomic", "nostalgia": "classic",
+                 "cowgirl": "turquoise", "rodeo": "turquoise", "howdy": "turquoise", "boutique": "blush", "buckaroo": "gingerbread", "country music": "gingerbread"}   # a theme's own color set
 THEME_ART = {"kitsch mid century": "kitsch", "nostalgia": "doodle"}   # a theme's own art style (frame and stack; other layouts only with --art)
 
 
@@ -318,6 +323,22 @@ def star(cx, cy, r, fill):
     return f'<polygon points="{" ".join(pts)}" fill="{fill}"/>'
 
 
+NICHE_ORNAMENT = {"christmas": "snowflake"}                           # rev3c: the small ornament a layout scatters; other niches get a sparkle
+
+
+def sparkle(cx, cy, r, color):
+    """A four-point sparkle, the ornament for niches that have no snow."""
+    k = r * 0.22
+    pts = [(cx, cy - r), (cx + k, cy - k), (cx + r, cy), (cx + k, cy + k), (cx, cy + r), (cx - k, cy + k), (cx - r, cy), (cx - k, cy - k)]
+    return f'<polygon points="{" ".join(f"{x:.1f},{y:.1f}" for x, y in pts)}" fill="{color}"/>'
+
+
+def ornament(cx, cy, r, color):
+    """The design's niche decides: snowflakes for christmas, sparkles elsewhere (the layout files say `snowflakes`; they mean this)."""
+    kind = NICHE_ORNAMENT.get((_cur or {}).get("niche", "christmas"), "sparkle")
+    return snowflake(cx, cy, r, color) if kind == "snowflake" else sparkle(cx, cy, r, color)
+
+
 def snowflake(cx, cy, r, color):
     out = []
     for k in range(6):
@@ -499,7 +520,7 @@ def draw(lay, d, pal):
         elif k == "snowflakes":
             for entry in st["at"]:
                 dx, y, r = (E(v) for v in entry[:3])
-                p.append(snowflake(cx + dx, y, r, color(entry[3] if len(entry) > 3 else st["fill"])))
+                p.append(ornament(cx + dx, y, r, color(entry[3] if len(entry) > 3 else st["fill"])))
         elif k == "stars_beside":
             r_ = st["ref"]; half = ns[f"{r_}.w"] / 2; yb = ns[f"{r_}.y"]
             for kk in range(1, st["n"] + 1):
@@ -629,7 +650,7 @@ def wordfile(niche):
     return support, mains
 
 
-def iconlists(niche):
+def iconlists(niche, section="icons"):
     """{theme: [objects]} from the [icons: theme] sections of seeds/typeset/<niche>.txt. Empty: the text model names icons freely."""
     f = ROOT / "seeds" / "typeset" / f"{niche}.txt"
     out, cur = {}, None
@@ -637,9 +658,14 @@ def iconlists(niche):
         for l in f.read_text().splitlines():
             l = l.strip()
             m = re.fullmatch(r"\[\s*(\w+)\s*(?::\s*([\w \-]+?)\s*)?\]", l)
-            if m: cur = out.setdefault(m.group(2).lower(), []) if m.group(1).lower() == "icons" and m.group(2) else None
+            if m: cur = out.setdefault(m.group(2).lower(), []) if m.group(1).lower() == section and m.group(2) else None
             elif cur is not None and l and not l.startswith("#"): cur.append(l.lower())
     return out
+
+
+def heroes(niche):
+    """{theme: [full subjects]} from the [hero: theme] sections of the word file: what a layout with a `subject` may draw large."""
+    return iconlists(niche, "hero")
 
 
 def stacks(niche):
@@ -665,6 +691,7 @@ WORDS. Never invent or change a word: every line is copied exactly (same words, 
     MAIN_SPLITS (when given): use an entry exactly as it is split there, "part1 / part2".
     PHRASES: one whole phrase, split in two at a natural break.
   part1: at most 12 characters. part2: at most 16 characters. Neither may be empty. No two designs may share a main phrase.
+  When a design lists main_phrases_still_free_in_this_layout, its main phrase MUST be one of those (the others were made already).
 """
 SYSTEM_PLAIN = """- top and bottom are each one WHOLE phrase from PHRASES, at most 26 characters each, different from each other and from the main phrase,
   and they should suit the main phrase (one theme per design: baking, Santa, cozy, family, funny...). "theme" is one word for that theme.
@@ -686,8 +713,9 @@ small / BIG / small / HUGE. Take them from one of these:
 SYSTEM_SUBJECT = """
 HERO SUBJECT. For a design marked "hero_is_a_subject", hero_icon is not a small icon: it is ONE full subject that suits the main phrase,
 named in 3 to 7 plain words, a character, animal, vehicle, treat or small scene ("santa claus winking with rosy cheeks", "vintage red
-pickup truck carrying a tree", "cowboy boots with holly and bells"). Invent it to fit the words; it is NOT taken from ICON_LISTS and is
-never a brand, a named character or a real person. side_icon and small_icons stay as described (from ICON_LISTS when given).
+pickup truck carrying a tree", "cowboy boots with holly and bells"). When HERO_SUBJECTS is given, copy it exactly from the list of the
+design's theme; otherwise invent it to fit the words. It is NOT taken from ICON_LISTS and is never a brand, a named character or a real
+person. side_icon and small_icons stay as described (from ICON_LISTS when given).
 """
 SYSTEM_LISTS = """
 ICON LISTS. ICON_LISTS is given, so do not invent icons: every icon (hero_icon, side_icon and each of small_icons) is copied exactly
@@ -701,7 +729,7 @@ christmas tree, cocoa mug, wrapped gift, jingle bell, wreath, snow globe, sleigh
 - Prefer icons from ALREADY_DRAWN when they suit the theme; add new ones where the theme needs them."""
 
 
-def check_spec(x, bank, used_main, entries, support=None, mains=(), template="", four=(), icons=None):
+def check_spec(x, bank, used_main, entries, support=None, mains=(), template="", four=(), icons=None, hero_lists=None):
     """Errors for one design's words and icons; [] when it can be built."""
     if is_lines(template): return check_stack(x, bank, used_main, entries, four, icons)   # rev3
     from warden import check_text
@@ -716,6 +744,8 @@ def check_spec(x, bank, used_main, entries, support=None, mains=(), template="",
     if main in fixed and (norm(x["part1"]), norm(x["part2"])) != tuple(norm(v) for v in fixed[main]):
         errs.append(f"'{x['part1']} {x['part2']}' is in MAIN_SPLITS: split it as '{fixed[main][0]} / {fixed[main][1]}'")
     elif main not in fixed and main not in bankn: errs.append(f"part1 + part2 = '{x['part1']} {x['part2']}' is not in MAIN_SPLITS or PHRASES")
+    for k in ("top", "bottom"):                                           # rev3c: a small line that repeats the main phrase (seen 2026-11-06)
+        if norm(x[k]) == main: errs.append(f"{k} repeats the main phrase; pick another line")
     if main in used_main: errs.append(f"main phrase '{x['part1']} {x['part2']}' is already used by another design")
     if support:
         theme = norm(x.get("theme", ""))
@@ -733,13 +763,18 @@ def check_spec(x, bank, used_main, entries, support=None, mains=(), template="",
     for k, n in LIMITS.items():
         if len(x[k].strip()) > n: errs.append(f"{k} '{x[k]}' is {len(x[k].strip())} characters, limit {n}")
     mine = (icons or {}).get(norm(x.get("theme", "")))
-    return errs + icon_errs(x, entries, set(mine) if mine else None, free_hero=bool(LAYOUTS.get(template, {}).get("subject")))
+    theme_ = " ".join(str(x.get("theme", "")).lower().split())
+    return errs + icon_errs(x, entries, set(mine) if mine else None, free_hero=bool(LAYOUTS.get(template, {}).get("subject")),
+                            hero_list=set((hero_lists or {}).get(theme_, ())))
 
 
-def icon_errs(x, entries, allowed=None, free_hero=False):
-    """free_hero: the layout wants a full subject as its hero (layouts/<name>.yaml `subject`), so hero_icon may be off the lists and longer."""
+def icon_errs(x, entries, allowed=None, free_hero=False, hero_list=None):
+    """free_hero: the layout wants a full subject as its hero (layouts/<name>.yaml `subject`), so hero_icon may be off the icon lists and
+    longer; with hero_list (the theme's [hero] lines) it must be one of those."""
     from warden import check_text
     errs = []
+    if free_hero and hero_list and " ".join(str(x.get("hero_icon", "")).lower().split()) not in hero_list:
+        errs.append(f"hero_icon '{x.get('hero_icon')}' is not on this theme's HERO_SUBJECTS list. Choose from: {sorted(hero_list)}")
     if allowed is not None:                                              # Hov's list for this theme: nothing else is drawn
         off = [str(s) for s in [*([] if free_hero else [x.get("hero_icon")]), x.get("side_icon"), *(x.get("small_icons") or [])] if " ".join(str(s).lower().split()) not in allowed]
         if off: errs.append(f"not on this theme's ICON_LISTS list: {off}. Choose from: {sorted(allowed)}")
@@ -812,11 +847,12 @@ def cmd_brief(args):
     if not forge.llama_up():
         sys.exit(f"llama-server not reachable at {forge.LLM_BASE_URL}. Start it: systemctl --user start llama-server")
     bank = phrases(args.niche); entries = load_blocklist(BLOCKLIST); support, mains = wordfile(args.niche); four = stacks(args.niche); icons = iconlists(args.niche)
+    hero_lists = heroes(args.niche)
     arts = [a.strip() for a in (args.art or "").split(",") if a.strip()]   # rev3b: one or more art styles, alternating across the batch
     for a in arts: art_prompt(a)                                            # an unknown style fails here, before the text model is called
     if args.themes:                                                      # only these themes' small lines and icons are offered
         keep = {t.strip().lower() for t in args.themes.split(",")}
-        support = {k: v for k, v in support.items() if k in keep}; icons = {k: v for k, v in icons.items() if k in keep}
+        support = {k: v for k, v in support.items() if k in keep}; icons = {k: v for k, v in icons.items() if k in keep}; hero_lists = {k: v for k, v in hero_lists.items() if k in keep}
     tnames, pnames = ([args.layout] if args.layout else [t for t in LAYOUTS if not LAYOUTS[t].get("on_request")]), list(PALETTES)   # rev3
     rows = any(is_lines(t) for t in tnames)
     subj = any(LAYOUTS[t].get("subject") for t in tnames)                 # a layout whose hero is a full subject, not an icon
@@ -828,16 +864,24 @@ def cmd_brief(args):
     for f in OUT.glob("*/specs.json"):
         for d in json.loads(f.read_text())["designs"]:
             if (f.parent / f"{d['n']:02d}-{slug(d['main'])}.svg").exists(): made.setdefault(d["template"], set()).add(" ".join(d["main"].lower().split()))
+    def splittable(ph):                                                  # a phrase-list line the layout can set as part1 / part2
+        w = ph.split(); return any(len(" ".join(w[:i])) <= LIMITS["part1"] and len(" ".join(w[i:])) <= LIMITS["part2"] for i in range(1, len(w)))
+    candidates = [f"{a} / {b}" for a, b in mains] + [ph for ph in bank if splittable(ph) and " ".join(ph.lower().split()) not in {" ".join(f"{a} {b}".lower().split()) for a, b in mains}]
+    def free_in(template, done):                                         # rev3c: what the model may still pick, not only what is taken
+        taken = made.get(template, set()) | {" ".join(d["main"].lower().split()) for d in done.values()}
+        return [c for c in candidates if " ".join(c.replace(" / ", " ").lower().split()) not in taken]
     done, errors = {}, {}
     for attempt in (1, 2, 3, 4):
         todo = [p for p in plan if p["n"] not in done]
         if not todo: break
-        user = json.dumps({"designs": [{"n": p["n"], "layout": p["template"], "how_it_is_set": TEMPLATES[p["template"]], "main_phrases_already_made_in_this_layout": sorted(made.get(p["template"], ())),
+        user = json.dumps({"designs": [{"n": p["n"], "layout": p["template"], "how_it_is_set": TEMPLATES[p["template"]],
+                                        **({"main_phrases_still_free_in_this_layout": free_in(p["template"], done)} if not is_lines(p["template"]) else {}),
                                         **({"hero_is_a_subject": True} if LAYOUTS[p["template"]].get("subject") else {}),
                                         **({"fix_these_errors": errors[p["n"]]} if p["n"] in errors else {})} for p in todo],
                            "main_phrases_already_used": sorted(d["main"] for d in done.values()),
                            **({"SUPPORT": support} if support else {}), **({"MAIN_SPLITS": [f"{x} / {y}" for x, y in mains]} if mains else {}),
                            **({"STACKS": [" / ".join(f) for f in four]} if four and rows else {}), **({"ICON_LISTS": icons} if icons else {}),
+                           **({"HERO_SUBJECTS": hero_lists} if hero_lists and subj else {}),
                            "PHRASES": bank, "ALREADY_DRAWN": drawn}, indent=1)
         try:
             got = forge.extract_json(forge.call_llm(system, user, 600, log)).get("designs", [])
@@ -846,7 +890,7 @@ def cmd_brief(args):
         for x in got:
             p = next((q for q in todo if q["n"] == x.get("n")), None)
             if not p or p["n"] in done: continue
-            errs = check_spec(x, bank, {" ".join(d["main"].lower().split()) for d in done.values()}, entries, support, mains, p["template"], four, icons)
+            errs = check_spec(x, bank, {" ".join(d["main"].lower().split()) for d in done.values()}, entries, support, mains, p["template"], four, icons, hero_lists)
             if not errs:
                 mainx = " ".join((" ".join(x["lines"]) if is_lines(p["template"]) else f"{x['part1']} {x['part2']}").lower().split())
                 if mainx in made.get(p["template"], ()): errs = [f"'{mainx}' was already made in the {p['template']} layout in an earlier batch: choose another main phrase"]
@@ -861,14 +905,22 @@ def cmd_brief(args):
             done[p["n"]] = {**p, **({"art_style": style} if style else {}), "palette": args.palette or THEME_PALETTE.get(theme) or p["palette"], "factory": "elanel-etsy", "niche": args.niche, "theme": theme, **words,
                             "hero_icon": x["hero_icon"].strip().lower(), "side_icon": x["side_icon"].strip().lower(), "small_icons": sm}
             log(f"    {p['n']:2} {p['template']:6} {done[p['n']]['palette']:11} {done[p['n']]['main']!r}  [{done[p['n']]['theme']}]  " + (f"rows={words['lines']}" if "lines" in words else f"top={x['top']!r} bottom={x['bottom']!r}") + f"  icons={[done[p['n']]['hero_icon'], done[p['n']]['side_icon'], *sm]}")
-    day = OUT / f"{datetime.now():%Y-%m-%d-%H%M}"; day.mkdir(parents=True, exist_ok=True)      # one folder per batch
+    day = OUT / f"{datetime.now():%Y-%m-%d-%H%M}"                      # one folder per batch
+    for suffix in "bcdefgh":                                             # rev3c: two briefs in one minute overwrote each other once (2026-11-06)
+        if not (day / "specs.json").exists(): break
+        day = OUT / f"{datetime.now():%Y-%m-%d-%H%M}{suffix}"
+    day.mkdir(parents=True, exist_ok=True)
     specs = [done[n] for n in sorted(done)]
     (day / "specs.json").write_text(json.dumps({"generated": datetime.now().isoformat(timespec="minutes"), "designs": specs}, indent=1))
     log(f"done: {len(specs)} ready, {args.n - len(specs)} failed -> {day / 'specs.json'}")
 
 
 # ---------------------------------------------------------------- icons: render what the specs need and the library lacks
+_batch = ""                                                           # rev3c: --batch <folder name> picks a batch; "" is the newest
 def latest():
+    if _batch:
+        if not (OUT / _batch / "specs.json").exists(): sys.exit(f"no batch {_batch!r} in {OUT}")
+        return OUT / _batch
     days = sorted(p for p in OUT.glob("*") if (p / "specs.json").exists())
     if not days: sys.exit("no specs yet: run `typeset.py brief` first")
     return days[-1]
@@ -1277,13 +1329,15 @@ def main():
     b.add_argument("--palette", default="", choices=["", *PALETTES], help="only this color set")
     b.add_argument("--themes", default="", help="only these themes, comma-separated (default: all in the word file)")
     b.add_argument("--art", default="", help="draw the pictures in this art style, or alternate several: a,b (typeset's own or a prompts/styles.yaml id; a flat layout then gets no cut files)")   # rev3b
-    sub.add_parser("icons"); sub.add_parser("build"); sub.add_parser("cut")
+    for name in ("icons", "build", "cut"):
+        sub.add_parser(name).add_argument("--batch", default="", help="this batch folder under out/typeset (default: the newest)")   # rev3c
     q = sub.add_parser("queue"); q.add_argument("--all", action="store_true", help="every batch, not only the newest"); q.add_argument("--dry-run", action="store_true")
     u = sub.add_parser("bundle"); u.add_argument("--niche", default="christmas"); u.add_argument("--theme", default="", help="only this group (a theme, or all)")
     u.add_argument("--min", type=int, default=4, help="approved designs a theme needs for a bundle"); u.add_argument("--min-all", type=int, default=8, help="approved flat designs the niche needs for its whole bundle")
     u.add_argument("--grow", type=int, default=5, help="new designs a group needs before it gets another bundle"); u.add_argument("--dry-run", action="store_true")
     c = sub.add_parser("check"); c.add_argument("--niche", default="christmas")
     args = ap.parse_args()
+    global _batch; _batch = getattr(args, "batch", "") or ""             # rev3c
     {"brief": cmd_brief, "icons": cmd_icons, "build": cmd_build, "check": cmd_check, "cut": cmd_cut, "queue": cmd_queue, "bundle": cmd_bundle}[args.cmd](args)
 
 
