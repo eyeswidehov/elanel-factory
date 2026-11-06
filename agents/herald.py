@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """
-herald-rev17-2026-11-06.py
+herald-rev19-2026-11-06.py
 Elanel Agent Factory — HERALD (Agent 7: publish + watch)
 Created: 2026-10-22 03:05 PDT  (rev1)
+rev19 2026-11-06 PST — publish holds a listing whose saved files differ from the card's (the files were remade after SCRIBE wrote the copy):
+  HERALD uploads the listing's saved paths, and a remake can leave an old file behind under its old name. `scribe.py --redo --variant` clears it.
+rev18 2026-11-06 PST — the dark-background check (agents/darkcheck.py): publish holds a listing whose design file would show white on a
+  dark shirt, until Hov releases it (`studio.py dark-ok <variant_id>`) or the file is remade. A file with no check on record is measured here.
 rev17 2026-11-06 PST — zips. Etsy takes 5 digital files of 20 MB and .zip, but no loose .svg (help page 115015628347, read 2026-11-06).
   A listing's SVG files (svg, cut_svg, cut_1color_svg) are zipped when the draft is made, with a copy of the PNG; the PNG is also
   uploaded loose. A TYPESET bundle uploads its zip file(s) only, and adds up to 8 of its designs as extra listing photos.
@@ -106,6 +110,8 @@ from urllib.parse import parse_qs, urlencode, urlparse
 
 import httpx
 from PIL import Image
+
+import darkcheck                      # agents/darkcheck.py (rev18)
 
 ROOT = Path(__file__).resolve().parent.parent
 ENV = ROOT / ".env"
@@ -484,6 +490,17 @@ def stale_drafts(published: list[dict], statuses: dict) -> list[dict]:
     return [p for p in published if p.get("listing_id") and p.get("variant_id") and statuses.get(p["variant_id"]) not in APPROVED]
 
 
+def dark_reason(files: dict) -> str:
+    """rev18: why this design's file is held by the dark-background check, or "". Taken from the card as STUDIO wrote it; a file with no
+    check on record (made before STUDIO rev11, or by typeset) is measured here. A bundle is not measured: its designs are."""
+    if files.get("bundle") or files.get("dark_check"):
+        return darkcheck.held(files)
+    src = files.get("transparent_png") or files.get("print_png")
+    if not src or not (OUT / src).exists():
+        return ""
+    return darkcheck.held({"dark_check": darkcheck.check(OUT / src)})
+
+
 def do_publish(limit: int | None, variant: str | None = None):
     e = env_read()
     shop_id = e.get("ETSY_SHOP_ID") or sys.exit("run whoami first")
@@ -503,12 +520,26 @@ def do_publish(limit: int | None, variant: str | None = None):
     todo = [l for l in todo if l not in held]
     for l in held:
         print(f"  {l['variant_id']}\n    HELD: design is {statuses.get(l['variant_id'])}, not approved")
+    p03 = QUEUE / "03-designs.json"                           # rev18: the dark-background check, on the card's files as they are now
+    cards = {v.get("variant_id"): v.get("files") or {} for d in (json.loads(p03.read_text()).get("designs", []) if p03.exists() else []) for v in d.get("variants", [])}
+    dark = {}; remade = set()
+    same = lambda f: {k: v for k, v in (f or {}).items() if k != "dark_check"}
+    for l in todo:
+        if cards.get(l["variant_id"]) and same(cards[l["variant_id"]]) != same(l["files"]):   # rev19: the copy was written for other files
+            remade.add(l["variant_id"])
+            print(f"  {l['variant_id']}\n    HELD: the design's files were remade after this copy was written. Rewrite it: scribe.py --redo --variant {l['variant_id']}")
+            continue
+        why = dark_reason(cards.get(l["variant_id"]) or l["files"])
+        if why:
+            dark[l["variant_id"]] = why
+            print(f"  {l['variant_id']}\n    HELD: {why}. Look at it on dark, then release it (studio.py dark-ok {l['variant_id']}) or remake the file")
+    todo = [l for l in todo if l["variant_id"] not in dark and l["variant_id"] not in remade]
     stale = len(stale_drafts(pub["published"], statuses))
     stale_note = f" {stale} older draft(s) for designs no longer approved: herald.py stale." if stale else ""
     if limit:
         todo = todo[:limit]
     if not todo:
-        print(f"nothing ready to publish, {len(held)} held (approve designs, run studio.py files, then scribe.py).{stale_note}"); return
+        print(f"nothing ready to publish, {len(held)} held, {len(dark)} held by the dark-background check, {len(remade)} held for new copy (approve designs, run studio.py files, then scribe.py).{stale_note}"); return
     try:
         taxonomy_id_for(True)   # fail early, before any draft is created
     except RuntimeError as err:
@@ -539,7 +570,7 @@ def do_publish(limit: int | None, variant: str | None = None):
                 if rec not in pub["published"]: pub["published"].append(rec)
                 by_variant[L["variant_id"]] = rec; save()
                 print(f"    FAILED (will retry next run): {rec['error'][:200]}")
-    print(f"done — {len(todo) - skipped - failed - late} draft(s) complete, {skipped} skipped (physical), {len(held) + late} held (design not approved), {failed} failed. Shop Manager > Listings > Drafts. Nothing was activated.{stale_note}")
+    print(f"done — {len(todo) - skipped - failed - late} draft(s) complete, {skipped} skipped (physical), {len(held) + late} held (design not approved), {len(dark)} held (white on dark), {len(remade)} held (files newer than the copy), {failed} failed. Shop Manager > Listings > Drafts. Nothing was activated.{stale_note}")
 
 
 def svg_zip(files: dict, fname: str, variant_id: str) -> Path:

@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """
-studio-rev10-2026-11-06.py
+studio-rev11-2026-11-06.py
 Elanel Agent Factory — STUDIO (Agent 6: print files, later mockups and video)
 Created: 2026-10-23 07:30 PDT  (rev1 — the "files" step only)
+rev11 2026-11-06 PST — the dark-background check (agents/darkcheck.py). Every file made here is measured for light specks and for a
+  light background left behind; the result goes on the card and the record as `dark_check`. A file over a limit is held from Etsy by
+  HERALD until Hov has looked at it on dark: `dark-ok <variant_id>` releases it. `dark-check` measures designs that already have files.
 rev10 2026-11-06 PST — background removal that takes the paper grain with it (`remove_paper`). The renders sit on cream paper with grain;
   the corner flood fill left the grain as light specks, on some designs as white clouds that would print on a dark shirt. Now the paper
   color is measured on the edge ring and everything within PAPER_TOL of it that is connected to the edge is cleared, plus paper-colored
@@ -82,6 +85,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import darkcheck                      # agents/darkcheck.py (rev11)
 from queuefile import DesignsWriter   # agents/queuefile.py (rev7)
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -294,6 +298,9 @@ def make_files(src: Path, dest: Path, finish: str, log) -> dict:
     rgba.save(dest / "design-transparent.png")
     out = {"finish": finish, "source": rel(src), "transparent_png": rel(dest / "design-transparent.png"),
            "size_px": list(rgba.size)}
+    out["dark_check"] = darkcheck.check(rgba, dest / "on-dark.jpg")  # rev11
+    if not out["dark_check"]["ok"]:
+        out["dark_check"]["preview"] = rel(dest / "on-dark.jpg"); log(f"    HELD from Etsy: {out['dark_check']['why']}")
     if finish == "flat":
         buf = dest / "design-transparent.png"
         src_bytes = buf.read_bytes()
@@ -366,7 +373,7 @@ def cmd_files(args):
             rec = make_files(OUT / v["file"], FILES / c["concept_id"] / v["variant_id"], finish, log)
             rec.update({"concept_id": c["concept_id"], "variant_id": v["variant_id"], "keyword": c.get("keyword"),
                         "niche": c.get("niche", "default"), "digital": c.get("digital", True)})
-            vfiles = {k: rec[k] for k in ("svg", "svg_kind", "print_png", "transparent_png", "preview", "colors", "print_px", "paths", "png_only", "svg_note", "press_png", "press_px", "upscale") if k in rec}
+            vfiles = {k: rec[k] for k in ("svg", "svg_kind", "print_png", "transparent_png", "preview", "colors", "print_px", "paths", "png_only", "svg_note", "press_png", "press_px", "upscale", "dark_check") if k in rec}
             w.patch(c["concept_id"], v["variant_id"], files=vfiles)
             ok += 1
             log(f"    OK {rec['seconds']}s -> out/files/{c['concept_id']}/{v['variant_id']}/")
@@ -377,6 +384,55 @@ def cmd_files(args):
                 {"concept_id": c["concept_id"], "variant_id": v["variant_id"], "status": "failed", "error": str(e)[:300]}]
         files["generated"] = datetime.now().isoformat(timespec="minutes"); write_json(fp, files); w.flush()
     log(f"done: {ok} ready, {fail} failed -> {fp}")
+
+
+def cmd_dark_check(args):
+    """rev11: measure the file of every approved design on a dark background, typeset's too (bundles are not measured: their designs
+    are). Read-only unless --apply, which records the result on designs that have none; --all re-measures every one and keeps a release."""
+    dp = QUEUE / "03-designs.json"; designs = read_json(dp, None) or sys.exit("queue/03-designs.json not found")
+    fp = QUEUE / "04-files.json"; files = read_json(fp, {"generated": None, "files": []}); recs = {f["variant_id"]: f for f in files["files"]}
+    w = DesignsWriter(dp); n = bad = wrote = 0
+    for c in designs["designs"]:
+        for v in c.get("variants", []):
+            vf = v.get("files") or {}; src = vf.get("transparent_png") or vf.get("print_png")
+            if v.get("status") != "approved" or not src or vf.get("bundle") or (args.variant and v["variant_id"] != args.variant):
+                continue
+            if not (OUT / src).exists():
+                print(f"  ??    file missing: {src}"); continue
+            old = vf.get("dark_check"); write = args.apply and (args.all or not old)
+            dc = old if old and not args.all else darkcheck.check(OUT / src, (OUT / src).parent / "on-dark.jpg" if write else None)
+            if not dc["ok"] and write:
+                dc["preview"] = rel((OUT / src).parent / "on-dark.jpg")
+                dc.update({k: old[k] for k in ("ok_by", "ok_at") if old and k in old})
+            n += 1; bad += bool(darkcheck.held({"dark_check": dc}))
+            if not dc["ok"]:
+                print(f"  {'ok by ' + dc['ok_by'] if dc.get('ok_by') else 'HELD':10} specks {dc['specks']:.2%}  backdrop {dc['backdrop']:.0%}  {v['variant_id']}  {(v.get('text') or v.get('name') or '')[:40]}")
+            if write:
+                w.patch(c["concept_id"], v["variant_id"], files={**vf, "dark_check": dc}); wrote += 1
+                if v["variant_id"] in recs: recs[v["variant_id"]]["dark_check"] = dc
+    if wrote:
+        w.flush(); write_json(fp, files)
+    print(f"done: {n} approved design(s) measured, {bad} held, {wrote} record(s) written" + ("" if args.apply else " (nothing written; --apply records the results)"))
+
+
+def cmd_dark_ok(args):
+    """rev11: Hov has looked at a held design on a dark background and it is right as it is. --undo takes the release back."""
+    dp = QUEUE / "03-designs.json"; designs = read_json(dp, None) or sys.exit("queue/03-designs.json not found")
+    hit = next(((c, v) for c in designs["designs"] for v in c.get("variants", []) if v.get("variant_id") == args.variant_id), None)
+    if not hit: sys.exit(f"{args.variant_id}: no such design")
+    c, v = hit; vf = v.get("files") or {}; dc = dict(vf.get("dark_check") or {})
+    if not dc: sys.exit("this design has no dark-background check on record: run studio.py dark-check --apply first")
+    if dc.get("ok"): sys.exit("this design passed the check; nothing to release")
+    if args.undo:
+        dc.pop("ok_by", None); dc.pop("ok_at", None)
+    else:
+        dc["ok_by"] = "hov"; dc["ok_at"] = datetime.now().isoformat(timespec="seconds")
+    w = DesignsWriter(dp); w.patch(c["concept_id"], v["variant_id"], files={**vf, "dark_check": dc}); w.flush()
+    fp = QUEUE / "04-files.json"; files = read_json(fp, {"generated": None, "files": []})
+    for f in files["files"]:
+        if f.get("variant_id") == args.variant_id: f["dark_check"] = dc
+    write_json(fp, files)
+    print(f"{args.variant_id}: " + ("held again" if args.undo else "released; HERALD will draft it at the next publish"))
 
 
 def cmd_test(args):
@@ -392,8 +448,10 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("files"); f.add_argument("--redo", action="store_true"); f.add_argument("--variant", default="")
     t = sub.add_parser("test"); t.add_argument("image"); t.add_argument("--flat", action="store_true"); t.add_argument("--rich", action="store_true")
+    d = sub.add_parser("dark-check"); d.add_argument("--apply", action="store_true"); d.add_argument("--all", action="store_true"); d.add_argument("--variant", default="")   # rev11
+    k = sub.add_parser("dark-ok"); k.add_argument("variant_id"); k.add_argument("--undo", action="store_true")                                                                # rev11
     args = ap.parse_args()
-    cmd_files(args) if args.cmd == "files" else cmd_test(args)
+    {"files": cmd_files, "test": cmd_test, "dark-check": cmd_dark_check, "dark-ok": cmd_dark_ok}[args.cmd](args)
 
 
 if __name__ == "__main__":

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-foreman-rev9-2026-11-06.py
+foreman-rev10-2026-11-06.py
 Elanel Agent Factory — FOREMAN (the supervisor)
 Created: 2026-10-24 05:10 PDT  (rev1)
+rev10 2026-11-06 PST — approved designs held from Etsy by the dark-background check (agents/darkcheck.py) are counted and listed under Needs you.
 rev9 2026-11-06 PST — `typeset bundle` runs after `typeset queue`: approved typeset designs become bundle cards when a group is large enough.
 rev8 2026-11-06 PST — the image window checks that llama-server is really gone. `systemctl stop` reported stopped on 2026-11-06 while the
   process had hung and kept about 35 GB, and the kernel killed ComfyUI for memory. Now: stop, then look for the process by name; one that
@@ -82,6 +83,7 @@ from pathlib import Path
 
 import httpx
 
+import darkcheck                      # agents/darkcheck.py (rev10)
 from forge import not_listable
 
 
@@ -317,6 +319,7 @@ def pending_counts():
                            and not (v.get("fix_state") or {}).get("status") in ("rendered", "dormant_prestyle")),   # rev3; rev7: not typeset's
         "typeset_fix": sum(1 for v in variants if v.get("status") == "fix" and v.get("made_by") == "typeset"),   # rev7
         "designs_approved_no_files": sum(1 for v in variants if v.get("status") == "approved" and not v.get("files")),
+        "dark_held": sum(1 for v in variants if v.get("status") == "approved" and darkcheck.held(v.get("files"))),   # rev10
         "listings_ready": sum(1 for l in listings if l.get("status") == "ready" and l.get("variant_id")),
         "listings_parked": sum(1 for l in listings if l.get("status") == "needs_copy"),
         "drafts_on_etsy": sum(1 for p in published if p.get("complete")),
@@ -488,6 +491,8 @@ def _report(self, before, after, args, interrupted=None):
         L.append(f"- **llama-server hung when stopped and was force-stopped ({self.forced_stops}x).** The cycle went on. If this shows up often, look at llama-server")
     if after.get("typeset_fix"):                                                 # rev7
         L.append(f"- {after['typeset_fix']} typeset design(s) marked Fix: typeset can't act on Fix yet. Reject it, or approve it as it is")
+    if after.get("dark_held"):                                                   # rev10
+        L.append(f"- **{after['dark_held']} approved design(s) held from Etsy by the dark-background check** (white would show on a dark shirt). BENCH marks them in red; `python3 agents/studio.py dark-check` lists them. Look at each on dark, then `studio.py dark-ok <variant_id>` or remake the file")
     if after["listings_parked"]:
         L.append(f"- {after['listings_parked']} listings parked (needs_copy): SCRIBE could not write honest copy; see out/scribe log")
     L.append("")
@@ -512,7 +517,7 @@ def _report(self, before, after, args, interrupted=None):
         L.append(f"- {label}: {before[k]} → {after[k]}")
     text = "\n".join(L)
     p = REPORTS / f"foreman-{self.started:%Y-%m-%d-%H%M}.md"
-    p.write_text(text + f"\n\n_generated {datetime.now():%Y-%m-%d %H:%M} PDT by FOREMAN rev9_\n")
+    p.write_text(text + f"\n\n_generated {datetime.now():%Y-%m-%d %H:%M} PDT by FOREMAN rev10_\n")
     (REPORTS / "latest.md").write_text(p.read_text())
     self.log("\n" + text)
     self.log(f"\nreport: {p}")
