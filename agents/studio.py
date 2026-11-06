@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """
-studio-rev7-2026-10-31.py
+studio-rev8-2026-11-06.py
 Elanel Agent Factory — STUDIO (Agent 6: print files, later mockups and video)
 Created: 2026-10-23 07:30 PDT  (rev1 — the "files" step only)
+rev8 2026-11-06 PST — print SVG (Hov: no cut files for now). Every rich design also gets design.svg (svg_kind "print"), traced in
+  full color (PRINT_COLORS_MAX) to match the art; fidelity < PRINT_FIDELITY_MIN -> PNG only, reason on the card. Art that is black or
+  white gets a 1-color file (pure #000000 / #FFFFFF) only when that is as faithful as the full trace; 1 color never takes precedence.
+  Side-by-side 2026-11-06: today's 6-color cut trace and 16 colors shifted colors on shaded art. The cut trace below is unchanged and
+  only runs for flat designs (FORGE_CUT_FILES=on). `test` defaults to rich.
 rev7 2026-10-31 05:30 PDT — race fix: the "files" annotation on each variant is merged into a fresh read of
   03-designs.json under a lock (agents/queuefile.py) instead of rewriting the file from the copy loaded at start.
   04-files.json is STUDIO's own file and is written as before.
@@ -84,6 +89,10 @@ PATH_BUDGET = 150        # a cut file is tens of paths; above this it is a pictu
 FIDELITY_MIN = 0.95      # fraction of pixels the SVG must reproduce (within COLOR_TOL); the clean test badge scores 0.98, a trace that lost its pearls 0.90
 COLOR_TOL = 60           # per-pixel |dR|+|dG|+|dB| counted as "same"
 BG_TOL = 28              # flood-fill tolerance for "white" background (model renders are not pure white)
+PRINT_COLORS_MAX = 48                # rev8: full color; Hov 2026-11-06: an SVG is not reduced to the fewest colors
+ONE_COLOR_SLACK = 0.01               # rev8: a black-or-white design gets 1 color only if within this of the full-color fidelity
+PRINT_FIDELITY_MIN = 0.975           # rev8: measured 2026-11-06: blotchy 16-color Santa 0.965 and grey snowman 0.878 fail; good traces 0.978-0.994 pass
+SVG_MAX_BYTES = 20 * 1024 * 1024     # Etsy digital file limit (HERALD skips bigger files)
 SNAP_DIST = 36           # sum of |dR|+|dG|+|dB| under which two SVG fills are merged
 
 
@@ -183,6 +192,38 @@ def fidelity(svg: str, rgba: Image.Image) -> float:
     return same / 65536
 
 
+def near_bw(hexc: str) -> bool:
+    """The color is already black or white (low saturation, very dark or very light). A red one-color design is not."""
+    r, g, b = hex_to_rgb(hexc)
+    return max(r, g, b) - min(r, g, b) <= 40 and (max(r, g, b) <= 70 or min(r, g, b) >= 200)
+
+
+def print_svg(png_bytes: bytes, rgba: Image.Image, dest: Path, log) -> dict:
+    """rev8: print SVG in full color (up to PRINT_COLORS_MAX), as close to the art as the tracer gets. Hov 2026-11-06: 1 color is fine
+    for art that is black or white, but it never takes precedence: the 1-color trace is used only when it is as faithful as the full one."""
+    import vtracer
+    def trace(n):
+        t0 = time.time()
+        svg = vtracer.Config(mode="spline", filter_speckle=2, color_precision=8, max_colors=n, optimize=2, simplify=0.8).convert_bytes(png_bytes)
+        fid = fidelity(svg, rgba)
+        fills = sorted({c.upper() for c in re.findall(r'fill="(#[0-9a-fA-F]{3,6})"', svg)})
+        log(f"    print svg {n:2} colors: {len(re.findall(r'<path', svg))} paths, {len(fills)} fills, fidelity {fid:.3f}, {len(svg) // 1024} KB, {time.time() - t0:.1f}s")
+        return svg, fid, fills
+    svg, fid, colors = trace(PRINT_COLORS_MAX)
+    if fid < PRINT_FIDELITY_MIN or len(svg.encode()) > SVG_MAX_BYTES:
+        return {"png_only": True, "svg_note": f"png only: print svg fidelity {fid:.2f} < {PRINT_FIDELITY_MIN} at {PRINT_COLORS_MAX} colors"
+                if fid < PRINT_FIDELITY_MIN else f"png only: print svg {len(svg.encode()) // 2**20} MB is over Etsy's 20 MB"}
+    one, fid1, fills1 = trace(1)                                      # black-or-white art: a clean 1-color file, if just as faithful
+    if len(fills1) == 1 and near_bw(fills1[0]) and fid1 >= PRINT_FIDELITY_MIN and fid1 >= fid - ONE_COLOR_SLACK:
+        r, g, b = hex_to_rgb(fills1[0])
+        bw = "#000000" if 0.299 * r + 0.587 * g + 0.114 * b < 128 else "#FFFFFF"
+        svg, fid, colors = re.sub(r'fill="#[0-9a-fA-F]{3,6}"', f'fill="{bw}"', one), fid1, [bw]
+        log(f"    black-or-white art: 1-color svg ({bw}), fidelity {fid1:.3f} vs {PRINT_COLORS_MAX} colors")
+    (dest / "design.svg").write_text(svg)
+    return {"svg": rel(dest / "design.svg"), "svg_kind": "print", "colors": colors, "paths": len(re.findall(r"<path", svg)),
+            "svg_kb": round(len(svg) / 1024, 1), "fidelity": round(fid, 3)}
+
+
 # ---------------------------------------------------------------- raster print files (2x Lanczos; rev6)
 def raster_print_files(rgba: Image.Image, dest: Path, stem: str, log) -> dict:
     """design-press-<W>px.png (2x Lanczos of the trimmed render, transparent) + design-3600.png (Etsy copy). Returns record fields."""
@@ -238,7 +279,7 @@ def make_files(src: Path, dest: Path, finish: str, log) -> dict:
             out["fidelity"] = round(fid, 3)
             (dest / "design.svg").write_text(svg)
             (dest / f"design-{PRINT_PX}.png").write_bytes(rasterize(svg, PRINT_PX))
-            out.update({"svg": rel(dest / "design.svg"), "print_png": rel(dest / f"design-{PRINT_PX}.png"),
+            out.update({"svg": rel(dest / "design.svg"), "svg_kind": "cut", "print_png": rel(dest / f"design-{PRINT_PX}.png"),
                         "print_px": PRINT_PX, "colors": colors, "paths": len(re.findall(r"<path", svg)), "svg_kb": round(len(svg) / 1024, 1)})
             log(f"    svg {out['svg_kb']} KB, {out['paths']} paths, {len(colors)} colors {colors}; print png {PRINT_PX}px")
         else:
@@ -252,6 +293,7 @@ def make_files(src: Path, dest: Path, finish: str, log) -> dict:
             log(f"    PNG ONLY: {out['svg_note']}")
     else:
         out.update(raster_print_files(rgba, dest, f"{dest.parent.name}-{dest.name}"[-60:], log))
+        out.update(print_svg((dest / "design-transparent.png").read_bytes(), rgba, dest, log))   # rev8
     preview(rgba).save(dest / "preview.jpg", quality=88)
     out["preview"] = rel(dest / "preview.jpg")
     out["status"] = "ready"
@@ -290,7 +332,7 @@ def cmd_files(args):
             rec = make_files(OUT / v["file"], FILES / c["concept_id"] / v["variant_id"], finish, log)
             rec.update({"concept_id": c["concept_id"], "variant_id": v["variant_id"], "keyword": c.get("keyword"),
                         "niche": c.get("niche", "default"), "digital": c.get("digital", True)})
-            vfiles = {k: rec[k] for k in ("svg", "print_png", "transparent_png", "preview", "colors", "print_px", "paths", "png_only", "svg_note", "press_png", "press_px", "upscale") if k in rec}
+            vfiles = {k: rec[k] for k in ("svg", "svg_kind", "print_png", "transparent_png", "preview", "colors", "print_px", "paths", "png_only", "svg_note", "press_png", "press_px", "upscale") if k in rec}
             w.patch(c["concept_id"], v["variant_id"], files=vfiles)
             ok += 1
             log(f"    OK {rec['seconds']}s -> out/files/{c['concept_id']}/{v['variant_id']}/")
@@ -306,7 +348,7 @@ def cmd_files(args):
 def cmd_test(args):
     log = logger()
     src = Path(args.image).resolve()
-    finish = "flat" if args.flat else ("rich" if args.rich else "flat")
+    finish = "flat" if args.flat else "rich"                         # rev8: rich (print SVG) by default
     rec = make_files(src, src.parent / (src.stem + "-files"), finish, log)
     print(json.dumps(rec, indent=2))
 

@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """
-selfcheck-rev2-2026-11-03.py
+selfcheck-rev4-2026-11-05.py
 Elanel Agent Factory — selfcheck (FOREMAN's preflight)
 Created: 2026-11-03 PST  (rev1)
+rev4 2026-11-05 PST — a house look ('#@styles house:') must be 1 or 2 known styles; a niche with one skips the 4-style strict rule.
+rev3 2026-11-03 PST — a strict style list needs at least 4 known styles; a concept gets 4 different ones.
 rev2 2026-11-03 PST — note unrendered listable briefs older than their niche's phrase file: they would render without the current phrases.
 
 Checks that a cycle can run before it starts. A failed check stops the cycle and the report says why. Writes
@@ -50,6 +52,12 @@ def check_styles():
         prefer, avoid = forge.niche_style_prefs(f.stem)
         if (prefer | avoid) - ids:
             bad[f.stem] = sorted((prefer | avoid) - ids)
+        strict = forge.strict_styles(f.stem)
+        house = forge.house_styles(f.stem)                                  # rev4
+        if house and (len(house) > 2 or set(house) - ids):
+            bad[f.stem] = f"house look must be 1 or 2 known styles, got {house}"
+        elif strict and not house and len(strict & ids) < 4:
+            bad[f.stem] = f"strict list has {len(strict & ids)} known styles, needs 4"
     return not bad, f"unknown style ids: {bad}" if bad else "every style id exists"
 
 

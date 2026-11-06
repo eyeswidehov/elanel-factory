@@ -1,8 +1,16 @@
 #!/usr/bin/env python3
 """
-forge-rev17-2026-11-03.py
+forge-rev20-2026-11-06.py
 Elanel Agent Factory — FORGE (Agent 3: design)
 Created: 2026-10-22 23:25 PDT  (rev1)
+rev20 2026-11-06 PST — cut files off (Hov): FORGE_CUT_FILES=on brings rev19 back. Off: cricut/silhouette/laser/dxf/cut-file keywords are
+  held, plain svg keywords get the rich look (STUDIO rev8 makes a print SVG), waiting flat briefs are held and re-briefed, and the
+  needs_svg / wrong_finish Fix chips reseed instead of re-rendering flat.
+rev19 2026-11-05 PST — '#@styles house: a, b' in a seed file: every concept in that niche is drawn in ONE house style (1-2 listed,
+  alternating), and its 4 variants are 4 ideas in that look (words / subject / scene / free). No forced emblem. The house list is the
+  niche's strict list, so waiting briefs in other styles are held and re-briefed.
+rev18 2026-11-03 PST — '#@styles strict' in a seed file limits the niche to its prefer list in every slot, wildcard included. Waiting briefs with a
+  style off the list are held at render and re-briefed if none of them has rendered.
 rev17 2026-11-03 PST — a repeated phrase across variants fails validation when there are enough phrases to go round.
 rev16 2026-11-03 PST — brief and render take only what can list today: digital, not a pack, active niche (seed file + phrases file);
   render also needs the concept still approved. --concept or --all skips the gate; fix requests aren't touched.
@@ -123,7 +131,10 @@ COMFY_URL = os.environ.get("COMFY_URL", "http://localhost:8188").rstrip("/")
 
 SIZES = {"square": (2048, 2048), "portrait": (1536, 2048)}   # rev6: native press resolution; multiples of 16
 VARIANT_NAMES = ["typographic", "illustrative", "emblem", "wildcard"]
+HOUSE_NAMES = ["words", "subject", "scene", "free"]                  # rev19: a house-look concept: 4 ideas, one style
 FLAT_WORDS = ("svg", "cut file", "cut files", "cricut", "silhouette", "laser", "dxf", "cut-ready", "cutting")
+CUT_WORDS = ("cut file", "cut files", "cricut", "silhouette", "laser", "dxf", "cut-ready", "cutting")   # rev20: the keyword asks for a cut file
+CUT_FILES = os.environ.get("FORGE_CUT_FILES", "off").lower() == "on"   # rev20 (Hov 2026-11-06): off; "on" restores rev19
 
 FINISH = {
     "rich": "Print-ready: full color is allowed, including gradients, glows, soft shadows, painterly or photographic rendering. The subject is isolated with clean edges, nothing thinner than a pencil line, and no text other than the specified words.",   # rev8: the look comes from the assigned style
@@ -144,6 +155,7 @@ NEEDS_SVG = {"needs_svg"}
 
 def fix_action(reasons: list[str], note: str = "") -> str:
     r = set(reasons or [])
+    if not CUT_FILES: r -= NEEDS_SVG | FLIP_FINISH                          # rev20: no flat re-renders while cut files are off
     if r & NEEDS_SVG: return "flat_rerender"                                     # Hov wants the cut file: same idea, flatter
     if r & REBRIEF: return "rebrief"
     if r & FLIP_FINISH and note.startswith("STUDIO:"): return "flat_rerender"   # legacy STUDIO rev2 hand-backs
@@ -154,7 +166,7 @@ def fix_action(reasons: list[str], note: str = "") -> str:
 
 def finish_for(c: dict) -> str:
     kw = (c.get("keyword") or "").lower()
-    return "flat" if any(w in kw for w in FLAT_WORDS) else "rich"
+    return "flat" if CUT_FILES and any(w in kw for w in FLAT_WORDS) else "rich"   # rev20
 
 
 def text_clause(lines: list[str]) -> str:
@@ -196,8 +208,8 @@ class Variant(BaseModel):
     @classmethod
     def name_ok(cls, v):
         v = v.strip().lower()
-        if v not in VARIANT_NAMES and not re.fullmatch(r"piece_\d{2}", v):   # rev9: pack pieces
-            raise ValueError(f"variant name must be one of {VARIANT_NAMES} or piece_NN")
+        if v not in VARIANT_NAMES + HOUSE_NAMES and not re.fullmatch(r"piece_\d{2}", v):   # rev9: pack pieces; rev19: house names
+            raise ValueError(f"variant name must be one of {VARIANT_NAMES}, {HOUSE_NAMES} or piece_NN")
         return v
 
     @field_validator("aspect")
@@ -221,8 +233,8 @@ class Brief(BaseModel):
             if len(set(names)) != len(names):
                 raise ValueError(f"duplicate piece names: {names}")
             return v
-        if sorted(names) != sorted(VARIANT_NAMES):
-            raise ValueError(f"need exactly one of each: {VARIANT_NAMES}, got {names}")
+        if sorted(names) not in (sorted(VARIANT_NAMES), sorted(HOUSE_NAMES)):   # rev19
+            raise ValueError(f"need exactly one of each: {VARIANT_NAMES} (or {HOUSE_NAMES} for a house look), got {names}")
         return v
 
 
@@ -333,12 +345,60 @@ def niche_style_prefs(niche: str):
     return prefer, avoid
 
 
+def house_styles(niche: str) -> list:
+    """The niche's house look: '#@styles house: a, b' in seeds/<niche>.txt, 1 or 2 style ids in order. Empty = no house look. rev19
+    With a house look every variant of a concept is drawn in ONE of these styles; the four variants differ by idea, not by look."""
+    f = ROOT / "seeds" / f"{niche}.txt"
+    if not f.exists():
+        return []
+    for line in f.read_text().splitlines():
+        m = re.match(r"\s*#\s*@styles\s+house\s*:\s*(.*)$", line, re.I)
+        if m:
+            return [x.strip() for x in m.group(1).split(",") if x.strip()]
+    return []
+
+
+def strict_styles(niche: str) -> set:
+    """The only styles a niche may use when its seed file has a '#@styles strict' line: its prefer list. Empty = not strict. rev18"""
+    house = house_styles(niche)                                          # rev19: a house look is the strictest list
+    if house:
+        return set(house)
+    f = ROOT / "seeds" / f"{niche}.txt"
+    if not f.exists() or not re.search(r"(?mi)^\s*#\s*@styles\s+strict\s*$", f.read_text()):
+        return set()
+    prefer, avoid = niche_style_prefs(niche)
+    return prefer - avoid
+
+
+def strict_stale(briefs) -> set:
+    """Concepts whose waiting brief has a style off the strict list and none of it rendered: brief re-does these. rev18"""
+    rendered = {v.get("brief_at") for d in read_json(QUEUE / "03-designs.json", {"designs": []})["designs"] for v in d.get("variants", [])}
+    stale = set()
+    for b in briefs:
+        strict = strict_styles(b.get("niche", "default"))
+        off_list = strict and {v.get("style_id") for v in b.get("variants", [])} - strict
+        flat_left = not CUT_FILES and b.get("finish") == "flat" and not is_cut(b)     # rev20: drawn flat for a cut file no longer made
+        if (off_list or flat_left) and b.get("status") == "ready" and b.get("kind") != "fix" and b.get("briefed_at") not in rendered:
+            stale.add(b["concept_id"])
+    return stale
+
+
 def pick_styles(c, rng=None):
     """Four styles for one concept: one per lead slot + a wildcard from the whole bank.
     slot weight = (1 + 4 * theme hits) / (1 + uses tonight); wildcard = 1 / (1 + uses); finish-filtered; no style twice in one concept;
     text quota: at least one pick has text_role support/none (the wildcard is swapped if needed)."""
     rng = rng or random
     styles = load_styles(); usage = _load_usage(); fin = finish_for(c); text = _theme_text(c)
+    listed = [s for s in styles if s["id"] in house_styles(c.get("niche", "default"))]   # rev19: one look per concept, four ideas
+    if listed:
+        fits = [s for s in listed if fin in s.get("finish", [])] or listed
+        key = lambda s: f"house:{c.get('niche', 'default')}:{fin}:{s['id']}"   # counted per niche and finish, so the two alternate
+        low = min(usage.get(key(s), 0) for s in fits)
+        s = rng.choice([x for x in fits if usage.get(key(x), 0) == low])
+        usage[key(s)] = low + 1; usage[s["id"]] = usage.get(s["id"], 0) + 1
+        try: _usage_file().write_text(json.dumps(usage, indent=1))
+        except Exception: pass
+        return {name: s for name in HOUSE_NAMES}
     def hits(s):
         return sum(1 for t in s.get("themes", []) if re.search(r"\b" + re.escape(t.lower()) + r"s?\b", text))
     prefer, avoid = niche_style_prefs(c.get("niche", "default"))       # rev12: Hov's taste per niche
@@ -347,6 +407,11 @@ def pick_styles(c, rng=None):
         w = ((1.0 + 4.0 * hits(s)) if themed else 1.0) / (1.0 + usage.get(s["id"], 0))
         return w * (8.0 if (themed and s["id"] in prefer) else 1.0)
     pool = [s for s in styles if fin in s.get("finish", []) and s["id"] not in avoid]
+    strict = strict_styles(c.get("niche", "default"))                  # rev18: every slot, wildcard included
+    if strict:
+        listed = [s for s in styles if s["id"] in strict]
+        fits = [s for s in listed if fin in s.get("finish", [])]
+        pool = (fits if len(fits) >= 4 else listed) or pool              # too few for this finish: the list wins over the finish tag
     picks, used = {}, set()
     for slot in ("typographic", "illustrative", "emblem", "wildcard"):
         lead = SLOT_LEAD[slot]
@@ -384,9 +449,24 @@ ALL pieces share the ONE style given in the input ("pack_style") and one palette
 Each piece is a DIFFERENT subject (for clipart/element packs) or a DIFFERENT short saying (for text packs); no two pieces alike;
 vary composition and scale. A piece that needs no words has "lines": []. Set "style_id" on every piece to the given style_id."""
 
+HOUSE_SYSTEM_SUFFIX = """
+
+This niche has a HOUSE LOOK, and it replaces the four angles above. All 4 variants use the ONE style given under "styles" (same style_id,
+same techniques, one palette), so they look like one shop made them. They differ by IDEA, not by look. Name them exactly:
+1. "words": the phrase is the design; lettering in the house style, with at most a few small accents from the concept.
+2. "subject": one central subject from the concept (a character, animal or object), large; the words small beneath it, or no words.
+3. "scene": that subject doing something in a small, simple vignette, with the words worked into the composition.
+4. "free": the next idea a top seller in this niche would make, still in the house style.
+No badge, crest, seal, patch or emblem unless the house style itself is an emblem style. Use the JSON shape above with these four names."""
+
 def is_pack(c) -> bool:
     k = (c.get("keyword") or "").lower()
     return bool(c.get("pack")) or any(re.search(r"\b" + re.escape(w) + r"s?\b", k) for w in PACK_WORDS)
+
+def is_cut(c) -> bool:
+    """rev20: the keyword asks for a cut file (cricut, silhouette, laser, dxf, cut file)."""
+    k = (c.get("keyword") or "").lower()
+    return any(w in k for w in CUT_WORDS)
 
 def active_niche(niche) -> bool:
     """Hov 2026-11-03: a niche is active when it has a seed file and a phrases file. rev16"""
@@ -397,8 +477,12 @@ def not_listable(c, status=None) -> str:
     if status is not None and status not in ("approved", "hov_star"): return f"concept {status or 'missing'}"
     if c.get("digital") is not True: return "physical"
     if is_pack(c): return "pack"
+    if not CUT_FILES and is_cut(c): return "cut file (off)"                  # rev20
+    if not CUT_FILES and c.get("finish") == "flat": return "flat brief (re-brief)"   # rev20: a brief, not a concept
     niche = c.get("niche", "default")
-    return "" if active_niche(niche) else f"inactive niche {niche}"
+    if not active_niche(niche): return f"inactive niche {niche}"
+    strict = strict_styles(niche)                                        # rev18: a brief picked before the list
+    return "style outside strict list" if strict and {v.get("style_id") for v in c.get("variants", [])} - strict else ""
 
 def pack_size(c) -> int:
     if c.get("pack_size"): return int(c["pack_size"])
@@ -408,7 +492,7 @@ def pack_size(c) -> int:
 def pack_style_for(c, picks):
     k = (c.get("keyword") or "").lower()
     slot = "typographic" if any(w in k for w in TEXT_PACK_WORDS) else "illustrative"
-    return picks[slot]
+    return picks.get(slot) or next(iter(picks.values()))               # rev19: house picks have no slots
 
 def pack_user_prompt(c, entries, style, n):
     clean_tags = [t for t in (c.get("tag_bank") or []) if not check_text(t, entries)]
@@ -533,10 +617,12 @@ def write_brief(c, entries, reasoning_budget, log):
     picks = pick_styles(c)
     pack_n = pack_size(c) if is_pack(c) else 0           # rev9
     pack_style = pack_style_for(c, picks) if pack_n else None
+    house = bool(house_styles(c.get("niche", "default"))) and not pack_n   # rev19
     if pack_n:
         system += PACK_SYSTEM_SUFFIX.format(n=pack_n)
         user = pack_user_prompt(c, entries, pack_style, pack_n)
     else:
+        if house: system += HOUSE_SYSTEM_SUFFIX
         user = brief_user_prompt(c, entries, picks)
     allowed = {h["phrase"] for h in check_text(c.get("keyword", ""), entries)}
     err = ""
@@ -562,14 +648,16 @@ def write_brief(c, entries, reasoning_budget, log):
         terr = check_text_choice(b.variants, opts, tsrc)
         if terr:
             err = "text: " + terr; log(f"    attempt {attempt} {err}"); continue
+        if house and sorted(v.name for v in b.variants) != sorted(HOUSE_NAMES):   # rev19
+            err = f"house look: name the variants exactly {HOUSE_NAMES}"; log(f"    attempt {attempt} {err}"); continue
         if pack_n and len(b.variants) < max(4, int(pack_n * 0.75)):
             err = f"pack needs {pack_n} pieces, got {len(b.variants)}"; log(f"    attempt {attempt} {err}"); continue
         valid_ids = {s["id"] for s in load_styles()}
         for v in b.variants:                                   # rev8: stamp the assigned style, strip echoed finish text
             if pack_n:
                 v.style_id = pack_style["id"]                   # rev9: one style per pack, no matter what the model echoed
-            elif v.style_id not in valid_ids:
-                v.style_id = picks.get(v.name, picks["wildcard"])["id"]
+            elif house or v.style_id not in valid_ids:             # rev19: a house brief always carries its one style
+                v.style_id = (picks.get(v.name) or picks.get("wildcard") or next(iter(picks.values())))["id"]
             v.prompt = strip_fake_alpha(strip_finish_echo(v.prompt))
         b._text_source = tsrc
         return b, ""
@@ -612,7 +700,8 @@ def rebrief_fixes(args, entries, log):
         still = {"status": "fix", "decided_at": v.get("decided_at")}   # rev14: skip if Hov re-decided while the model worked
         concept = concepts.get(c["concept_id"], {"keyword": c["keyword"], "tag_bank": [], "digital": c.get("digital", True)})
         system = (PROMPTS / "forge.md").read_text() + FIX_SYSTEM_SUFFIX
-        user = json.dumps({**json.loads(brief_user_prompt(concept, entries)),
+        hs = [s for s in load_styles() if s["id"] == v.get("style_id") and s["id"] in house_styles(c.get("niche", "default"))]   # rev19: a house fix keeps its look
+        user = json.dumps({**json.loads(brief_user_prompt(concept, entries, {v["name"]: hs[0]} if hs else None)),
                            "fix_request": {"variant": v["name"], "previous_style": v.get("style"), "previous_lines": v.get("lines", []),
                                            "hov_reasons": v.get("reasons", []), "hov_note": v.get("note", "")}}, indent=2)
         allowed = {h["phrase"] for h in check_text(concept.get("keyword", ""), entries)}
@@ -625,6 +714,7 @@ def rebrief_fixes(args, entries, log):
                 if len(vs) != 1: raise ValueError(f"need exactly 1 variant, got {len(vs)}")
                 vs[0]["name"] = v["name"]
                 nv = Variant(**vs[0])
+                if hs: nv.style_id = hs[0]["id"]
                 bad = [h["phrase"] for h in check_text(nv.prompt + " " + nv.text, entries) if h["phrase"] not in allowed]
                 if bad: raise ValueError("blocklist phrase in brief: " + ", ".join(bad))
                 break
@@ -664,7 +754,9 @@ def cmd_brief(args):
     briefs = read_json(bp, {"generated": None, "briefs": []})
     done = {b["concept_id"] for b in briefs["briefs"] if b.get("status") != "dormant_prestyle"}   # rev11: a dormant brief does not count as briefed
     if not args.redo:
-        todo = [c for c in todo if c["concept_id"] not in done]
+        stale = strict_stale(briefs["briefs"])                           # rev18
+        if stale: log(f"  {len(stale)} waiting brief(s) use a style off their strict list or the old flat look: re-briefing")
+        todo = [c for c in todo if c["concept_id"] not in done or c["concept_id"] in stale]
     if not (getattr(args, "concept", "") or getattr(args, "all", False)):     # rev16
         held = {}
         for c in todo:
@@ -693,7 +785,7 @@ def cmd_brief(args):
         else:
             rec.update({"status": "needs_brief", "error": err}); fail += 1; log("    PARKED needs_brief")
         def put(bf, rec=rec, cid=c["concept_id"]):   # rev14: replace this concept's brief in a fresh locked read
-            bf["briefs"] = [x for x in bf["briefs"] if x["concept_id"] != cid] + [rec]
+            bf["briefs"] = [x for x in bf["briefs"] if x["concept_id"] != cid or x.get("kind") == "fix"] + [rec]   # rev18: fix briefs stay
             bf["generated"] = datetime.now().isoformat(timespec="minutes")
         update_json(bp, {"generated": None, "briefs": []}, put)
     log(f"done: {ok} ready, {fail} parked -> {bp}")
@@ -948,8 +1040,9 @@ def main():
         ids = {s["id"] for s in load_styles()}
         for f in sorted((ROOT / "seeds").glob("*.txt")):
             p, a = niche_style_prefs(f.stem)
-            if p or a:
-                print(f"{f.stem:14} prefer {len(p):2}  avoid {len(a):2}" + (f"   UNKNOWN: {sorted((p | a) - ids)}" if (p | a) - ids else ""))
+            h = house_styles(f.stem)                                   # rev19
+            if p or a or h:
+                print(f"{f.stem:14} prefer {len(p):2}  avoid {len(a):2}" + (f"  HOUSE {', '.join(h)}" if h else "  STRICT" if strict_styles(f.stem) else "") + (f"   UNKNOWN: {sorted((p | a | set(h)) - ids)}" if (p | a | set(h)) - ids else ""))
         return
     if args.cmd == "brief":
         if args.reasoning == 0: args.reasoning = None

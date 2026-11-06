@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """
-scribe-rev9-2026-11-03.py
+scribe-rev10-2026-11-06.py
 Elanel Agent Factory — SCRIBE (Agent 5: listing copy)
+rev10 2026-11-06 PST — print SVG (STUDIO rev8, svg_kind "print"): described as a full-color print file, and cut-file words
+  (cut file, cricut, silhouette, dxf, cutting, vinyl) never appear with it. A cut SVG (svg_kind "cut" or unset) is unchanged.
 Created: 2026-10-22 02:25 PDT  (rev1)
 rev9 2026-11-03 PST — the tags carry the search phrase the listing was made for, as sold and without the format word, where they fit 20 characters.
 rev8 2026-11-03 PST — Etsy attributes on every digital record: colors measured from the file, craft type fixed, subject, holiday
@@ -204,10 +206,15 @@ def recheck_listing(L: "Listing", allowed: set[str], entries) -> list[str]:
     return bad
 
 
+def is_print_svg(files: dict) -> bool:
+    """rev10: STUDIO rev8's full-color print SVG, not a cut file."""
+    return bool(files.get("svg")) and files.get("svg_kind") == "print"
+
+
 def formats_of(files: dict) -> list[str]:
     out = []
     if files.get("svg"):
-        out.append("SVG (vector cut file, layered by color)")
+        out.append("SVG (full-color vector for printing and resizing, layered by color)" if is_print_svg(files) else "SVG (vector cut file, layered by color)")
     if files.get("print_png"):
         out.append(f"PNG {files.get('print_px')}px transparent background, 300 DPI print size")
     if files.get("transparent_png") and not files.get("print_png"):
@@ -231,7 +238,7 @@ def file_lines(files: dict) -> list[str]:
     lines = []
     if files.get("svg") and (OUT / files["svg"]).stat().st_size <= FILE_MAX:
         n = len(files.get("colors") or [])
-        lines.append("SVG vector file" + (f", {n} colors" if n else ""))
+        lines.append("SVG vector file" + (f", {n} colors" if n else "") + ("; for printing and resizing, not a single-color cut file" if is_print_svg(files) else ""))
     for key in ("print_png", "transparent_png"):
         if not files.get(key) or (OUT / files[key]).stat().st_size > FILE_MAX:
             continue
@@ -271,7 +278,7 @@ def build_user_prompt(c: dict, clean_tags: list[str], v: dict | None = None) -> 
             "subject": design_subject(v), "style": v.get("style"), "angle": v.get("name"), "text_on_design": v.get("text") or "",
             "finish": v.get("finish"), "colors": files.get("colors") or [],
             "formats": [f.split()[0] for f in formats_of(files)],
-            "RULE": "Name ONLY these formats in the title and tags. If SVG is not listed, the words svg, vector, cut file, cricut, silhouette must not appear anywhere. This is ONE design: no bundle, pack, set or collection.",
+            "RULE": ("The SVG is a full-color print file, never a cut file: never write cut file, cricut, silhouette, cutting or vinyl. " if is_print_svg(files) else "") + "Name ONLY these formats in the title and tags. If SVG is not listed, the words svg, vector, cut file, cricut, silhouette must not appear anywhere. This is ONE design: no bundle, pack, set or collection.",
         }
     return json.dumps(body, indent=2)
 
@@ -289,6 +296,8 @@ def missing_format_words(files: dict) -> list[str]:
     words = []
     if not files.get("svg"):
         words += FORMAT_WORDS["svg"]
+    elif is_print_svg(files):                                            # rev10: a print SVG is not a cut file
+        words += [w for w in FORMAT_WORDS["svg"] if w not in ("svg", "vector", "vectors")]
     if not (files.get("print_png") or files.get("transparent_png")):
         words.append("png")
     return words + PACK_WORDS + DELIVERY_WORDS
@@ -311,6 +320,10 @@ def sell_keyword(keyword: str, files: dict) -> str:
         have = "png" if (files.get("print_png") or files.get("transparent_png")) else ""
         for w in FORMAT_WORDS["svg"]:
             k = re.sub(r"(?<![a-z0-9])" + re.escape(w) + r"(?![a-z0-9])", have, k, flags=re.I)
+    elif is_print_svg(files):                                            # rev10: "cricut svg" sells as "svg"
+        for w in FORMAT_WORDS["svg"]:
+            if w not in ("svg", "vector", "vectors"):
+                k = re.sub(r"(?<![a-z0-9])" + re.escape(w) + r"(?![a-z0-9])", "", k, flags=re.I)
     return " ".join(PACK_RE.sub("", k).split())
 
 
@@ -319,10 +332,10 @@ CUT_PHRASE = re.compile(r"(?i)(?:\b(?:for|with|on|and|or|your)\s+)?(?:a\s+)?\b(?
 
 def sanitize_copy(text: str, files: dict) -> str:
     """Deterministic cleanup for formats not in the folder. svg -> png when png exists; cut-file phrases removed."""
-    if files.get("svg"):
+    if files.get("svg") and not is_print_svg(files):                     # rev10: a print SVG still loses cut-file phrases
         return text
     have_png = bool(files.get("print_png") or files.get("transparent_png"))
-    t = re.sub(r"(?i)(?<![a-z0-9])svgs?(?![a-z0-9])", "PNG" if have_png else "", text)
+    t = text if files.get("svg") else re.sub(r"(?i)(?<![a-z0-9])svgs?(?![a-z0-9])", "PNG" if have_png else "", text)
     t = CUT_PHRASE.sub("", t)
     t = re.sub(r"(?i)\ban PNG\b", "a PNG", t)
     t = re.sub(r"(?i)\bPNG(,| and| or) PNG\b", "PNG", t)

@@ -21,7 +21,9 @@
 # Flat-capable: sign_painter_script, seventies_groovy, varsity_arch, western_slab_distressed, victorian_showcard,
 #   mid_century_flat, farmhouse_cottagecore, linocut_woodcut, coquette_bows, paper_cut_layered, kawaii_chibi,
 #   anthropomorphic_animal, hand_drawn_wreath, national_park_crest.
-#@styles prefer: sign_painter_script, chalk_hand_lettered, seventies_groovy, varsity_arch, western_slab_distressed, victorian_showcard, mid_century_flat, kitsch_retro, farmhouse_cottagecore, linocut_woodcut, coquette_bows, paper_cut_layered, kawaii_chibi, anthropomorphic_animal, hand_drawn_wreath, national_park_crest
+#@styles prefer: sign_painter_script, chalk_hand_lettered,  western_slab_distressed, victorian_showcard, mid_century_flat,  farmhouse_cottagecore, linocut_woodcut, paper_cut_layered,   hand_drawn_wreath
+#@styles house: mid_century_flat, chalk_hand_lettered
+#@styles strict
 #@styles avoid: chinoiserie_porcelain, cybercore_neon,surveillance_hud, brutalist_mono, anime_glow, blueprint_schematic, high_fashion_photoprint, distorted_portrait, tenebrism_spotlight, baroque_drama, graffiti_throwup, frutiger_aero, rave_gradient_blur
 
 # ---------------------------------------------- MEASURED (dry run 2026-11-01 12:57)
