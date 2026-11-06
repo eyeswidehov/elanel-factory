@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """
-typeset-rev2-2026-11-06.py
+typeset-rev3-2026-11-06.py
 Elanel Agent Factory — TYPESET (layout designs: words set in real fonts by code, icons from the icon library)
 Created: 2026-11-06 06:20 PST  (rev1 — a batch tool)
+rev3 2026-11-06 PST — layouts are files (Hov: piece 1 of "the factory reads the references"): layouts/<name>.yaml, read at start and drawn by
+  one interpreter (`draw`), with small expressions for the positions that depend on fitted sizes. brief, check, needed, cut and queue read the
+  file's fields (words, pictures, on_request, prints_est, finish, brief, sells_as). `check` validates the files. Same drawing as rev2.
 rev2 2026-11-06 08:49 PST — wired into the factory (Hov): `queue` hands each built design to BENCH under an approved digital keyword of its
   niche, with its finished files attached (queue/03-designs.json through the lock, queue/04-files.json). FOREMAN rev7 runs brief, icons,
   build, cut and queue every night. A main phrase is not made twice in the same layout. Also since rev1: cut files, icon lists, the
@@ -12,7 +15,7 @@ Why (Hov 2026-11-06): the image model cannot be trusted with lettering, and lett
 designs (refs/christmas/) are layouts: a few fonts and small flat icons, arranged. So here the work is split:
   words    code sets them in real fonts (fonts/, SIL OFL 1.1) and converts them to outlines; always spelled right
   icons    the image model draws ONE simple object per render; kept in out/icons/<slug>.png and reused by every later design
-  layout   templates in this file (sign, crest, poster): fixed slots, each line fitted to its slot from the real letter widths
+  layout   files in layouts/<name>.yaml (sign, crest, poster, frame, stack): fixed slots, each line fitted to its slot from the real letter widths
   choices  the text model picks the words (only lines from seeds/phrases/<niche>-phrases.txt) and the icon subjects; code checks them
 
 Steps (each its own command, so the two models never run together):
@@ -32,15 +35,19 @@ Deps (venv): fonttools, uharfbuzz (letter widths, kerning, outlines), vtracer, r
 """
 
 import argparse
+import ast
 import io
 import json
 import math
+import operator
 import re
 import sys
 import time
 import uuid
 from datetime import datetime
 from pathlib import Path
+
+import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "agents"))
@@ -70,15 +77,7 @@ PALETTES = {
     "blush":       {"ink": "#8A2D4B", "pop": "#E38AA5", "paper": "#FFF4F6"},
     "atomic":      {"ink": "#1F6F74", "pop": "#D9486B", "paper": "#FFF6E9"},
 }
-TEMPLATES = {
-    "sign":   "part1 is set BIG in tall capitals, part2 in script under it; top is an arch over the icons; bottom is a small line",
-    "crest":  "a round crest: part1 in large script, part2 in capitals under it; top and bottom curve around the edge",
-    "poster": "part1 in very large bold capitals, part2 in script over it; top is a small line above; bottom sits in an outlined pill",
-    "frame":  "a framed card: top in script, part1 in big heavy capitals, part2 in script under it, bottom in script low in the middle. "
-              "Its icons are FIVE LARGE storybook illustrations, not small icons: name each in 2 to 5 words, a cute character or treat "
-              "(hero_icon is the middle one; side_icon and the first three small_icons are the other four)",
-    "stack":  "four rows, small / BIG / small / HUGE, given as \"lines\" (see STACK LAYOUT); three large illustrations sit between rows 3 and 4",
-}
+LAYOUT_DIR = ROOT / "layouts"                                        # rev3: one file per layout; read at start (LAYOUTS, below)
 ART_DIR = ROOT / "out" / "art"                                        # full-color illustrations for the frame layout: out/art/<palette>/<slug>.png
 # 2026-11-06: the first wording said "storybook illustration" and "like a Christmas card"; 9 of 20 renders came out as a literal book or framed picture.
 ART_TAIL = (" Colors: {colors}. One object only, centered, filling about two thirds of the frame, isolated on a pure white background. "
@@ -308,143 +307,74 @@ def snowflake(cx, cy, r, color):
     return f'<g stroke="{color}" stroke-width="{lw(max(6, r * 0.13)):.1f}" stroke-linecap="round" fill="none">{"".join(out)}</g>'
 
 
-# ---------------------------------------------------------------- templates: (svg body, height)
-def tpl_sign(d, pal):
-    """Arch line, date, icon row, tall headline, script word, small line, garland. (refs/christmas: the bakery sign)"""
-    cx = W / 2; ink, pop = pal["ink"], pal["pop"]; p = []
-    R, cy = 1500, 1750
-    f = face("caps"); sz = f.fit(d["top"].upper(), R * 2.0, 185, 0.31)
-    path, span = f.arc(d["top"].upper(), cx, cy, R, sz, ink, 0.31)
-    p.append(path)
-    p += [place(d["side_icon"], pal, cx - 640, 560, 500, 420), place(d["hero_icon"], pal, cx, 480, 600, 640), place(d["side_icon"], pal, cx + 640, 560, 500, 420)]
-    for dx, dy, r in ((-345, 600, 46), (345, 600, 46), (-930, 760, 40), (930, 760, 40), (-360, 980, 58), (360, 980, 58)):
-        p.append(snowflake(cx + dx, dy, r, ink))
-    for x, word in ((520, "EST."), (W - 520, "2026")):
-        p.append(face("slab").line(word, x, 1120, 135, ink, 0.25))
-    h = face("serif"); t1 = d["part1"].upper(); hs = h.fit(t1, 3000, 740, 0.012, 0.84)
-    hb = 1290 + h.cap * hs
-    p.append(h.line(t1, cx, hb, hs, pop, 0.012, 0.84))
-    s = face("script"); ss = s.fit(d["part2"], 2100, 400)
-    sb = hb + 0.8 * ss
-    p.append(s.line(d["part2"], cx, sb, ss, ink, over=True))
-    half = s.width(d["part2"], ss) / 2
-    for k in (1, 2):                                                     # stars beside the script word, where there is room
-        x = half + 170 + (k - 1) * 210
-        if cx + x < W - 300:
-            p += [star(cx - x, sb - 100, 62, ink), star(cx + x, sb - 100, 62, ink)]
-    t = face("slab"); tb = sb + 310; bt = d["bottom"].upper(); ts = t.fit(bt, 3000, 122, 0.33)
-    p.append(t.line(bt, cx, tb, ts, pop, 0.33))
-    for dx, r in ((-250, 42), (0, 62), (250, 42)):
-        p.append(snowflake(cx + dx, tb + 150, r, ink))
-    x0, x1, y0, sag = 880, W - 880, tb + 280, 150
-    p.append(f'<path d="M {x0} {y0} Q {cx} {y0 + 2 * sag} {x1} {y0}" fill="none" stroke="{ink}" stroke-width="{lw(9)}" stroke-linecap="round"/>')
-    hang = (d["small_icons"] * 3)[:6]
-    for i, name in enumerate(hang):
-        q = 0.06 + i * (0.88 / (len(hang) - 1))
-        x = (1 - q) ** 2 * x0 + 2 * q * (1 - q) * cx + q ** 2 * x1
-        y = (1 - q) ** 2 * y0 + 2 * q * (1 - q) * (y0 + 2 * sag) + q ** 2 * y0
-        p.append(place(name, pal, x, y - 6, 215, 230))
-    return "\n".join(p), y0 + sag + 215 + 70
+# ---------------------------------------------------------------- layouts: files in layouts/, drawn by one interpreter (rev3)
+_OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv, ast.USub: operator.neg}
 
 
-def tpl_crest(d, pal):
-    """A round crest: curved line on top, three icons, script word, capitals, date line, curved line below. (refs/christmas: the sweatshirt)"""
-    cx = W / 2; ink, pop = pal["ink"], pal["pop"]; p = []
-    R, cy = 1360, 1680
-    f = face("slab"); top, bot = d["top"].upper(), d["bottom"].upper()
-    sz = min(f.fit(top, R * 1.9, 160, 0.26), f.fit(bot, R * 1.9, 160, 0.26))
-    path, span = f.arc(top, cx, cy, R, sz, ink, 0.26); p.append(path)
-    path2, span2 = f.arc(bot, cx, cy, R + f.cap * sz, sz, ink, 0.26, top=False); p.append(path2)
-    for sp, sign in ((span, -1), (span2, 1)):                            # a dot at each end of both curved lines
-        for side in (-1, 1):
-            t = side * (sp / 2 + 0.07); rr = R + f.cap * sz / 2
-            p.append(f'<circle cx="{cx + rr * math.sin(t):.1f}" cy="{cy + sign * rr * math.cos(t):.1f}" r="22" fill="{pop}"/>')
-    p += [place(d["side_icon"], pal, cx - 500, 640, 420, 420), place(d["hero_icon"], pal, cx, 560, 520, 520), place(d["side_icon"], pal, cx + 500, 640, 420, 420)]
-    s = face("script"); ss = s.fit(d["part1"], 2300, 620)
-    sb = 1170 + 0.95 * ss
-    p.append(s.line(d["part1"], cx, sb, ss, pop))
-    h = face("serif"); t2 = d["part2"].upper(); hs = h.fit(t2, 2300, 420, 0.10)
-    hb = sb + 0.30 * ss + h.cap * hs
-    p.append(h.line(t2, cx, hb, hs, ink, 0.10, over=True))
-    e = face("slab"); ey = hb + 350
-    p += [e.line("EST.", cx - 480, ey, 150, ink, 0.22), e.line("2026", cx + 480, ey, 150, ink, 0.22),
-          place(d["small_icons"][0], pal, cx, ey - 205, 250, 260)]
-    for x in (cx - 860, cx + 860):
-        p.append(snowflake(x, ey - 55, 50, pop))
-    return "\n".join(p), cy + R + f.cap * sz + 130
-
-
-def tpl_poster(d, pal):
-    """Icons on top, a small line between rules, very large bold capitals, script over them, a pill line, a row of small icons."""
-    cx = W / 2; ink, pop = pal["ink"], pal["pop"]; p = []
-    sm = d["small_icons"]
-    p += [place(sm[0], pal, cx - 760, 420, 380, 400), place(d["hero_icon"], pal, cx, 150, 660, 760), place(sm[1 % len(sm)], pal, cx + 760, 420, 380, 400)]
-    for dx, dy, r in ((-420, 300, 44), (420, 300, 44), (-1120, 560, 38), (1120, 560, 38)):
-        p.append(snowflake(cx + dx, dy, r, ink))
-    f = face("sans"); top = d["top"].upper(); sz = f.fit(top, 2100, 150, 0.30); ty = 1060
-    tw = f.width(top, sz, 0.30)
-    p.append(f.line(top, cx, ty, sz, ink, 0.30))
-    for side in (-1, 1):
-        xa, xb = cx + side * (tw / 2 + 90), cx + side * 1500
-        p.append(f'<line x1="{xa:.1f}" y1="{ty - f.cap * sz / 2:.1f}" x2="{xb:.1f}" y2="{ty - f.cap * sz / 2:.1f}" stroke="{ink}" stroke-width="{lw(10)}" stroke-linecap="round"/>')
-        p.append(star(xb + side * 80, ty - f.cap * sz / 2, 48, ink))
-    h = face("poster"); t1 = d["part1"].upper(); hs = h.fit(t1, 3100, 880, 0.02)
-    hb = 1200 + h.cap * hs
-    p.append(h.line(t1, cx, hb, hs, pop, 0.02))
-    s = face("script"); ss = s.fit(d["part2"], 2400, 470)
-    sb = hb + 0.70 * ss
-    p.append(s.line(d["part2"], cx, sb, ss, ink, over=True))
-    t = face("slab"); bt = d["bottom"].upper(); ts = t.fit(bt, 2400, 118, 0.28)
-    tb = sb + 360; bw = t.width(bt, ts, 0.28); ph = ts * 2.1
-    p.append(f'<rect x="{cx - bw / 2 - 110:.1f}" y="{tb - t.cap * ts / 2 - ph / 2:.1f}" width="{bw + 220:.1f}" height="{ph:.1f}" rx="{ph / 2:.1f}" fill="none" stroke="{ink}" stroke-width="{lw(10)}"/>')
-    p.append(t.line(bt, cx, tb, ts, ink, 0.28))
-    row = (sm[2:] + sm)[:4]; y = tb + ph / 2 + 60
-    for i, name in enumerate(row):
-        p.append(place(name, pal, cx + (i - 1.5) * 520, y, 240, 300))
-    return "\n".join(p), y + 240 + 90
-
-
-def tpl_frame(d, pal):
-    """A framed card: script line and heavy capitals on top, five large illustrations, a script line low in the middle.
-    (refs/christmas: the framed gingerbread bakery)"""
-    cx = W / 2; ink, pop = pal["ink"], pal["pop"]; H = 3900; p = []
-    def border(m, r, sw):                                                # a line frame with notched corners
-        x0, y0, x1, y1 = m, m, W - m, H - m
-        return (f'<path d="M {x0 + r} {y0} L {x1 - r} {y0} A {r} {r} 0 0 0 {x1} {y0 + r} L {x1} {y1 - r} A {r} {r} 0 0 0 {x1 - r} {y1} '
-                f'L {x0 + r} {y1} A {r} {r} 0 0 0 {x0} {y1 - r} L {x0} {y0 + r} A {r} {r} 0 0 0 {x0 + r} {y0} Z" fill="none" stroke="{pop}" stroke-width="{lw(sw)}"/>')
-    p += [border(80, 150, 24), border(150, 110, 9)]
-    s = face("script"); ts = s.fit(d["top"], 1700, 250)
-    p.append(s.line(d["top"], cx - 420, 520, ts, ink))
-    h = face("black"); t1 = d["part1"].upper(); hs = h.fit(t1, 3050, 600, 0.02)
-    hb = 640 + h.cap * hs
-    p.append(h.line(t1, cx, hb, hs, pop, 0.02))
-    ss = s.fit(d["part2"], 1500, 300); sb = hb + 0.92 * ss
-    p.append(s.line(d["part2"], cx + 760, sb, ss, ink))
-    arts = [d["side_icon"], *d["small_icons"]][:4]
-    top_y, low_y = sb + 520, 3180
-    p += [place_art(arts[0], art_key(d), pal, cx - 1090, top_y, 980, 980), place_art(arts[1], art_key(d), pal, cx + 1090, top_y, 980, 980),
-          place_art(d["hero_icon"], art_key(d), pal, cx, (top_y + low_y) / 2 - 120, 1150, 1350),
-          place_art(arts[2], art_key(d), pal, cx - 1090, low_y, 980, 1050), place_art(arts[3], art_key(d), pal, cx + 1090, low_y, 980, 1050)]
-    words = d["bottom"].split()                                           # the low script line, on two rows when it is long
-    cut_at = min(range(1, len(words)), key=lambda i: abs(len(" ".join(words[:i])) - len(" ".join(words[i:])))) if len(d["bottom"]) > 12 and len(words) > 1 else len(words)
-    rows = [" ".join(words[:cut_at])] + ([" ".join(words[cut_at:])] if cut_at < len(words) else [])
-    bs = min(s.fit(r, 1150, 220) for r in rows)
-    for i, r in enumerate(rows):
-        p.append(s.line(r, cx, low_y + 330 + i * bs * 1.25 - (len(rows) - 1) * bs * 0.6, bs, ink))
-    for dx, y, r, c in ((-560, top_y - 420, 60, ink), (560, top_y - 380, 52, pop), (-1480, (top_y + low_y) / 2, 50, pop), (1480, (top_y + low_y) / 2 + 60, 58, ink),
-                        (-520, low_y - 330, 48, pop), (540, low_y - 300, 56, ink), (-1500, 760, 44, ink), (1500, 800, 44, pop)):
-        p.append(snowflake(cx + dx, y, r, c))
-    return "\n".join(p), H
+def ev(x, ns):
+    """A number from a layout file: a number as it is, or a small arithmetic expression over the names set so far (+ - * / min max abs)."""
+    if isinstance(x, (int, float)): return x
+    def go(n):
+        if isinstance(n, ast.Expression): return go(n.body)
+        if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)): return n.value
+        if isinstance(n, ast.Name): return ns[n.id]
+        if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name): return ns[f"{n.value.id}.{n.attr}"]
+        if isinstance(n, ast.BinOp) and type(n.op) in _OPS: return _OPS[type(n.op)](go(n.left), go(n.right))
+        if isinstance(n, ast.UnaryOp) and type(n.op) in _OPS: return _OPS[type(n.op)](go(n.operand))
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in ("min", "max", "abs") and not n.keywords:
+            return {"min": min, "max": max, "abs": abs}[n.func.id](*(go(a) for a in n.args))
+        raise ValueError(f"not allowed in a layout expression: {x!r}")
+    try:
+        return go(ast.parse(str(x), mode="eval"))
+    except KeyError as e:
+        raise ValueError(f"unknown name {e} in {x!r}")
 
 
 def caps(text):
     """Capitals, but a year keeps its small s: 90's, not 90'S."""
-    return re.sub(r"(\d)['\u2019]S\b", r"\1's", text.upper())
+    return re.sub(r"(\d)['’]S\b", r"\1's", text.upper())
 
 
-def lights(p0, c0, p1, c1, p2, ink, n=4):
+def words_of(d, st):
+    """The text a step sets: a literal, or one of the design's lines, in the step's case."""
+    if "literal" in st: t = str(st["literal"])
+    else:
+        src = st["text"]; m = re.fullmatch(r"lines\[(\d)\]", src)
+        t = d["lines"][int(m.group(1))] if m else d[src]
+    return {"upper": t.upper(), "caps": caps(t)}.get(st.get("case"), t)
+
+
+def picture_name(d, src):
+    """The icon or illustration a step places: hero_icon, side_icon, small_icons[i] or third."""
+    if src == "third": return third(d)
+    m = re.fullmatch(r"small_icons\[(\d)\]", src)
+    return d["small_icons"][int(m.group(1)) % len(d["small_icons"])] if m else d[src]
+
+
+def step_names(d, st):
+    """Every picture name one step places, in order."""
+    k = st["kind"]
+    if k in ("icon", "art"): return [picture_name(d, st["name"])]
+    if k == "icon_row": names = d[st["names"]]; return (names[st["start"]:] + names)[:st["count"]]
+    if k == "garland": return (d[st["names"]] * 3)[:st["count"]]
+    return []
+
+
+def pictures_of(d):
+    """[(kind, palette, name)] the design's layout places, in order; art when the layout or the design asks for full-color pictures."""
+    lay = LAYOUTS[d["template"]]; art_ = lay["pictures"] == "art" or bool(d.get("art_style"))
+    names = [n for st in lay["steps"] for n in step_names(d, st)]
+    return [("art", art_key(d), n) if art_ else ("icon", "", n) for n in names]
+
+
+def third(d):
+    """The stack layout's third illustration: the first small icon that isn't already the first or second."""
+    return next((x for x in d["small_icons"] if slug(x) not in (slug(d["hero_icon"]), slug(d["side_icon"]))), d["small_icons"][0])
+
+
+def lights(p0, c0, p1, c1, p2, ink, n=4, width=13):
     """A string of colored bulbs along two sagging curves."""
-    out = [f'<path d="M {p0[0]} {p0[1]} Q {c0[0]} {c0[1]} {p1[0]} {p1[1]} Q {c1[0]} {c1[1]} {p2[0]} {p2[1]}" fill="none" stroke="{ink}" stroke-width="{lw(13)}" stroke-linecap="round"/>']
+    out = [f'<path d="M {p0[0]} {p0[1]} Q {c0[0]} {c0[1]} {p1[0]} {p1[1]} Q {c1[0]} {c1[1]} {p2[0]} {p2[1]}" fill="none" stroke="{ink}" stroke-width="{lw(width)}" stroke-linecap="round"/>']
     k = 0
     for a, c, b in ((p0, c0, p1), (p1, c1, p2)):
         for i in range(n):
@@ -458,45 +388,156 @@ def lights(p0, c0, p1, c1, p2, ink, n=4):
     return "".join(out)
 
 
-def third(d):
-    """The stack layout's third illustration: the first small icon that isn't already the first or second."""
-    return next((x for x in d["small_icons"] if slug(x) not in (slug(d["hero_icon"]), slug(d["side_icon"]))), d["small_icons"][0])
+def border(m, r, sw, H, color):
+    """A line frame with notched corners."""
+    x0, y0, x1, y1 = m, m, W - m, H - m
+    return (f'<path d="M {x0 + r} {y0} L {x1 - r} {y0} A {r} {r} 0 0 0 {x1} {y0 + r} L {x1} {y1 - r} A {r} {r} 0 0 0 {x1 - r} {y1} '
+            f'L {x0 + r} {y1} A {r} {r} 0 0 0 {x0} {y1 - r} L {x0} {y0 + r} A {r} {r} 0 0 0 {x0 + r} {y0} Z" fill="none" stroke="{color}" stroke-width="{lw(sw)}"/>')
 
 
-def tpl_stack(d, pal):
-    """Four stacked rows, small / big / small / huge, with bars beside the small ones, three illustrations in a band and a string
-    of lights. (refs/christmas: the 90's design)"""
-    cx = W / 2; ink, pop = pal["ink"], pal["pop"]; p = []
-    l1, l2, l3, l4 = (caps(x) for x in d["lines"])
-    small, heavy = face("slabx"), face("heavy")
-    def ruled(text, top):                                                # a small row with two bars on each side
-        sz = small.fit(text, 2000, 430, 0.03); base = top + small.cap * sz
-        out = [small.line(text, cx, base, sz, pop, 0.03)]
-        half = small.width(text, sz, 0.03) / 2
-        for side in (-1, 1):
-            xa, xb = cx + side * (half + 90), cx + side * (W / 2 - 170)
-            if abs(xb - xa) > 160:
-                for k in (0.30, 0.72):
-                    out.append(f'<rect x="{min(xa, xb):.1f}" y="{top + small.cap * sz * k - 22:.1f}" width="{abs(xb - xa):.1f}" height="44" fill="{pop}"/>')
-        return out, base
-    a, b1 = ruled(l1, 230); p += a
-    s2 = heavy.fit(l2, 3260, 900); b2 = b1 + 130 + heavy.cap * s2
-    p.append(heavy.line(l2, cx, b2, s2, ink))
-    a, b3 = ruled(l3, b2 + 130); p += a
-    band = b3 + 90                                                       # the illustrations sit here and reach down over the last row
-    s4 = heavy.fit(l4, 3260, 1500); b4 = band + 760 + heavy.cap * s4
-    p.append(heavy.line(l4, cx, b4, s4, pop))
-    top4 = band + 760; ov = 0.16 * heavy.cap * s4                         # how far the illustrations reach down into the last row
-    p += [place_art(d["hero_icon"], art_key(d), pal, cx - 620, top4 + ov - 410, 1500, 820), place_art(d["side_icon"], art_key(d), pal, cx + 560, top4 + ov - 380, 1250, 760),
-          place_art(third(d), art_key(d), pal, cx + 1400, top4 + ov - 400, 520, 800)]
-    p.append(lights((120, top4 - 200), (700, top4 + ov * 1.5), (1700, top4 - 30), (2500, top4 - 150), (W - 120, top4 + ov * 0.6), ink))
-    for dx, y, r, c in ((-1560, band + 150, 70, ink), (-1250, band + 20, 44, pop), (1120, band + 30, 52, ink), (1620, band + 950, 60, pop),
-                        (-1600, b4 - 500, 66, pop), (-1560, b4 - 60, 50, ink), (1600, b4 - 160, 56, ink)):
-        p.append(snowflake(cx + dx, y, r, c))
-    return "\n".join(p), b4 + 190
+STEP_KINDS = ("set", "text", "text_rows", "arc", "arc_dots", "icon", "art", "icon_row", "garland", "snowflakes", "stars_beside", "rules_beside", "border", "lights")
 
 
-TPL = {"sign": tpl_sign, "crest": tpl_crest, "poster": tpl_poster, "frame": tpl_frame, "stack": tpl_stack}
+def draw(lay, d, pal):
+    """(svg body, height): the design `d` drawn by the layout file `lay` in the color set `pal`. Steps run in order; a step with an id
+    exposes its numbers (y, size, w, cap, top, ...) to the expressions of later steps."""
+    cx = W / 2; ns = {"W": W, "cx": cx}; p = []
+    color = lambda v: pal[v] if v in pal else v
+    E = lambda x: ev(x, ns)
+    def expose(sid, **vals):
+        if sid:
+            for k, v in vals.items(): ns[f"{sid}.{k}"] = v
+    for st in lay["steps"]:
+        k = st["kind"]
+        if k == "set":
+            for name, expr in st.items():
+                if name != "kind": ns[name] = E(expr)
+        elif k == "text":
+            f = face(st["face"]); t = words_of(d, st); sp, sx = st.get("spacing", 0.0), st.get("sx", 1.0)
+            size = f.fit(t, E(st["max_w"]), E(st["size"]), sp, sx) if "max_w" in st else E(st["size"])
+            ns["size"], ns["cap"] = size, f.cap * size
+            x = E(st.get("cx", "cx")); y = E(st["y"]) if "y" in st else E(st["top"]) + f.cap * size
+            w = f.width(t, size, sp, sx); fill = color(st["fill"])
+            if "pill" in st:
+                pad, ph = st["pill"]["pad"], size * st["pill"]["height"]
+                p.append(f'<rect x="{x - w / 2 - pad:.1f}" y="{y - f.cap * size / 2 - ph / 2:.1f}" width="{w + 2 * pad:.1f}" height="{ph:.1f}" rx="{ph / 2:.1f}" fill="none" stroke="{color(st["pill"].get("fill", "ink"))}" stroke-width="{lw(st["pill"]["width"])}"/>')
+                expose(st.get("id"), pill_h=ph)
+            p.append(f.line(t, x, y, size, fill, sp, sx, over=bool(st.get("over"))))
+            if "bars" in st:
+                b = st["bars"]; top = y - f.cap * size; half = w / 2
+                for side in (-1, 1):
+                    xa, xb = x + side * (half + b["gap"]), x + side * (W / 2 - b["reach"])
+                    if abs(xb - xa) > b["min"]:
+                        for kk in b["at"]:
+                            p.append(f'<rect x="{min(xa, xb):.1f}" y="{top + f.cap * size * kk - b["h"] / 2:.1f}" width="{abs(xb - xa):.1f}" height="{b["h"]}" fill="{color(b["fill"])}"/>')
+            expose(st.get("id"), y=y, size=size, w=w, cap=f.cap * size, top=y - f.cap * size)
+        elif k == "text_rows":
+            f = face(st["face"]); t = words_of(d, st); words = t.split(); x = E(st.get("cx", "cx")); y = E(st["y"])
+            cut_at = min(range(1, len(words)), key=lambda i: abs(len(" ".join(words[:i])) - len(" ".join(words[i:])))) if len(t) > st["split_at"] and len(words) > 1 else len(words)
+            rows = [" ".join(words[:cut_at])] + ([" ".join(words[cut_at:])] if cut_at < len(words) else [])
+            bs = min(f.fit(r, E(st["max_w"]), E(st["size"])) for r in rows)
+            for i, r in enumerate(rows):
+                p.append(f.line(r, x, y + i * bs * st["gap"] - (len(rows) - 1) * bs * st["shift"], bs, color(st["fill"])))
+            expose(st.get("id"), y=y, size=bs, rows=len(rows))
+        elif k == "arc":
+            f = face(st["face"]); t = words_of(d, st); sp = st.get("spacing", 0.0)
+            if "max_w" in st:                                            # same_size_as: one size for this line and those others
+                others = [words_of(d, {**st, "text": o}) for o in st.get("same_size_as", [])]
+                size = min(f.fit(x, E(st["max_w"]), E(st["size"]), sp) for x in [t, *others])
+            else:
+                size = E(st["size"])
+            ns["size"], ns["cap"] = size, f.cap * size
+            path, span = f.arc(t, E(st.get("cx", "cx")), E(st["cy"]), E(st["r"]), size, color(st["fill"]), sp, top=bool(st.get("top", True)))
+            p.append(path); expose(st.get("id"), size=size, cap=f.cap * size, span=span, r=E(st["r"]))
+        elif k == "arc_dots":
+            sp = ns[f"{st['arc']}.span"]; rr = E(st["rr"]); x0, y0 = E(st.get("cx", "cx")), E(st["cy"])
+            for side in (-1, 1):
+                t = side * (sp / 2 + st["extra"])
+                p.append(f'<circle cx="{x0 + rr * math.sin(t):.1f}" cy="{y0 + st["sign"] * rr * math.cos(t):.1f}" r="{st["r"]}" fill="{color(st["fill"])}"/>')
+        elif k == "icon":
+            p.append(place(picture_name(d, st["name"]), pal, E(st.get("cx", "cx")), E(st["top"]), E(st["height"]), E(st["max_w"]) if "max_w" in st else None))
+        elif k == "art":
+            p.append(place_art(picture_name(d, st["name"]), art_key(d), pal, E(st.get("cx", "cx")), E(st["cy"]), E(st["w"]), E(st["h"])))
+        elif k == "icon_row":
+            names = step_names(d, st); y = E(st["y"]); n = len(names)
+            for i, name in enumerate(names):
+                p.append(place(name, pal, E(st.get("cx", "cx")) + (i - (st["count"] - 1) / 2) * st["step"], y, E(st["height"]), E(st["max_w"]) if "max_w" in st else None))
+            expose(st.get("id"), y=y, height=E(st["height"]), count=n)
+        elif k == "garland":
+            x0, x1, y0, sag = E(st["x0"]), E(st["x1"]), E(st["y0"]), E(st["sag"]); x_ = E(st.get("cx", "cx"))
+            p.append(f'<path d="M {x0} {y0} Q {x_} {y0 + 2 * sag} {x1} {y0}" fill="none" stroke="{color(st.get("fill", "ink"))}" stroke-width="{lw(st["width"])}" stroke-linecap="round"/>')
+            hang = step_names(d, st)
+            for i, name in enumerate(hang):
+                q = st["q0"] + i * (st["span"] / (len(hang) - 1))
+                x = (1 - q) ** 2 * x0 + 2 * q * (1 - q) * x_ + q ** 2 * x1
+                y = (1 - q) ** 2 * y0 + 2 * q * (1 - q) * (y0 + 2 * sag) + q ** 2 * y0
+                p.append(place(name, pal, x, y + st["dy"], E(st["height"]), E(st["max_w"]) if "max_w" in st else None))
+            expose(st.get("id"), y0=y0, sag=sag, height=E(st["height"]))
+        elif k == "snowflakes":
+            for entry in st["at"]:
+                dx, y, r = (E(v) for v in entry[:3])
+                p.append(snowflake(cx + dx, y, r, color(entry[3] if len(entry) > 3 else st["fill"])))
+        elif k == "stars_beside":
+            r_ = st["ref"]; half = ns[f"{r_}.w"] / 2; yb = ns[f"{r_}.y"]
+            for kk in range(1, st["n"] + 1):
+                x = half + st["gap"] + (kk - 1) * st["step"]
+                if cx + x < W - st["margin"]:
+                    p += [star(cx - x, yb + st["dy"], st["r"], color(st["fill"])), star(cx + x, yb + st["dy"], st["r"], color(st["fill"]))]
+        elif k == "rules_beside":
+            r_ = st["ref"]; tw = ns[f"{r_}.w"]; y = ns[f"{r_}.y"] - ns[f"{r_}.cap"] / 2; c = color(st["fill"])
+            for side in (-1, 1):
+                xa, xb = cx + side * (tw / 2 + st["gap"]), cx + side * st["reach"]
+                p.append(f'<line x1="{xa:.1f}" y1="{y:.1f}" x2="{xb:.1f}" y2="{y:.1f}" stroke="{c}" stroke-width="{lw(st["width"])}" stroke-linecap="round"/>')
+                p.append(star(xb + side * st["star_gap"], y, st["star_r"], c))
+        elif k == "border":
+            p.append(border(st["margin"], st["r"], st["width"], E(st["H"]), color(st["fill"])))
+        elif k == "lights":
+            pts = [(E(a), E(b)) for a, b in st["points"]]
+            p.append(lights(*pts, color(st.get("fill", "ink")), n=st.get("n", 4), width=st.get("width", 13)))
+        else:
+            raise ValueError(f"layout {lay['name']}: unknown step kind {k!r}")
+    return "\n".join(p), ev(lay["height"], ns)
+
+
+def layout_errs(lay) -> list[str]:
+    """What is wrong with a layout file; [] when it can be used."""
+    errs = []
+    for key in ("name", "brief", "sells_as", "words", "pictures", "height", "steps"):
+        if key not in lay: errs.append(f"missing {key!r}")
+    if lay.get("words") not in ("parts", "lines"): errs.append(f"words must be parts or lines, not {lay.get('words')!r}")
+    if lay.get("pictures") not in ("icons", "art"): errs.append(f"pictures must be icons or art, not {lay.get('pictures')!r}")
+    for i, st in enumerate(lay.get("steps") or []):
+        if not isinstance(st, dict) or st.get("kind") not in STEP_KINDS: errs.append(f"step {i + 1}: unknown kind {getattr(st, 'get', lambda k: st)('kind')!r}")
+        elif st["kind"] in ("text", "text_rows", "arc") and st.get("face") not in FACES: errs.append(f"step {i + 1}: unknown face {st.get('face')!r}")
+    if not errs:
+        sample = {"top": "Sample Top Line", "part1": "Sample", "part2": "Design", "bottom": "A Sample Bottom Line", "lines": ["Sample", "Big", "And", "Huge"],
+                  "main": "Sample Design", "hero_icon": "star", "side_icon": "star", "small_icons": ["star"] * 5, "template": lay["name"], "palette": "gingerbread"}
+        try:
+            global _cur; _cur = sample; draw(lay, sample, PALETTES["gingerbread"])
+        except Exception as e:
+            errs.append(f"does not draw: {type(e).__name__}: {str(e)[:160]}")
+        finally:
+            _cur = None
+    return errs
+
+
+def load_layouts() -> dict:
+    """{name: layout} from layouts/*.yaml. A file with a problem is left out and named on stderr, so one bad file does not stop the rest."""
+    out = {}
+    for f in sorted(LAYOUT_DIR.glob("*.yaml")):
+        try:
+            lay = yaml.safe_load(f.read_text()); lay.setdefault("name", f.stem)
+        except Exception as e:
+            print(f"layouts/{f.name}: cannot read: {e}", file=sys.stderr); continue
+        out[lay["name"]] = lay
+    return out
+
+
+LAYOUTS = load_layouts()
+TEMPLATES = {n: l.get("brief", "") for n, l in LAYOUTS.items()}        # what the text model is told about each layout
+STYLE_NAMES = {n: l.get("sells_as", n) for n, l in LAYOUTS.items()}     # the style name on the BENCH card and in the copy
+def is_lines(t): return LAYOUTS.get(t, {}).get("words") == "lines"      # the stack kind: four rows instead of top/part1/part2/bottom
+def is_art(t): return LAYOUTS.get(t, {}).get("pictures") == "art"       # full-color illustrations: PNG only, no cut files
 
 
 def worn(w, h, seed):
@@ -533,7 +574,7 @@ def assemble(d, cut=False) -> str:
     _cut, _cur = cut, d
     try:
         old = d.get("finish") == "worn" and not cut
-        body, h = TPL[d["template"]](d, aged(PALETTES[d["palette"]]) if old else PALETTES[d["palette"]])
+        body, h = draw(LAYOUTS[d["template"]], d, aged(PALETTES[d["palette"]]) if old else PALETTES[d["palette"]])   # rev3
     finally:
         _cut, _cur = False, None
     if old:                            # a worn print is for printing; a cut file stays clean
@@ -633,7 +674,7 @@ christmas tree, cocoa mug, wrapped gift, jingle bell, wreath, snow globe, sleigh
 
 def check_spec(x, bank, used_main, entries, support=None, mains=(), template="", four=(), icons=None):
     """Errors for one design's words and icons; [] when it can be built."""
-    if template == "stack": return check_stack(x, bank, used_main, entries, four, icons)
+    if is_lines(template): return check_stack(x, bank, used_main, entries, four, icons)   # rev3
     from warden import check_text
     norm = lambda s: " ".join(str(s).lower().split())
     bankn = {norm(b): b for b in bank}
@@ -654,7 +695,7 @@ def check_spec(x, bank, used_main, entries, support=None, mains=(), template="",
             lines = {norm(l) for l in support[theme]}
             for k in ("top", "bottom"):
                 if norm(x[k]) not in lines: errs.append(f"{k} '{x[k]}' is not a line of theme '{theme}' in SUPPORT")
-                elif template in ("sign", "crest") and DATED.match(x[k].strip()): errs.append(f"{k} '{x[k]}': this layout already prints EST. 2026; pick another line")
+                elif LAYOUTS.get(template, {}).get("prints_est") and DATED.match(x[k].strip()): errs.append(f"{k} '{x[k]}': this layout already prints EST. 2026; pick another line")
     else:
         for k in ("top", "bottom"):
             if norm(x[k]) not in bankn: errs.append(f"{k} '{x[k]}' is not a whole phrase in PHRASES")
@@ -708,10 +749,14 @@ def check_stack(x, bank, used_main, entries, four, icons=None):
 def cmd_check(args):
     """Read-only: does every line of the niche's words fit its slot, and does every font have its letters?"""
     bank = phrases(args.niche); support, mains = wordfile(args.niche)
+    bad = 0
+    for f in sorted(LAYOUT_DIR.glob("*.yaml")):                        # rev3: the layout files
+        if f.stem not in LAYOUTS: bad += 1; print(f"  PROBLEM  layouts/{f.name}: cannot be read")
+        for e in layout_errs(LAYOUTS.get(f.stem, {})): bad += 1; print(f"  PROBLEM  layouts/{f.name}: {e}")
+    print(f"layouts: {len(LAYOUTS)} ({', '.join(LAYOUTS)})")
     roles = {"small line": ("caps", "slab", "sans"), "part1": ("serif", "poster", "script"), "part2": ("script", "serif")}
     def letters(text, kind):
         return sorted({ch for r in roles[kind] for t in (text, text.upper()) for ch in t if ch != " " and ord(ch) not in face(r).tt.getBestCmap()})
-    bad = 0
     for theme, lines in support.items():
         for l in lines:
             why = ([f"{len(l)} characters, limit {LIMITS['top']}"] if len(l) > LIMITS["top"] else []) + ([f"no letter for {letters(l, 'small line')}"] if letters(l, "small line") else [])
@@ -740,8 +785,9 @@ def cmd_brief(args):
     if args.themes:                                                      # only these themes' small lines and icons are offered
         keep = {t.strip().lower() for t in args.themes.split(",")}
         support = {k: v for k, v in support.items() if k in keep}; icons = {k: v for k, v in icons.items() if k in keep}
-    tnames, pnames = ([args.layout] if args.layout else [t for t in TEMPLATES if t not in ("frame", "stack")]), list(PALETTES)
-    system = SYSTEM_HEAD + (SYSTEM_THEMED if support else SYSTEM_PLAIN) + (SYSTEM_STACK if "stack" in tnames else "") + SYSTEM_ICONS + (SYSTEM_LISTS if icons else "")
+    tnames, pnames = ([args.layout] if args.layout else [t for t in LAYOUTS if not LAYOUTS[t].get("on_request")]), list(PALETTES)   # rev3
+    rows = any(is_lines(t) for t in tnames)
+    system = SYSTEM_HEAD + (SYSTEM_THEMED if support else SYSTEM_PLAIN) + (SYSTEM_STACK if rows else "") + SYSTEM_ICONS + (SYSTEM_LISTS if icons else "")
     plan = [{"n": i + 1, "template": tnames[i % len(tnames)], "palette": args.palette or pnames[(i // len(tnames) + i) % len(pnames)]} for i in range(args.n)]
     drawn = sorted(p.stem.replace("-", " ") for p in ICON_DIR.glob("*.png"))
     log(f"[{datetime.now():%Y-%m-%d %H:%M}] TYPESET brief: {args.n} design(s), niche {args.niche}, {len(bank)} phrases, {sum(len(v) for v in support.values())} small lines in {len(support)} theme(s), {len(mains)} fixed splits, {len(drawn)} icons in the library")
@@ -757,7 +803,7 @@ def cmd_brief(args):
                                         **({"fix_these_errors": errors[p["n"]]} if p["n"] in errors else {})} for p in todo],
                            "main_phrases_already_used": sorted(d["main"] for d in done.values()),
                            **({"SUPPORT": support} if support else {}), **({"MAIN_SPLITS": [f"{x} / {y}" for x, y in mains]} if mains else {}),
-                           **({"STACKS": [" / ".join(f) for f in four]} if four and "stack" in tnames else {}), **({"ICON_LISTS": icons} if icons else {}),
+                           **({"STACKS": [" / ".join(f) for f in four]} if four and rows else {}), **({"ICON_LISTS": icons} if icons else {}),
                            "PHRASES": bank, "ALREADY_DRAWN": drawn}, indent=1)
         try:
             got = forge.extract_json(forge.call_llm(system, user, 600, log)).get("designs", [])
@@ -768,15 +814,16 @@ def cmd_brief(args):
             if not p or p["n"] in done: continue
             errs = check_spec(x, bank, {" ".join(d["main"].lower().split()) for d in done.values()}, entries, support, mains, p["template"], four, icons)
             if not errs:
-                mainx = " ".join((" ".join(x["lines"]) if p["template"] == "stack" else f"{x['part1']} {x['part2']}").lower().split())
+                mainx = " ".join((" ".join(x["lines"]) if is_lines(p["template"]) else f"{x['part1']} {x['part2']}").lower().split())
                 if mainx in made.get(p["template"], ()): errs = [f"'{mainx}' was already made in the {p['template']} layout in an earlier batch: choose another main phrase"]
             if errs:
                 errors[p["n"]] = errs; log(f"    design {p['n']} attempt {attempt}: {'; '.join(errs)[:260]}"); continue
             sm = list(dict.fromkeys(str(s).strip().lower() for s in x["small_icons"]))[:5]
-            words = ({"lines": [l.strip() for l in x["lines"]], "main": " ".join(l.strip() for l in x["lines"]), "finish": "worn"} if p["template"] == "stack" else
+            words = ({"lines": [l.strip() for l in x["lines"]], "main": " ".join(l.strip() for l in x["lines"])} if is_lines(p["template"]) else
                      {"top": x["top"].strip(), "part1": x["part1"].strip(), "part2": x["part2"].strip(), "bottom": x["bottom"].strip(), "main": f"{x['part1'].strip()} {x['part2'].strip()}"})
+            if LAYOUTS[p["template"]].get("finish"): words["finish"] = LAYOUTS[p["template"]]["finish"]   # rev3: the layout's finish (stack: worn)
             theme = " ".join(str(x.get("theme", "")).lower().split())
-            style = args.art or (THEME_ART.get(theme, "") if p["template"] in ("frame", "stack") else "")
+            style = args.art or (THEME_ART.get(theme, "") if is_art(p["template"]) else "")
             done[p["n"]] = {**p, **({"art_style": style} if style else {}), "palette": args.palette or THEME_PALETTE.get(theme) or p["palette"], "factory": "elanel-etsy", "niche": args.niche, "theme": theme, **words,
                             "hero_icon": x["hero_icon"].strip().lower(), "side_icon": x["side_icon"].strip().lower(), "small_icons": sm}
             log(f"    {p['n']:2} {p['template']:6} {done[p['n']]['palette']:11} {done[p['n']]['main']!r}  [{done[p['n']]['theme']}]  " + (f"rows={words['lines']}" if "lines" in words else f"top={x['top']!r} bottom={x['bottom']!r}") + f"  icons={[done[p['n']]['hero_icon'], done[p['n']]['side_icon'], *sm]}")
@@ -797,10 +844,7 @@ def needed(specs):
     """[(kind, palette, name)]: flat icons are shared by every palette; a frame design's illustrations are drawn per palette."""
     out = []
     for d in specs:
-        if d["template"] == "frame": out += [("art", art_key(d), n) for n in [d["hero_icon"], d["side_icon"], *d["small_icons"][:3]]]
-        elif d["template"] == "stack": out += [("art", art_key(d), n) for n in [d["hero_icon"], d["side_icon"], third(d)]]
-        elif d.get("art_style"): out += [("art", art_key(d), n) for n in [d["hero_icon"], d["side_icon"], *d["small_icons"]]]   # a flat layout drawn with pictures
-        else: out += [("icon", "", n) for n in [d["hero_icon"], d["side_icon"], *d["small_icons"]]]
+        out += pictures_of(d)                                            # rev3: what the layout file places, nothing it never shows
     return list(dict.fromkeys(out))
 
 
@@ -932,7 +976,7 @@ def cmd_cut(args):
     tiles = []
     for d in specs:
         t0 = time.time(); stem = f"{d['n']:02d}-{slug(d['main'])}"
-        if d["template"] in ("frame", "stack") or d.get("art_style"):
+        if is_art(d["template"]) or d.get("art_style"):
             log(f"  {stem}  skipped: this design has full-color pictures, which can't be cut"); continue
         try:
             r = cut_files(d, day, stem)
@@ -962,8 +1006,6 @@ def cmd_cut(args):
 
 # ---------------------------------------------------------------- queue: hand finished designs to the factory (BENCH, then copy and drafts)
 GENERIC = {"svg", "png", "file", "files", "shirt", "design", "designs", "and", "the", "a", "to", "for", "of"}   # keyword words any design matches
-STYLE_NAMES = {"sign": "vintage sign lettering with small icons", "crest": "round crest lettering with small icons", "poster": "bold poster lettering with small icons",
-               "frame": "framed card lettering with five illustrations", "stack": "stacked slab lettering with illustrations and string lights"}
 
 
 def design_words(d):
@@ -983,7 +1025,7 @@ def match_concept(d, concepts, load):
     a fit on the design's theme, then
     the keyword with the fewest typeset designs so far, then SCOUT's opportunity. (None, []) when the niche has no keyword to use."""
     import forge
-    fmts = ("png",) if d["template"] in ("frame", "stack") else ("svg", "png")   # a flat design ships both an SVG and a PNG
+    fmts = ("png",) if is_art(d["template"]) else ("svg", "png")   # a flat design ships both an SVG and a PNG
     words, best = design_words(d), None
     for c in concepts:
         if c.get("niche") != d["niche"] or c.get("status") not in ("approved", "hov_star") or c.get("digital") is not True or forge.is_pack(c): continue
@@ -1197,7 +1239,7 @@ def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("brief"); b.add_argument("--n", type=int, default=12); b.add_argument("--niche", default="christmas")
-    b.add_argument("--layout", default="", choices=["", *TEMPLATES], help="only this layout (frame and stack are only made when asked for)")
+    b.add_argument("--layout", default="", choices=["", *LAYOUTS], help="only this layout (a layout marked on_request is only made when asked for)")
     b.add_argument("--palette", default="", choices=["", *PALETTES], help="only this color set")
     b.add_argument("--themes", default="", help="only these themes, comma-separated (default: all in the word file)")
     b.add_argument("--art", default="", choices=["", *ART_STYLES], help="draw every picture in this art style (a flat layout then gets no cut files)")

@@ -1,0 +1,25 @@
+# crest.yaml rev1 - typeset's "crest" layout as a file (was tpl_crest in typeset.py rev2). Same drawing, same numbers.
+name: crest
+from: "refs/christmas: the sweatshirt"
+brief: "a round crest: part1 in large script, part2 in capitals under it; top and bottom curve around the edge"
+sells_as: "round crest lettering with small icons"
+words: parts
+pictures: icons
+prints_est: true
+height: "cy + R + top.cap + 130"
+steps:
+  - {kind: set, R: 1360, cy: 1680}
+  - {kind: arc, id: top, text: top, case: upper, same_size_as: [bottom], face: slab, max_w: "R * 1.9", size: 160, spacing: 0.26, cx: cx, cy: cy, r: R, fill: ink, top: true}
+  - {kind: arc, id: bot, text: bottom, case: upper, face: slab, size: "top.size", spacing: 0.26, cx: cx, cy: cy, r: "R + top.cap", fill: ink, top: false}
+  - {kind: arc_dots, arc: top, sign: -1, rr: "R + top.cap / 2", extra: 0.07, r: 22, fill: pop, cx: cx, cy: cy}
+  - {kind: arc_dots, arc: bot, sign: 1, rr: "R + top.cap / 2", extra: 0.07, r: 22, fill: pop, cx: cx, cy: cy}
+  - {kind: icon, name: side_icon, cx: "cx - 500", top: 640, height: 420, max_w: 420}
+  - {kind: icon, name: hero_icon, cx: cx, top: 560, height: 520, max_w: 520}
+  - {kind: icon, name: side_icon, cx: "cx + 500", top: 640, height: 420, max_w: 420}
+  - {kind: text, id: s, text: part1, face: script, max_w: 2300, size: 620, y: "1170 + 0.95 * size", fill: pop}
+  - {kind: text, id: h, text: part2, case: upper, face: serif, max_w: 2300, size: 420, spacing: 0.10, top: "s.y + 0.30 * s.size", fill: ink, over: true}
+  - {kind: set, ey: "h.y + 350"}
+  - {kind: text, literal: "EST.", face: slab, cx: "cx - 480", y: ey, size: 150, fill: ink, spacing: 0.22}
+  - {kind: text, literal: "2026", face: slab, cx: "cx + 480", y: ey, size: 150, fill: ink, spacing: 0.22}
+  - {kind: icon, name: "small_icons[0]", cx: cx, top: "ey - 205", height: 250, max_w: 260}
+  - {kind: snowflakes, fill: pop, at: [[-860, "ey - 55", 50], [860, "ey - 55", 50]]}

@@ -1,0 +1,25 @@
+# frame.yaml rev1 - typeset's "frame" layout as a file (was tpl_frame in typeset.py rev2). Same drawing, same numbers.
+name: frame
+from: "refs/christmas: the framed gingerbread bakery"
+brief: "a framed card: top in script, part1 in big heavy capitals, part2 in script under it, bottom in script low in the middle. Its icons are FIVE LARGE storybook illustrations, not small icons: name each in 2 to 5 words, a cute character or treat (hero_icon is the middle one; side_icon and the first three small_icons are the other four)"
+sells_as: "framed card lettering with five illustrations"
+words: parts
+pictures: art
+on_request: true
+height: H
+steps:
+  - {kind: set, H: 3900}
+  - {kind: border, margin: 80, r: 150, width: 24, fill: pop, H: H}
+  - {kind: border, margin: 150, r: 110, width: 9, fill: pop, H: H}
+  - {kind: text, id: t, text: top, face: script, max_w: 1700, size: 250, cx: "cx - 420", y: 520, fill: ink}
+  - {kind: text, id: h, text: part1, case: upper, face: black, max_w: 3050, size: 600, spacing: 0.02, top: 640, fill: pop}
+  - {kind: text, id: s, text: part2, face: script, max_w: 1500, size: 300, cx: "cx + 760", y: "h.y + 0.92 * size", fill: ink}
+  - {kind: set, top_y: "s.y + 520", low_y: 3180}
+  - {kind: art, name: side_icon, cx: "cx - 1090", cy: top_y, w: 980, h: 980}
+  - {kind: art, name: "small_icons[0]", cx: "cx + 1090", cy: top_y, w: 980, h: 980}
+  - {kind: art, name: hero_icon, cx: cx, cy: "(top_y + low_y) / 2 - 120", w: 1150, h: 1350}
+  - {kind: art, name: "small_icons[1]", cx: "cx - 1090", cy: low_y, w: 980, h: 1050}
+  - {kind: art, name: "small_icons[2]", cx: "cx + 1090", cy: low_y, w: 980, h: 1050}
+  - {kind: text_rows, text: bottom, face: script, max_w: 1150, size: 220, cx: cx, y: "low_y + 330", split_at: 12, gap: 1.25, shift: 0.6, fill: ink}
+  - {kind: snowflakes, at: [[-560, "top_y - 420", 60, ink], [560, "top_y - 380", 52, pop], [-1480, "(top_y + low_y) / 2", 50, pop], [1480, "(top_y + low_y) / 2 + 60", 58, ink],
+                            [-520, "low_y - 330", 48, pop], [540, "low_y - 300", 56, ink], [-1500, 760, 44, ink], [1500, 800, 44, pop]]}

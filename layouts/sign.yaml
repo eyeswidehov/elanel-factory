@@ -1,0 +1,24 @@
+# sign.yaml rev1 - typeset's "sign" layout as a file (was tpl_sign in typeset.py rev2). Same drawing, same numbers.
+name: sign
+from: "refs/christmas: the bakery sign"
+brief: "part1 is set BIG in tall capitals, part2 in script under it; top is an arch over the icons; bottom is a small line"
+sells_as: "vintage sign lettering with small icons"
+words: parts
+pictures: icons
+prints_est: true
+height: "g.y0 + g.sag + g.height + 70"
+steps:
+  - {kind: set, R: 1500, cy: 1750}
+  - {kind: arc, id: top, text: top, case: upper, face: caps, max_w: "R * 2.0", size: 185, spacing: 0.31, cx: cx, cy: cy, r: R, fill: ink, top: true}
+  - {kind: icon, name: side_icon, cx: "cx - 640", top: 560, height: 500, max_w: 420}
+  - {kind: icon, name: hero_icon, cx: cx, top: 480, height: 600, max_w: 640}
+  - {kind: icon, name: side_icon, cx: "cx + 640", top: 560, height: 500, max_w: 420}
+  - {kind: snowflakes, fill: ink, at: [[-345, 600, 46], [345, 600, 46], [-930, 760, 40], [930, 760, 40], [-360, 980, 58], [360, 980, 58]]}
+  - {kind: text, literal: "EST.", face: slab, cx: 520, y: 1120, size: 135, fill: ink, spacing: 0.25}
+  - {kind: text, literal: "2026", face: slab, cx: "W - 520", y: 1120, size: 135, fill: ink, spacing: 0.25}
+  - {kind: text, id: h, text: part1, case: upper, face: serif, max_w: 3000, size: 740, spacing: 0.012, sx: 0.84, top: 1290, fill: pop}
+  - {kind: text, id: s, text: part2, face: script, max_w: 2100, size: 400, y: "h.y + 0.8 * size", fill: ink, over: true}
+  - {kind: stars_beside, ref: s, gap: 170, step: 210, n: 2, r: 62, dy: -100, margin: 300, fill: ink}
+  - {kind: text, id: b, text: bottom, case: upper, face: slab, max_w: 3000, size: 122, spacing: 0.33, y: "s.y + 310", fill: pop}
+  - {kind: snowflakes, fill: ink, at: [[-250, "b.y + 150", 42], [0, "b.y + 150", 62], [250, "b.y + 150", 42]]}
+  - {kind: garland, id: g, x0: 880, x1: "W - 880", y0: "b.y + 280", sag: 150, width: 9, names: small_icons, count: 6, height: 215, max_w: 230, dy: -6, q0: 0.06, span: 0.88}

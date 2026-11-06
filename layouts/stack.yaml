@@ -1,0 +1,23 @@
+# stack.yaml rev1 - typeset's "stack" layout as a file (was tpl_stack in typeset.py rev2). Same drawing, same numbers.
+name: stack
+from: "refs/christmas: the 90's design"
+brief: "four rows, small / BIG / small / HUGE, given as \"lines\" (see STACK LAYOUT); three large illustrations sit between rows 3 and 4"
+sells_as: "stacked slab lettering with illustrations and string lights"
+words: lines
+pictures: art
+on_request: true
+finish: worn
+height: "l4.y + 190"
+steps:
+  - {kind: text, id: l1, text: "lines[0]", case: caps, face: slabx, max_w: 2000, size: 430, spacing: 0.03, top: 230, fill: pop, bars: {gap: 90, reach: 170, min: 160, at: [0.30, 0.72], h: 44, fill: pop}}
+  - {kind: text, id: l2, text: "lines[1]", case: caps, face: heavy, max_w: 3260, size: 900, top: "l1.y + 130", fill: ink}
+  - {kind: text, id: l3, text: "lines[2]", case: caps, face: slabx, max_w: 2000, size: 430, spacing: 0.03, top: "l2.y + 130", fill: pop, bars: {gap: 90, reach: 170, min: 160, at: [0.30, 0.72], h: 44, fill: pop}}
+  - {kind: set, band: "l3.y + 90"}
+  - {kind: text, id: l4, text: "lines[3]", case: caps, face: heavy, max_w: 3260, size: 1500, top: "band + 760", fill: pop}
+  - {kind: set, top4: "band + 760", ov: "0.16 * l4.cap"}
+  - {kind: art, name: hero_icon, cx: "cx - 620", cy: "top4 + ov - 410", w: 1500, h: 820}
+  - {kind: art, name: side_icon, cx: "cx + 560", cy: "top4 + ov - 380", w: 1250, h: 760}
+  - {kind: art, name: third, cx: "cx + 1400", cy: "top4 + ov - 400", w: 520, h: 800}
+  - {kind: lights, n: 4, width: 13, points: [[120, "top4 - 200"], [700, "top4 + ov * 1.5"], [1700, "top4 - 30"], [2500, "top4 - 150"], ["W - 120", "top4 + ov * 0.6"]]}
+  - {kind: snowflakes, at: [[-1560, "band + 150", 70, ink], [-1250, "band + 20", 44, pop], [1120, "band + 30", 52, ink], [1620, "band + 950", 60, pop],
+                            [-1600, "l4.y - 500", 66, pop], [-1560, "l4.y - 60", 50, ink], [1600, "l4.y - 160", 56, ink]]}
