@@ -3,6 +3,8 @@
 typeset-rev3-2026-11-06.py
 Elanel Agent Factory — TYPESET (layout designs: words set in real fonts by code, icons from the icon library)
 Created: 2026-11-06 06:20 PST  (rev1 — a batch tool)
+rev3b 2026-11-06 PST — pictures in a picture-line style: `art_style` may be a prompts/styles.yaml id (its art_direction becomes the picture
+  prompt); `brief --art a,b` alternates styles across a batch. The hero layout (layouts/hero.yaml) is the first use: the combined line.
 rev3 2026-11-06 PST — layouts are files (Hov: piece 1 of "the factory reads the references"): layouts/<name>.yaml, read at start and drawn by
   one interpreter (`draw`), with small expressions for the positions that depend on fitted sizes. brief, check, needed, cut and queue read the
   file's fields (words, pictures, on_request, prints_est, finish, brief, sells_as). `check` validates the files. Same drawing as rev2.
@@ -95,6 +97,27 @@ ART_STYLES = {
                   "rosy highlights, a little glitter sparkle, a slightly faded print look, with a thin dark outline around the whole object.",
 }
 ART_PROMPT = ART_STYLES["painted"] + ART_TAIL                         # kept for anything that still names it
+
+
+# A picture-line style's art_direction describes a whole design (example subjects, captions). Used as a picture prompt it must describe
+# the drawing only: the first test (2026-11-06) put pink flamingos in every kitsch_retro picture because the wording names one.
+PICTURE_WORDING = {
+    "kitsch_retro":     "vintage 1950s kitsch illustration, tacky on purpose: saturated candy colors, soft airbrushed shading, starbursts and sparkles, a slightly faded retro-advertising print look",
+    "mid_century_flat": "mid-century modern illustration: flat geometric shapes, off-register fills, a limited palette, a textured paper feel, a friendly stylized form",
+    "linocut_woodcut":  "bold linocut print: visible carving marks, uneven ink coverage, one or two colors on cream, a chunky silhouette with hatched shading",
+    "farmhouse_cottagecore": "farmhouse cottagecore illustration: rustic and cozy, gingham and linen textures, warm tones, a soft hand-painted look",
+}
+PICTURE_GUARD = " Use the style for the drawing technique and colors only; draw nothing but {what}: no caption, no extra objects or figures."
+
+
+def art_prompt(style: str) -> str:
+    """The picture prompt for an art style: one of typeset's own, or a picture-line style from prompts/styles.yaml by its id (its
+    PICTURE_WORDING when there is one, else its art_direction with a guard). Raises KeyError for a style that is neither."""
+    if style in ART_STYLES: return ART_STYLES[style]
+    bank = {s["id"]: s for s in yaml.safe_load((ROOT / "prompts" / "styles.yaml").read_text())["styles"]}
+    if style not in bank: raise KeyError(f"unknown art style {style!r}: not in typeset ({', '.join(ART_STYLES)}) and not a prompts/styles.yaml id")
+    wording = PICTURE_WORDING.get(style) or bank[style]["art_direction"].rstrip(". ")
+    return "A single illustration of {what}, drawn in this style: " + wording + "." + PICTURE_GUARD
 ART_COLORS = {"gingerbread": "caramel, warm brown, cream and a little soft red", "retro": "red, mint green, caramel and cream",
               "evergreen": "deep green, gold, cream and a little red", "classic": "red, green, cream and black", "blush": "soft pink, rose, cream and a little gold",
               "atomic": "bubblegum pink, turquoise, cherry red, cream and a little gold"}
@@ -660,6 +683,12 @@ small / BIG / small / HUGE. Take them from one of these:
   Limits: 16, 12, 14 and 10 characters. "theme" is one word for the mood. Its icons are three large illustrations, each named in
   2 to 5 words: hero_icon, side_icon and the first of small_icons (still list 5 in small_icons).
 """
+SYSTEM_SUBJECT = """
+HERO SUBJECT. For a design marked "hero_is_a_subject", hero_icon is not a small icon: it is ONE full subject that suits the main phrase,
+named in 3 to 7 plain words, a character, animal, vehicle, treat or small scene ("santa claus winking with rosy cheeks", "vintage red
+pickup truck carrying a tree", "cowboy boots with holly and bells"). Invent it to fit the words; it is NOT taken from ICON_LISTS and is
+never a brand, a named character or a real person. side_icon and small_icons stay as described (from ICON_LISTS when given).
+"""
 SYSTEM_LISTS = """
 ICON LISTS. ICON_LISTS is given, so do not invent icons: every icon (hero_icon, side_icon and each of small_icons) is copied exactly
 from the list of the design's theme. For a stack design, "theme" must be the name of one ICON_LISTS theme.
@@ -704,14 +733,15 @@ def check_spec(x, bank, used_main, entries, support=None, mains=(), template="",
     for k, n in LIMITS.items():
         if len(x[k].strip()) > n: errs.append(f"{k} '{x[k]}' is {len(x[k].strip())} characters, limit {n}")
     mine = (icons or {}).get(norm(x.get("theme", "")))
-    return errs + icon_errs(x, entries, set(mine) if mine else None)
+    return errs + icon_errs(x, entries, set(mine) if mine else None, free_hero=bool(LAYOUTS.get(template, {}).get("subject")))
 
 
-def icon_errs(x, entries, allowed=None):
+def icon_errs(x, entries, allowed=None, free_hero=False):
+    """free_hero: the layout wants a full subject as its hero (layouts/<name>.yaml `subject`), so hero_icon may be off the lists and longer."""
     from warden import check_text
     errs = []
     if allowed is not None:                                              # Hov's list for this theme: nothing else is drawn
-        off = [str(s) for s in [x.get("hero_icon"), x.get("side_icon"), *(x.get("small_icons") or [])] if " ".join(str(s).lower().split()) not in allowed]
+        off = [str(s) for s in [*([] if free_hero else [x.get("hero_icon")]), x.get("side_icon"), *(x.get("small_icons") or [])] if " ".join(str(s).lower().split()) not in allowed]
         if off: errs.append(f"not on this theme's ICON_LISTS list: {off}. Choose from: {sorted(allowed)}")
     for k in ("hero_icon", "side_icon"):
         if not isinstance(x.get(k), str) or not x[k].strip(): return [f"{k} is missing"]
@@ -719,7 +749,7 @@ def icon_errs(x, entries, allowed=None):
     if not isinstance(sm, list) or len({slug(str(s)) for s in sm}) < 4: errs.append("small_icons must list 5 different objects")
     else:
         for s in [x["hero_icon"], x["side_icon"], *sm]:
-            if not isinstance(s, str) or not re.fullmatch(r"[A-Za-z][A-Za-z '\-]{2,48}", s.strip()) or len(s.split()) > 6:
+            if not isinstance(s, str) or not re.fullmatch(r"[A-Za-z][A-Za-z '\-]{2,64}", s.strip()) or len(s.split()) > (8 if free_hero and s == x["hero_icon"] else 6):
                 errs.append(f"icon '{s}' must be a few plain words")
             elif check_text(s, entries): errs.append(f"icon '{s}' names something on the blocklist")
         if slug(x["hero_icon"]) == slug(x["side_icon"]): errs.append("hero_icon and side_icon are the same object")
@@ -782,12 +812,15 @@ def cmd_brief(args):
     if not forge.llama_up():
         sys.exit(f"llama-server not reachable at {forge.LLM_BASE_URL}. Start it: systemctl --user start llama-server")
     bank = phrases(args.niche); entries = load_blocklist(BLOCKLIST); support, mains = wordfile(args.niche); four = stacks(args.niche); icons = iconlists(args.niche)
+    arts = [a.strip() for a in (args.art or "").split(",") if a.strip()]   # rev3b: one or more art styles, alternating across the batch
+    for a in arts: art_prompt(a)                                            # an unknown style fails here, before the text model is called
     if args.themes:                                                      # only these themes' small lines and icons are offered
         keep = {t.strip().lower() for t in args.themes.split(",")}
         support = {k: v for k, v in support.items() if k in keep}; icons = {k: v for k, v in icons.items() if k in keep}
     tnames, pnames = ([args.layout] if args.layout else [t for t in LAYOUTS if not LAYOUTS[t].get("on_request")]), list(PALETTES)   # rev3
     rows = any(is_lines(t) for t in tnames)
-    system = SYSTEM_HEAD + (SYSTEM_THEMED if support else SYSTEM_PLAIN) + (SYSTEM_STACK if rows else "") + SYSTEM_ICONS + (SYSTEM_LISTS if icons else "")
+    subj = any(LAYOUTS[t].get("subject") for t in tnames)                 # a layout whose hero is a full subject, not an icon
+    system = SYSTEM_HEAD + (SYSTEM_THEMED if support else SYSTEM_PLAIN) + (SYSTEM_STACK if rows else "") + SYSTEM_ICONS + (SYSTEM_SUBJECT if subj else "") + (SYSTEM_LISTS if icons else "")
     plan = [{"n": i + 1, "template": tnames[i % len(tnames)], "palette": args.palette or pnames[(i // len(tnames) + i) % len(pnames)]} for i in range(args.n)]
     drawn = sorted(p.stem.replace("-", " ") for p in ICON_DIR.glob("*.png"))
     log(f"[{datetime.now():%Y-%m-%d %H:%M}] TYPESET brief: {args.n} design(s), niche {args.niche}, {len(bank)} phrases, {sum(len(v) for v in support.values())} small lines in {len(support)} theme(s), {len(mains)} fixed splits, {len(drawn)} icons in the library")
@@ -800,6 +833,7 @@ def cmd_brief(args):
         todo = [p for p in plan if p["n"] not in done]
         if not todo: break
         user = json.dumps({"designs": [{"n": p["n"], "layout": p["template"], "how_it_is_set": TEMPLATES[p["template"]], "main_phrases_already_made_in_this_layout": sorted(made.get(p["template"], ())),
+                                        **({"hero_is_a_subject": True} if LAYOUTS[p["template"]].get("subject") else {}),
                                         **({"fix_these_errors": errors[p["n"]]} if p["n"] in errors else {})} for p in todo],
                            "main_phrases_already_used": sorted(d["main"] for d in done.values()),
                            **({"SUPPORT": support} if support else {}), **({"MAIN_SPLITS": [f"{x} / {y}" for x, y in mains]} if mains else {}),
@@ -823,7 +857,7 @@ def cmd_brief(args):
                      {"top": x["top"].strip(), "part1": x["part1"].strip(), "part2": x["part2"].strip(), "bottom": x["bottom"].strip(), "main": f"{x['part1'].strip()} {x['part2'].strip()}"})
             if LAYOUTS[p["template"]].get("finish"): words["finish"] = LAYOUTS[p["template"]]["finish"]   # rev3: the layout's finish (stack: worn)
             theme = " ".join(str(x.get("theme", "")).lower().split())
-            style = args.art or (THEME_ART.get(theme, "") if is_art(p["template"]) else "")
+            style = (arts[(p["n"] - 1) % len(arts)] if arts else "") or (THEME_ART.get(theme, "") if is_art(p["template"]) else "")
             done[p["n"]] = {**p, **({"art_style": style} if style else {}), "palette": args.palette or THEME_PALETTE.get(theme) or p["palette"], "factory": "elanel-etsy", "niche": args.niche, "theme": theme, **words,
                             "hero_icon": x["hero_icon"].strip().lower(), "side_icon": x["side_icon"].strip().lower(), "small_icons": sm}
             log(f"    {p['n']:2} {p['template']:6} {done[p['n']]['palette']:11} {done[p['n']]['main']!r}  [{done[p['n']]['theme']}]  " + (f"rows={words['lines']}" if "lines" in words else f"top={x['top']!r} bottom={x['bottom']!r}") + f"  icons={[done[p['n']]['hero_icon'], done[p['n']]['side_icon'], *sm]}")
@@ -872,7 +906,7 @@ def cmd_icons(args):
         for seed in (20261106, 20261107):                                # one retry with a new seed when the render is not a clean single object
             g = forge.load_graph()
             style, colors = palette.split("/") if "/" in palette else ("painted", palette)       # for art, `palette` is the library key
-            g["6"]["inputs"]["text"] = (ART_STYLES[style] + ART_TAIL).format(what=name, colors=ART_COLORS[colors]) if kind == "art" else ICON_PROMPT.format(what=("a " + name))
+            g["6"]["inputs"]["text"] = (art_prompt(style) + ART_TAIL).format(what=name, colors=ART_COLORS[colors]) if kind == "art" else ICON_PROMPT.format(what=("a " + name))
             g["3"]["inputs"]["seed"] = seed
             g["58"]["inputs"]["width"], g["58"]["inputs"]["height"] = w, h
             g["60"]["inputs"]["filename_prefix"] = "typeset/icon"
@@ -1242,7 +1276,7 @@ def main():
     b.add_argument("--layout", default="", choices=["", *LAYOUTS], help="only this layout (a layout marked on_request is only made when asked for)")
     b.add_argument("--palette", default="", choices=["", *PALETTES], help="only this color set")
     b.add_argument("--themes", default="", help="only these themes, comma-separated (default: all in the word file)")
-    b.add_argument("--art", default="", choices=["", *ART_STYLES], help="draw every picture in this art style (a flat layout then gets no cut files)")
+    b.add_argument("--art", default="", help="draw the pictures in this art style, or alternate several: a,b (typeset's own or a prompts/styles.yaml id; a flat layout then gets no cut files)")   # rev3b
     sub.add_parser("icons"); sub.add_parser("build"); sub.add_parser("cut")
     q = sub.add_parser("queue"); q.add_argument("--all", action="store_true", help="every batch, not only the newest"); q.add_argument("--dry-run", action="store_true")
     u = sub.add_parser("bundle"); u.add_argument("--niche", default="christmas"); u.add_argument("--theme", default="", help="only this group (a theme, or all)")

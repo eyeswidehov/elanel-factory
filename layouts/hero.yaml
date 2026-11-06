@@ -1,0 +1,22 @@
+# hero.yaml rev1 - 2026-11-06. The first layout written as a file. From refs/christmas/80s-christmas-reference-1 ("Christmas Nostalgia"):
+# a word arched over one large illustration, a heavy word under it, a small line above and below, sparkles around.
+# This is the combined line: the picture is drawn by the image model in a picture-line style (brief --art <style id>), the words by code.
+name: hero
+from: "refs/christmas: the Christmas Nostalgia sheet (Christmas Club, Christmas Delivery, Howdy Christmas)"
+brief: "part1 is arched in big heavy capitals over ONE large illustration of the hero subject, part2 in big heavy capitals under the picture; top is a small line above, bottom a small line below"
+subject: "one full subject: a character, animal, vehicle, treat or small scene, named by the text model to fit the words (not an icon-list object)"
+sells_as: "arched lettering over one large illustration"
+words: parts
+pictures: art
+on_request: true
+height: "b.y + 220"
+steps:
+  - {kind: text, id: t, text: top, case: upper, face: slab, max_w: 2200, size: 120, spacing: 0.30, y: 230, fill: ink}
+  - {kind: rules_beside, ref: t, gap: 90, reach: 1300, width: 10, star_r: 44, star_gap: 80, fill: ink}
+  - {kind: set, R: 2700, cy: 3400}
+  - {kind: arc, id: a, text: part1, case: upper, face: black, max_w: 3000, size: 520, spacing: 0.02, cx: cx, cy: cy, r: R, fill: pop, top: true}
+  - {kind: art, name: hero_icon, cx: cx, cy: 1800, w: 1700, h: 1500}
+  - {kind: snowflakes, at: [[-1350, 1250, 56, pop], [1350, 1300, 50, ink], [-1250, 2300, 44, ink], [1300, 2250, 60, pop], [-1420, 1780, 40, ink], [1430, 1760, 42, pop]]}
+  - {kind: text, id: h, text: part2, case: upper, face: heavy, max_w: 3000, size: 560, top: 2620, fill: ink}
+  - {kind: text, id: b, text: bottom, case: upper, face: slab, max_w: 2600, size: 115, spacing: 0.33, y: "h.y + 230", fill: pop}
+  - {kind: stars_beside, ref: b, gap: 120, step: 200, n: 1, r: 44, dy: -40, margin: 300, fill: pop}
