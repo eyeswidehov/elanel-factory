@@ -1,0 +1,26 @@
+# layouts/gothic.yaml rev3 - 2026-11-07 02:25 PST (rev3: keyword_formats svg and png)
+# layouts/gothic.yaml rev2 - 2026-11-07 02:15 PST (rev2: tagline below the picture; a halo in the shirt color around the title)
+# From Hov's streetwear reference 17 (refs/streetwear/il_794xN.8816845585_cb5u.jpg): a title in chrome metal lettering across ONE central
+# picture drawn in polished chrome, a small spaced tagline under it. Back print; the front chest print is the title alone.
+# Gunmetal chrome on light shirts (chrome_light), bright silver on dark shirts (chrome_dark). The picture is the same in both.
+name: gothic
+from: "refs/streetwear ref 17"
+brief: "one or two words in chrome metal lettering across one large chrome picture, a small spaced tagline under it"
+sells_as: "chrome gothic lettering over a chrome emblem"
+words: pools
+pictures: art
+keyword_formats: [svg, png]       # its traced SVG is 1.5-2.5 MB and ships, so svg keywords fit too (frame and stack stay png-only)
+art_style: chrome
+main_from: title
+on_request: true
+cut: false
+trim: true
+palettes: [chrome_light]
+height: "g.y + 220"
+steps:
+  - {kind: art, id: pic, name: hero_icon, cx: cx, cy: 1500, w: 2700, h: 2600}
+  - {kind: text, id: ti, text: title, case: upper, face: metal, fill: chrome, outline: {fill: outline, width: 36, halo: paper, halo_width: 120}, max_w: 3300, size: 980, y: 2150}
+  - {kind: text, id: g, text: tagline, case: upper, face: sans, fill: pop, size: 108, spacing: 0.38, max_w: 2600, y: "max(ti.y + 330, pic.bottom + 190)"}
+chest_height: "ct.y + 220"
+chest_steps:
+  - {kind: text, id: ct, text: title, case: upper, face: metal, fill: chrome, outline: {fill: outline, width: 36}, max_w: 3000, size: 1100, y: 1200}

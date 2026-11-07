@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-mockup-rev1-2026-11-06.py
+mockup-rev2-2026-11-07.py
 Elanel Agent Factory — MOCKUP (listing images: the preview card; shirt composites and the video come later)
+rev2 2026-11-07 PST: a streetwear pair (dark_png / chest_png) gets FRONT + BACK and LIGHT + DARK pills on the card.
 Created: 2026-11-06 21:55 PST (rev1); look settled 22:50 PST: safe zone (the central 75% survives Etsy's square, portrait and landscape
 thumbnail crops; help article 115015663347), light band, Rokkitt pills, paper tone keyed to the design (bold set).
 OPEN 4 (Hov 2026-11-06): image 1 of every listing is a PREVIEW CARD: the design on a plain background with the formats and
@@ -81,6 +82,7 @@ def facts(files: dict) -> dict:
     if f["svg"]: fmts.append("SVG")
     if f["png"]: fmts.append("PNG")
     f["formats"] = fmts
+    f["front_back"], f["two_inks"] = bool(files.get("chest_png")), bool(files.get("dark_png"))   # rev2
     return f
 
 
@@ -152,7 +154,8 @@ def make_card(files: dict, dest: Path, look: str | None = None, card_rec: dict |
     card.paste(art, (ax, ay), art)
     d = ImageDraw.Draw(card)
     big = font(L["font"], 72, L["weight"]); small = font(L["font"], 44, L["weight"]); tiny = font("zillaslab/ZillaSlab-Medium.ttf", 40)
-    labels = ([f"{f['count']} DESIGNS"] if f["count"] > 1 else []) + f["formats"] + (["+ CUT FILES"] if f["cut"] else [])
+    labels = ([f"{f['count']} DESIGNS"] if f["count"] > 1 else []) + f["formats"] + (["+ CUT FILES"] if f["cut"] else []) \
+        + (["FRONT + BACK"] if f.get("front_back") else []) + (["LIGHT + DARK"] if f.get("two_inks") else [])   # rev2
     if f["count"] == 1:
         line = f"{f['w']} x {f['h']} px  ·  {f['w'] / PRINT_DPI:.0f} x {f['h'] / PRINT_DPI:.0f} in at {PRINT_DPI} DPI" + ("  ·  transparent background" if f["transparent"] else "")
     else:
@@ -288,6 +291,309 @@ def cmd_grid(args):
     sp = out / "grid.jpg"; sheet.save(sp, quality=88); print(f"{len(picks)} cards -> {sp}")
 
 
+# ---------------------------------------------------------------- flat lays: blank garments rendered by the image model, the base for shirt composites
+GARMENTS = {   # style numbers are prompt knowledge only; listings never name a brand
+    "crew-18000": ("a blank heavyweight crewneck sweatshirt, Gildan 18000 style: ribbed crew collar, ribbed cuffs and waistband, fleece cotton-blend, "
+                   "boxy fit, soft heather sand color, the whole front is plain with nothing printed on it"),
+    "tee-1717":   ("a blank garment-dyed heavyweight cotton t-shirt, Comfort Colors 1717 style: relaxed boxy fit, slightly faded pigment-dyed "
+                   "ivory color, ribbed collar, dropped shoulders, the whole front is plain with nothing printed on it"),
+}
+FLATLAY_PROMPT = ("Top-down flat lay product photograph of {garment}, laid flat and neatly smoothed on a clean light linen surface, centered, "
+                  "the entire garment from collar to hem inside the frame with the surface visible on all four sides, the chest area flat, unobstructed and evenly lit, soft natural window light, gentle real "
+                  "fabric texture and a few soft natural folds, true-to-life colors, high-end apparel catalog photography, shot straight down. "
+                  "{props}No text, no logos, no labels, no tags, no hands, no people, no mannequin, no hanger.")
+FLATLAY_PROPS = {"plain": "", "christmas": "Styled sparingly around the garment: a ceramic mug of cocoa, a sprig of pine, two matte ornaments, a knit scarf folded at one corner. ",
+                 "western": "Styled sparingly around the garment: a pair of worn leather cowboy boots, a felt cowboy hat, a folded bandana, a turquoise bracelet. "}
+FLATLAY_DIR = OUT / "mockups" / "flatlays"
+
+
+def cmd_flatlay(args):
+    """Render blank flat lays with ComfyUI (FORGE's graph; the quality lock's settings): garments x seeds, one theme. Writes
+    out/mockups/flatlays/<garment>-<theme>-<seed>.png and a sheet. Nothing is recorded; Hov picks."""
+    import subprocess, uuid, sys as _sys
+    _sys.path.insert(0, str(ROOT / "agents")); import forge
+    if not forge.comfy_up():
+        _sys.exit(f"ComfyUI not reachable at {forge.COMFY_URL}")
+    if subprocess.run(["pgrep", "-x", "llama-server"], capture_output=True).returncode == 0:
+        _sys.exit("llama-server is still running: stop it first (the image model does not fit beside it)")
+    FLATLAY_DIR.mkdir(parents=True, exist_ok=True)
+    garments = args.garment or list(GARMENTS)
+    seeds = [int(x) for x in args.seeds.split(",")] if args.seeds else [20261106 + i for i in range(args.n)]
+    made = []
+    for g_name in garments:
+        for seed in seeds:
+            stem = f"{g_name}-{args.theme}-{seed}"
+            dest = FLATLAY_DIR / f"{stem}.png"
+            if dest.exists() and not args.redo:
+                made.append(dest); print(f"  {stem}: exists"); continue
+            g = forge.load_graph()
+            g["6"]["inputs"]["text"] = FLATLAY_PROMPT.format(garment=GARMENTS[g_name], props=FLATLAY_PROPS[args.theme])
+            g["3"]["inputs"]["seed"] = seed
+            g["58"]["inputs"]["width"], g["58"]["inputs"]["height"] = args.px, args.px
+            g["60"]["inputs"]["filename_prefix"] = "mockup/flatlay"
+            try:
+                outputs, secs = forge.wait_for(forge.submit(g, f"flatlay-{uuid.uuid4()}"), 600, lambda *a: None)
+                forge.fetch_images(outputs, FLATLAY_DIR, stem)
+                made.append(dest); print(f"  {stem}: {secs:.0f}s")
+            except Exception as e:
+                print(f"  {stem}: FAILED {type(e).__name__}: {str(e)[:160]}")
+    cols = len(seeds); rows = len(garments); th = 700
+    sheet = Image.new("RGB", (cols * th, rows * th), (255, 255, 255))
+    for i, pth in enumerate(made):
+        if not pth.exists(): continue
+        im = Image.open(pth); im.thumbnail((th - 10, th - 10)); sheet.paste(im, ((i % cols) * th + 5, (i // cols) * th + 5))
+    sp = FLATLAY_DIR / f"sheet-{args.theme}.jpg"; sheet.save(sp, quality=88); print(f"{len(made)} flat lay(s); sheet -> {sp}")
+
+
+# ---------------------------------------------------------------- shirt composites on a blank photo (catalog/blanks/)
+BLANKS_FILE = ROOT / "catalog" / "blanks" / "blanks.yaml"
+
+
+def blanks() -> dict:
+    import yaml
+    return yaml.safe_load(BLANKS_FILE.read_text())["blanks"] if BLANKS_FILE.exists() else {}
+
+
+def garment_mask(im: Image.Image, b: dict):
+    """Pixels of the garment: darker (or lighter) than the scene, by the blank's `mask` rule."""
+    import numpy as np
+    rule = b.get("mask") or {"max_below": 110}
+    if "file" in rule:                                              # a built scene: the garment cutout's own alpha
+        return np.asarray(Image.open(ROOT / "catalog" / "blanks" / rule["file"]).convert("L")) > 128
+    a = np.asarray(im.convert("RGB")).astype(int)
+    if "max_below" in rule: return a.max(-1) < int(rule["max_below"])
+    return a.min(-1) > int(rule["min_above"])
+
+
+def fabric_detail(im: Image.Image, radius=6) -> Image.Image:
+    """The fabric's fine texture and folds as a high-pass image around mid-grey, to lay over the printed design."""
+    g = im.convert("L"); lo = g.filter(ImageFilter.GaussianBlur(radius))
+    import numpy as np
+    d = np.asarray(g).astype(int) - np.asarray(lo).astype(int)
+    return Image.fromarray(np.clip(128 + d, 0, 255).astype("uint8"), "L")
+
+
+def composite_shirt(files: dict, b: dict, dest: Path, location: str = "full_front", true_size: bool = False, max_in=None) -> dict:
+    """The design placed on the blank photo in the catalog's print area, with the fabric's texture over it. By default the design
+    fills the location's maximum (Hov 2026-11-06: an SVG scales freely and a PNG scales a little, so the file's pixel size is not
+    the print size); `true_size` places it at its pixel size at PRINT_DPI instead. Scale on the photo: `body_px` / `body_in`."""
+    import numpy as np, yaml
+    base = Image.open(ROOT / "catalog" / "blanks" / b["file"]).convert("RGB")
+    crop = b.get("crop")
+    if crop: base = base.crop(tuple(crop))
+    ox = crop[0] if crop else 0; oy = crop[1] if crop else 0
+    ppi = b["body_px"] / b["body_in"]                              # pixels per inch on this photo
+    garments = yaml.safe_load((ROOT / "catalog" / "garments.yaml").read_text())
+    g = next(v for k, v in garments.get("garments", garments).items() if k == b["style"]) if isinstance(garments.get("garments", garments), dict) else None
+    loc = (g or {}).get("locations", {}).get(location) or {"max_in": {"adult": [12, 16]}, "anchor": {"down_in": 3.0}}
+    group = b.get("size_group", "adult")
+    max_w_in, max_h_in = loc["max_in"][group]
+    if b.get("mockup_max_in"):                                      # the mock-up's own print box (Hov 2026-11-06: show prints wider than the press catalog's 12 in)
+        max_w_in, max_h_in = b["mockup_max_in"]
+    if max_in:
+        max_w_in, max_h_in = max_in
+    down = loc["anchor"]["down_in"]; down = down[group] if isinstance(down, dict) else down
+    art = Image.open(OUT / (files.get("print_png") or files.get("transparent_png"))).convert("RGBA")
+    if true_size:                                                   # the file's pixel size at PRINT_DPI, capped by the location
+        w_in = min(art.width / PRINT_DPI, max_w_in); h_in = min(art.height / PRINT_DPI, max_h_in)
+        k = min(w_in / (art.width / PRINT_DPI), h_in / (art.height / PRINT_DPI)); w_in = art.width / PRINT_DPI * k; h_in = art.height / PRINT_DPI * k
+    else:                                                           # fill the print area, aspect kept
+        k = min(max_w_in / art.width, max_h_in / art.height); w_in, h_in = art.width * k, art.height * k
+    w_px = int(round(w_in * ppi)); h_px = int(round(h_in * ppi))
+    art = art.resize((w_px, h_px), Image.LANCZOS)
+    cx = b["center_x"] - ox; top = b["collar_seam_y"] - oy + int(round(down * ppi))
+    x0, y0 = cx - w_px // 2, top
+    # the print only exists where there is fabric
+    m = garment_mask(base, b)
+    fab = Image.fromarray((m * 255).astype("uint8"), "L").filter(ImageFilter.GaussianBlur(1.5))
+    alpha = art.getchannel("A")
+    region = fab.crop((x0, y0, x0 + w_px, y0 + h_px))
+    alpha = Image.fromarray((np.asarray(alpha).astype(int) * np.asarray(region).astype(int) // 255).astype("uint8"), "L")
+    # ink sits in the fabric: a little opacity loss and the fabric's own texture over the print
+    alpha = alpha.point(lambda v: int(v * b.get("ink_opacity", 0.94)))
+    out = base.copy(); out.paste(art, (x0, y0), alpha)
+    detail = fabric_detail(base, b.get("detail_radius", 6)).crop((x0, y0, x0 + w_px, y0 + h_px))
+    printed = out.crop((x0, y0, x0 + w_px, y0 + h_px))
+    from PIL import ImageChops
+    textured = ImageChops.overlay(printed, Image.merge("RGB", (detail, detail, detail)))
+    out.paste(Image.composite(textured, printed, alpha.point(lambda v: min(255, int(v * b.get("detail_strength", 0.85))))), (x0, y0))
+    # the listing photo: square, the garment centered, 2000 px
+    W = max(out.size); sq = Image.new("RGB", (W, W), tuple(b.get("pad_color", (242, 236, 226))))
+    sq.paste(out, ((W - out.width) // 2, (W - out.height) // 2))
+    sq = sq.resize((CARD_PX, CARD_PX), Image.LANCZOS)
+    dest.parent.mkdir(parents=True, exist_ok=True); sq.save(dest, quality=92)
+    return {"mockup": str(dest.relative_to(OUT)), "blank": b["file"], "print_in": [round(w_in, 1), round(h_in, 1)], "ppi": round(ppi, 1)}
+
+
+def cmd_shirt(args):
+    """Composite approved designs on a blank. --sample writes to out/mockups/shirts/ and records nothing."""
+    B = blanks()
+    if not B: sys.exit(f"no blanks in {BLANKS_FILE}")
+    b = B[args.blank] if args.blank else next(iter(B.values()))
+    todo = [(d, v) for d, v in approved_with_files() if not args.variant or v["variant_id"] in args.variant]
+    if args.sample:
+        todo = todo[: args.sample]
+    out = OUT / "mockups" / "shirts"
+    paths = []
+    for d, v in todo:
+        if v["files"].get("bundle"): continue
+        dest = (out / f"{v['variant_id'][-28:]}-{args.blank or 'blank'}.jpg") if args.sample else OUT / Path(v["files"]["print_png"]).parent / f"mockup-{b['id']}.jpg"
+        info = composite_shirt(v["files"], b, dest, true_size=args.true_size); paths.append(dest)
+        print(f"  {v['variant_id']}  {info['print_in'][0]} x {info['print_in'][1]} in at {info['ppi']} px/in -> {info['mockup']}")
+    if args.sample and paths:
+        th = 700; cols = min(3, len(paths)); rows = (len(paths) + cols - 1) // cols
+        sheet = Image.new("RGB", (cols * th, rows * th), (255, 255, 255))
+        for i, pth in enumerate(paths):
+            im = Image.open(pth); im.thumbnail((th - 10, th - 10)); sheet.paste(im, ((i % cols) * th + 5, (i // cols) * th + 5))
+        sp = out / "sheet.jpg"; sheet.save(sp, quality=88); print(f"sheet -> {sp}")
+
+
+# ---------------------------------------------------------------- scene parts: backdrops and props rendered by the image model
+BACKDROPS = {   # the surface must fill the frame edge to edge: the first wording drew tables in rooms with windows (2026-11-06)
+    "linen":   "Close-up overhead photograph of a light oatmeal linen fabric surface filling the entire frame edge to edge, flat, fine woven texture, a few very gentle creases, soft even daylight, no table edge, no room, no window, no objects",
+    "wood":    "Close-up overhead photograph of light whitewashed wood planks filling the entire frame edge to edge, flat, subtle grain, soft even daylight, no table edge, no room, no window, no objects",
+    "plaster": "Close-up overhead photograph of a warm off-white plaster wall surface filling the entire frame edge to edge, flat, very subtle texture, soft even daylight, no edges, no room, no window, no objects",
+}
+PROPS = {   # theme -> prop -> what to draw; each is rendered alone on white and cut out, like typeset's icons
+    "plain":     {"eucalyptus": "a single sprig of eucalyptus with soft green leaves", "candle": "a short cream pillar candle in a small speckled ceramic dish, unlit",
+                  "throw": "the folded corner of a chunky cream knit throw blanket with fringe"},
+    "christmas": {"cocoa": "a cream ceramic mug of hot cocoa with marshmallows, seen from above", "pine": "a small sprig of fresh pine with two small pinecones",
+                  "ornaments": "two matte Christmas ornaments, one deep red and one gold, lying on their side", "scarf": "a folded chunky knit scarf in cream and forest green"},
+    "western":   {"boots": "a pair of worn brown leather cowboy boots lying on their side, seen from above", "hat": "a brown felt cowboy hat, seen from above",
+                  "bandana": "a folded red paisley bandana", "bracelet": "a turquoise and silver cuff bracelet"},
+}
+PROP_PROMPT = ("Top-down studio photograph of {what}, alone, centered, on a plain pure white background, soft even daylight, true colors, "
+               "sharp focus, real photograph, nothing else in the frame, no text, no logos.")
+PARTS_DIR = OUT / "mockups" / "parts"
+
+
+def cmd_parts(args):
+    """Render the scene parts: backdrops (2048 square) and props (1328 square, on white). Nothing is recorded."""
+    import subprocess, uuid, sys as _sys
+    _sys.path.insert(0, str(ROOT / "agents")); import forge
+    if not forge.comfy_up(): _sys.exit(f"ComfyUI not reachable at {forge.COMFY_URL}")
+    if subprocess.run(["pgrep", "-x", "llama-server"], capture_output=True).returncode == 0: _sys.exit("llama-server is still running: stop it first")
+    jobs = []
+    if args.backdrops:
+        for name, prompt in BACKDROPS.items(): jobs.append(("backdrop", name, prompt, 2048))
+    for theme in args.themes:
+        for name, what in PROPS[theme].items(): jobs.append((f"prop-{theme}", name, PROP_PROMPT.format(what=what), 1328))
+    for kind, name, prompt, px in jobs:
+        d = PARTS_DIR / kind; d.mkdir(parents=True, exist_ok=True)
+        dest = d / f"{name}.png"
+        if dest.exists() and not args.redo: print(f"  {kind}/{name}: exists"); continue
+        g = forge.load_graph()
+        g["6"]["inputs"]["text"] = prompt; g["3"]["inputs"]["seed"] = args.seed
+        g["58"]["inputs"]["width"], g["58"]["inputs"]["height"] = px, px
+        g["60"]["inputs"]["filename_prefix"] = "mockup/parts"
+        try:
+            outputs, secs = forge.wait_for(forge.submit(g, f"parts-{uuid.uuid4()}"), 600, lambda *a: None)
+            forge.fetch_images(outputs, d, name); print(f"  {kind}/{name}: {secs:.0f}s")
+        except Exception as e:
+            print(f"  {kind}/{name}: FAILED {type(e).__name__}: {str(e)[:160]}")
+    print(f"done -> {PARTS_DIR}")
+
+
+# ---------------------------------------------------------------- scenes: backdrop + garment cutout + props -> a new blank
+SCENE_PX = 2048
+SCENES = {   # theme -> backdrop and props: (prop, corner, width as a share of the canvas, rotation deg, dx, dy as shares of the canvas from that corner)
+    "plain":     {"backdrop": "linen", "props": [("eucalyptus", "tr", 0.30, 20, -0.02, -0.04), ("candle", "br", 0.17, 0, -0.03, -0.03), ("throw", "bl", 0.34, 0, -0.08, -0.06)]},
+    "christmas": {"backdrop": "linen", "props": [("pine", "tl", 0.30, -15, -0.05, -0.04), ("cocoa", "tr", 0.19, 0, -0.02, -0.02), ("ornaments", "br", 0.22, 10, -0.03, -0.03), ("scarf", "bl", 0.30, 0, -0.08, -0.05)]},
+    "western":   {"backdrop": "wood", "props": [("boots", "bl", 0.36, 0, -0.10, -0.08), ("hat", "tr", 0.30, 15, -0.04, -0.06), ("bandana", "br", 0.20, 0, -0.03, -0.03), ("bracelet", "tl", 0.13, 0, 0.02, 0.02)]},
+}
+GARMENT_SHARE = 0.76          # the garment's width as a share of the scene
+BACKDROP_CROP = {"wood": 0.70, "plaster": 0.80}   # the model still drew a table edge on the wood and a vignette on the plaster: keep the centre
+
+
+def cutout(name: str) -> Image.Image:
+    return Image.open(ROOT / "catalog" / "blanks" / f"{name}-cutout.png").convert("RGBA")
+
+
+def prop_image(theme: str, name: str) -> Image.Image:
+    """A rendered prop keyed off its studio background. The renders' "white" is a vignetted light grey (230-246 with darker corners,
+    measured 2026-11-06), so the background is estimated as a smooth field with the object cut out, and alpha is the distance to that
+    local background: the object goes solid, its own soft shadow stays as a faint translucent grey, the paper disappears. The color is
+    un-premultiplied against the local background so edges carry no grey."""
+    import numpy as np, cv2
+    im = np.asarray(Image.open(PARTS_DIR / f"prop-{theme}" / f"{name}.png").convert("RGB")).astype(np.float32)
+    H, W = im.shape[:2]
+    ring = np.concatenate([im[:16].reshape(-1, 3), im[-16:].reshape(-1, 3), im[:, :16].reshape(-1, 3), im[:, -16:].reshape(-1, 3)])
+    paper = np.median(ring, 0)
+    rough = (np.abs(im - paper).max(-1) > 34).astype(np.uint8)                      # object and strong shadow
+    rough = cv2.dilate(rough, np.ones((25, 25), np.uint8))
+    bg = cv2.inpaint(np.clip(im, 0, 255).astype(np.uint8), rough, 7, cv2.INPAINT_TELEA).astype(np.float32)   # the paper under the object
+    bg = cv2.GaussianBlur(bg, (0, 0), 25)
+    dist = np.abs(im - bg).max(-1)
+    alpha = np.clip((dist - 6) / 60.0, 0, 1)
+    a3 = alpha[..., None]
+    fg = np.where(a3 > 0.02, np.clip((im - (1 - a3) * bg) / np.maximum(a3, 0.02), 0, 255), im)
+    out = Image.fromarray(np.dstack([fg, alpha * 255]).astype("uint8"), "RGBA")
+    bb = out.getchannel("A").point(lambda v: 255 if v > 90 else 0).getbbox()
+    if bb:
+        pad = 40; bb = (max(0, bb[0] - pad), max(0, bb[1] - pad), min(out.width, bb[2] + pad), min(out.height, bb[3] + pad))
+        out = out.crop(bb)
+    return out
+
+
+def shadow_of(rgba: Image.Image, blur=40, dx=0, dy=28, strength=0.38) -> tuple:
+    a = rgba.getchannel("A")
+    pad = blur * 3
+    sh = Image.new("RGBA", (rgba.width + 2 * pad, rgba.height + 2 * pad), (0, 0, 0, 0))
+    sh.paste(Image.new("RGBA", rgba.size, (35, 25, 15, int(255 * strength))), (pad + dx, pad + dy), a)
+    return sh.filter(ImageFilter.GaussianBlur(blur)), pad
+
+
+def build_scene(blank: str, theme: str, b: dict) -> dict:
+    """The styled flat lay: backdrop, the garment cutout with a soft shadow, props at the corners. Writes catalog/blanks/scenes/<blank>-<theme>.jpg
+    and the garment mask beside it; returns the blanks.yaml entry (measurements carried over from the source blank)."""
+    sc = SCENES[theme]
+    bg = Image.open(PARTS_DIR / "backdrop" / f"{sc['backdrop']}.png").convert("RGB")
+    if sc["backdrop"] in BACKDROP_CROP:
+        f = BACKDROP_CROP[sc["backdrop"]]; W0, H0 = bg.size; cw, ch = int(W0 * f), int(H0 * f)
+        bg = bg.crop(((W0 - cw) // 2, (H0 - ch) // 2, (W0 + cw) // 2, (H0 + ch) // 2))
+    bg = bg.resize((SCENE_PX, SCENE_PX), Image.LANCZOS)
+    scene = bg.copy()
+    cut = cutout(blank)
+    k = SCENE_PX * GARMENT_SHARE / cut.width
+    g = cut.resize((int(cut.width * k), int(cut.height * k)), Image.LANCZOS)
+    gx, gy = (SCENE_PX - g.width) // 2, (SCENE_PX - g.height) // 2
+    # props under the garment where they overlap it (a flat lay: the garment is laid on top of the throw, the boots beside it)
+    for name, corner, share, rot, dx, dy in sc["props"]:
+        pr = prop_image(theme, name)
+        pk = SCENE_PX * share / pr.width
+        pr = pr.resize((int(pr.width * pk), int(pr.height * pk)), Image.LANCZOS).rotate(rot, expand=True, resample=Image.BICUBIC)
+        x = {"l": int(dx * SCENE_PX), "r": SCENE_PX - pr.width - int(-dx * SCENE_PX)}[corner[1]]
+        y = {"t": int(dy * SCENE_PX), "b": SCENE_PX - pr.height - int(-dy * SCENE_PX)}[corner[0]]
+        scene.paste(pr, (x, y), pr)                                 # the prop keeps its own rendered shadow
+    sh, pad = shadow_of(g)
+    scene.paste(sh, (gx - pad, gy - pad), sh); scene.paste(g, (gx, gy), g)
+    d = ROOT / "catalog" / "blanks" / "scenes"; d.mkdir(parents=True, exist_ok=True)
+    scene.save(d / f"{blank}-{theme}.jpg", quality=94)
+    mask = Image.new("L", (SCENE_PX, SCENE_PX), 0); mask.paste(g.getchannel("A"), (gx, gy))
+    mask.save(d / f"{blank}-{theme}-mask.png")
+    # measurements: the source blank's pixels -> cutout pixels (minus the cutout's bbox origin) -> scene pixels
+    ox, oy = b["cutout_origin"]
+    return {"id": f"{blank}-{theme}", "file": f"scenes/{blank}-{theme}.jpg", "scene_of": blank, "theme": theme, "style": b["style"], "size": b.get("size"),
+            "size_group": b.get("size_group", "adult"), "mask": {"file": f"scenes/{blank}-{theme}-mask.png"},
+            "body_px": round(b["body_px"] * k, 1), "body_in": b["body_in"], "center_x": int(round((b["center_x"] - ox) * k + gx)),
+            "collar_seam_y": int(round((b["collar_seam_y"] - oy) * k + gy)), "mockup_max_in": b.get("mockup_max_in"),
+            "ink_opacity": b.get("ink_opacity", 0.94), "detail_strength": b.get("detail_strength", 0.85), "pad_color": b.get("pad_color")}
+
+
+def cmd_scene(args):
+    import yaml
+    B = blanks(); b = B[args.blank]
+    themes = list(SCENES) if args.theme == "all" else [args.theme]
+    data = yaml.safe_load(BLANKS_FILE.read_text())
+    for theme in themes:
+        entry = build_scene(args.blank, theme, b)
+        data["blanks"][entry["id"]] = entry
+        print(f"  scene {entry['id']}: body {entry['body_px']} px, collar seam y {entry['collar_seam_y']}, center x {entry['center_x']} -> catalog/blanks/{entry['file']}")
+    head = BLANKS_FILE.read_text().split("blanks:")[0]
+    BLANKS_FILE.write_text(head + yaml.safe_dump({"blanks": data["blanks"]}, sort_keys=False, allow_unicode=True))
+    print(f"blanks.yaml: {len(data['blanks'])} blank(s)")
+
+
 def cmd_card(args):
     """card.jpg for approved designs with files; `files.card` is recorded on the design card (queue/03-designs.json, through the lock).
     HERALD reads the card from there and puts it first among the listing photos."""
@@ -316,10 +622,16 @@ def main():
     s = sub.add_parser("samples"); s.add_argument("--n", type=int, default=4); s.add_argument("--out", default="")
     k = sub.add_parser("looks"); k.add_argument("--variant", default=""); k.add_argument("--out", default="")
     g = sub.add_parser("grid"); g.add_argument("--n", type=int, default=12); g.add_argument("--look", default="safe"); g.add_argument("--seed", type=int, default=1); g.add_argument("--out", default=""); g.add_argument("--subtle", action="store_true")
+    fl = sub.add_parser("flatlay"); fl.add_argument("--garment", nargs="*", default=[]); fl.add_argument("--theme", default="plain", choices=list(FLATLAY_PROPS))
+    fl.add_argument("--n", type=int, default=3); fl.add_argument("--seeds", default=""); fl.add_argument("--px", type=int, default=2048); fl.add_argument("--redo", action="store_true")
+    sh = sub.add_parser("shirt"); sh.add_argument("--blank", default=""); sh.add_argument("--variant", nargs="*", default=[]); sh.add_argument("--sample", type=int, default=0); sh.add_argument("--true-size", action="store_true")
+    pr = sub.add_parser("parts"); pr.add_argument("--themes", nargs="*", default=["plain", "christmas", "western"]); pr.add_argument("--backdrops", action="store_true")
+    pr.add_argument("--seed", type=int, default=20261106); pr.add_argument("--redo", action="store_true")
+    sc = sub.add_parser("scene"); sc.add_argument("--blank", required=True); sc.add_argument("--theme", default="all")
     c = sub.add_parser("card"); c.add_argument("--variant", nargs="*", default=[]); c.add_argument("--all", action="store_true", help="(default) every approved design without a card")
     c.add_argument("--redo", action="store_true"); c.add_argument("--dry-run", action="store_true")   # --all is the default
     args = ap.parse_args()
-    {"samples": cmd_samples, "looks": cmd_looks, "grid": cmd_grid, "card": cmd_card}[args.cmd](args)
+    {"samples": cmd_samples, "looks": cmd_looks, "grid": cmd_grid, "card": cmd_card, "flatlay": cmd_flatlay, "shirt": cmd_shirt, "parts": cmd_parts, "scene": cmd_scene}[args.cmd](args)
 
 
 if __name__ == "__main__":

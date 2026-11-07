@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """
-herald-rev22-2026-11-06.py
+herald-rev23-2026-11-07.py
 Elanel Agent Factory — HERALD (Agent 7: publish + watch)
 Created: 2026-10-22 03:05 PDT  (rev1)
+rev23 2026-11-07 PST — streetwear pairs (TYPESET rev4: a back print and a front chest print, each for light and dark shirts):
+  three files (one zip with all eight, each named for what it is, and the two back-print PNGs loose); photos: card, the two-shirt panel,
+  the light version on white, the dark version on charcoal. `tools/patch_streetwear_listing.py`.
 rev22 2026-11-06 PST — the preview card (agents/mockup.py, files.card on the design card) is listing photo 1, before on-white and
   on-charcoal. The rev19 files comparison ignores `card`, so a card added after the copy was written never holds the listing.
 rev21 2026-11-06 PST — `herald.py states`: the live Etsy state of every listing on record (getListing) is stored as `etsy_state` and
@@ -484,9 +487,15 @@ def listing_images(files: dict, slug: str) -> list[tuple[str, Path]]:
     shots = []
     if files.get("card") and (OUT / files["card"]).exists():                 # rev22: agents/mockup.py card
         shots.append(("preview card", OUT / files["card"]))
+    dark = None
+    if files.get("dark_png"):                                                # rev23: a pair shows both shirts, then its dark version on charcoal
+        if files.get("preview") and (OUT / files["preview"]).exists():
+            shots.append(("light and dark shirt versions, front and back", OUT / files["preview"]))
+        dark = Image.open(OUT / files["dark_png"]).convert("RGBA"); dark.thumbnail((IMG_PX - 200, IMG_PX - 200), Image.LANCZOS)
     for name, bg in (("on-white", (255, 255, 255)), ("on-charcoal", (38, 38, 42))):
         canvas = Image.new("RGB", (IMG_PX, IMG_PX), bg)
-        canvas.paste(art, ((IMG_PX - art.width) // 2, (IMG_PX - art.height) // 2), art)
+        a_ = dark if (dark is not None and name == "on-charcoal") else art
+        canvas.paste(a_, ((IMG_PX - a_.width) // 2, (IMG_PX - a_.height) // 2), a_)
         p = outdir / f"{name}.jpg"; canvas.save(p, quality=90); shots.append((name.replace("-", " "), p))
     for i, rel in enumerate(((files.get("bundle") or {}).get("previews") or [])[:8], start=1):   # rev17: a bundle also shows some of its designs
         shots.append((f"design {i}", OUT / rel))
@@ -641,12 +650,26 @@ def do_publish(limit: int | None, variant: str | None = None):
         print(f"NEEDS YOU: on each of the {made} new draft(s), set \"How is this digital content created?\" = With an AI generator in the Etsy editor before publishing (the API has no field for it).")
 
 
+PAIR_FILES = (("svg", "-back-light-shirts.svg"), ("print_png", "-back-light-shirts.png"), ("dark_svg", "-back-dark-shirts.svg"),
+              ("dark_png", "-back-dark-shirts.png"), ("chest_svg", "-front-chest-light-shirts.svg"), ("chest_png", "-front-chest-light-shirts.png"),
+              ("chest_dark_svg", "-front-chest-dark-shirts.svg"), ("chest_dark_png", "-front-chest-dark-shirts.png"))   # rev23
+
+
+def is_pair(files: dict) -> bool:
+    """rev23: a streetwear design with a dark-shirt version and/or a front chest print (TYPESET rev4)."""
+    return bool(files.get("dark_png") or files.get("chest_png"))
+
+
 def svg_zip(files: dict, fname: str, variant_id: str) -> Path:
     """rev17: one zip with the listing's SVG files and a copy of its PNG, built when the draft is made (Etsy takes no loose .svg)."""
     import zipfile
     out = OUT / "listing-files" / variant_id; out.mkdir(parents=True, exist_ok=True)
     z = out / f"{fname}.zip"
     with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
+        if is_pair(files):                                               # rev23: all eight files of a streetwear pair
+            for key, tail in PAIR_FILES:
+                if files.get(key): zf.write(OUT / files[key], f"{fname}{tail}")
+            return z
         for key, tail in (("svg", ".svg"), ("cut_svg", "-cut-file.svg"), ("cut_1color_svg", "-cut-file-1-color.svg"), ("print_png", f"-{files.get('print_px')}px.png")):
             if files.get(key): zf.write(OUT / files[key], f"{fname}{tail}")
     return z
@@ -686,7 +709,10 @@ def publish_one(c, shop_id, L, price, files, slug, rec, pub, by_variant, save):
             elif any(files.get(k) for k in ("svg", "cut_svg", "cut_1color_svg")):   # rev17: the SVG files travel in one zip
                 uploads.append((svg_zip(files, fname, L["variant_id"]), etsy_filename(fname, ".zip")))
             if L.get("digital", True) and files.get("print_png") and not files.get("bundle"):
-                uploads.append((OUT / files["print_png"], etsy_filename(fname, f"-{files.get('print_px')}px.png")))
+                tail = "-back-light-shirts" if is_pair(files) else ""                 # rev23
+                uploads.append((OUT / files["print_png"], etsy_filename(fname, f"{tail}-{files.get('print_px')}px.png")))
+            if L.get("digital", True) and files.get("dark_png") and not files.get("bundle"):   # rev23: the dark-shirt back print, loose too
+                uploads.append((OUT / files["dark_png"], etsy_filename(fname, f"-back-dark-shirts-{files.get('print_px')}px.png")))
             if L.get("digital", True) and files.get("transparent_png") and not files.get("bundle"):
                 uploads.append((OUT / files["transparent_png"], etsy_filename(fname, "-transparent.png")))
             have_files = {f["name"] for f in rec.get("files", [])}

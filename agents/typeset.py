@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
 """
-typeset-rev3-2026-11-06.py
+typeset-rev4-2026-11-07.py
 Elanel Agent Factory — TYPESET (layout designs: words set in real fonts by code, icons from the icon library)
 Created: 2026-11-06 06:20 PST  (rev1 — a batch tool)
+rev4b 2026-11-07 PST — streetwear refs 17 and 18: chrome lettering (`fill: chrome`, `outline`, `skew`), the `ellipse` step, color sets
+  chrome_light / chrome_dark, art style `chrome`, pools [title|wordmark|tagline|subject: lane] and a layout's `main_from`.
+rev4 2026-11-07 PST — streetwear (Hov's refs 10, 12, 17, 18): a POOLS word file ([statement|subline|micro: lane]) is composed by code with
+  no text model; fonts anton, marker, brush, metal; color sets street_* and faith_* with dark-shirt twins (INK_PAIRS); layout steps `rows`
+  and `paragraph`, `text` with `left` and `rotate`; layout flags trim, cut, chest_steps, palettes, max_rows, no_overwrite. Build writes the
+  dark-shirt version and the front chest print beside the back print; the preview card shows both shirts.
 rev3c 2026-11-06 PST — ready for a second niche: `[hero: theme]` lists in the word file (a hero subject comes from the design's theme's list when
   there is one); the brief is told which main phrases are still free in a layout, not only which are taken; icons/build/cut take `--batch <name>`;
   the `turquoise` color set. FOREMAN rev11 rotates the niche across the word files.
@@ -72,6 +78,13 @@ FACES = {
     "black":  ("playfairdisplay/PlayfairDisplay-VF.ttf", 900),
     "heavy":  ("alfaslabone/AlfaSlabOne-Regular.ttf", None),
     "slabx":  ("rokkitt/Rokkitt-VF.ttf", 800),
+    "anton":  ("anton/Anton-Regular.ttf", None),                       # rev4: streetwear (heavy condensed capitals)
+    "marker": ("permanentmarker/PermanentMarker-Regular.ttf", None),   # rev4: the scrawled red word
+    "brush":  ("kaushanscript/KaushanScript-Regular.ttf", None),       # rev4: the script laid over block letters
+    "metal":  ("metalmania/MetalMania-Regular.ttf", None),             # rev4: the gothic title (ref 17)
+    "street_block":  ("archivo/Archivo[wdth,wght].ttf", {"wght": 900, "wdth": 62}),   # Hov 2026-11-07: streetwear block letters, Archivo Extra Condensed Black
+    "street_scrawl": ("rocksalt/RockSalt-Regular.ttf", None),          # Hov 2026-11-07: the scrawled word and the subline
+    "street_script": ("mrdafoe/MrDafoe-Regular.ttf", None),            # Hov 2026-11-07: the script across the overlap block
 }
 # ink = dark lines and script; pop = headline and icon fill; paper = the light details inside icons
 PALETTES = {
@@ -82,7 +95,34 @@ PALETTES = {
     "blush":       {"ink": "#8A2D4B", "pop": "#E38AA5", "paper": "#FFF4F6"},
     "atomic":      {"ink": "#1F6F74", "pop": "#D9486B", "paper": "#FFF6E9"},
     "turquoise":   {"ink": "#3B2A1A", "pop": "#2A8C86", "paper": "#FFF6E8"},   # western: dark leather brown and turquoise on cream
+    "street_black":    {"ink": "#151515", "pop": "#C8232B", "paper": "#F2EDE3"},   # rev4 streetwear, for light shirts: black and red
+    "street_white":    {"ink": "#F2EDE3", "pop": "#E53A30", "paper": "#151515"},   # its dark-shirt twin: cream and a brighter red
+    "faith_blue":      {"ink": "#4E86C8", "pop": "#E05A7E", "paper": "#FFF6EE"},   # rev4 ref 12: sky blue block letters, pink script
+    "faith_blue_dark": {"ink": "#8DBBF0", "pop": "#F47E9E", "paper": "#141414"},   # its dark-shirt twin: lighter, so it reads on black
 }
+# Hov 2026-11-07 picked five streetwear colorways from the comparison sheet (2, 3, 6, 7, 8); black + red was dropped. On light shirts the grey
+# accents of mono and chrome are a step darker than on the sheet, so the scrawled word and the script still read.
+PALETTES.update({
+    "street_mono":        {"ink": "#151515", "pop": "#666666", "paper": "#F2EDE3"},   # 2: black + grey
+    "street_mono_dark":   {"ink": "#F2EDE3", "pop": "#9C9C9C", "paper": "#151515"},
+    "street_rust":        {"ink": "#2E2B28", "pop": "#C2622D", "paper": "#F2EDE3"},   # 3: washed black + burnt orange
+    "street_rust_dark":   {"ink": "#E8DFCF", "pop": "#E07B3E", "paper": "#151515"},
+    "street_mocha":       {"ink": "#3B2A20", "pop": "#B07A4F", "paper": "#F2EDE3"},   # 6: mocha + caramel
+    "street_mocha_dark":  {"ink": "#E6D3BE", "pop": "#C99A6E", "paper": "#151515"},
+    "street_chrome":      {"ink": "#1A1A1A", "pop": "#737880", "paper": "#F2EDE3"},   # 7: charcoal + chrome
+    "street_chrome_dark": {"ink": "#D8D8D8", "pop": "#A8AEB6", "paper": "#151515"},
+})                                                                    # 8: sky + pink is faith_blue / faith_blue_dark, above
+INK_PAIRS = {"street_black": "street_white", "faith_blue": "faith_blue_dark", "street_mono": "street_mono_dark", "street_rust": "street_rust_dark",
+             "street_mocha": "street_mocha_dark", "street_chrome": "street_chrome_dark"}   # rev4: a light-shirt color set -> its dark-shirt twin
+STREET_COLORWAYS = ["street_mono", "street_rust", "street_mocha", "street_chrome", "faith_blue"]   # Hov 2026-11-07
+# rev4b: chrome lettering (refs 17 and 18). `chrome` is the gradient across a line's cap height, top to baseline: [offset, color].
+PALETTES.update({
+    "chrome_light": {"ink": "#26292E", "pop": "#5E646C", "paper": "#F2EDE3", "outline": "#0E1012",          # gunmetal, for light shirts
+                     "chrome": [[0, "#9AA1AA"], [0.42, "#3A3F46"], [0.5, "#101215"], [0.56, "#5C626B"], [1, "#B9BFC7"]]},
+    "chrome_dark":  {"ink": "#D8DCE2", "pop": "#A8AEB6", "paper": "#151515", "outline": "#050506",          # bright silver, for dark shirts
+                     "chrome": [[0, "#FFFFFF"], [0.40, "#C3C9D1"], [0.5, "#4A5058"], [0.56, "#9AA1AA"], [1, "#F4F6F8"]]},
+})
+INK_PAIRS["chrome_light"] = "chrome_dark"
 LAYOUT_DIR = ROOT / "layouts"                                        # rev3: one file per layout; read at start (LAYOUTS, below)
 ART_DIR = ROOT / "out" / "art"                                        # full-color illustrations for the frame layout: out/art/<palette>/<slug>.png
 # 2026-11-06: the first wording said "storybook illustration" and "like a Christmas card"; 9 of 20 renders came out as a literal book or framed picture.
@@ -100,6 +140,8 @@ ART_STYLES = {
     "kitsch":     "A single vintage 1950s kitsch Christmas illustration of {what}, painted like mid-century holiday advertising art: soft airbrushed shading, "
                   "rosy highlights, a little glitter sparkle, a slightly faded print look, with a thin dark outline around the whole object.",
 }
+ART_STYLES["chrome"] = ("A single polished chrome metal illustration of {what}: mirror-like silver with sharp white highlights and deep black "
+                        "reflections, high contrast, intricate gothic detail, like a heavy metal album emblem, with a thick dark outline around the whole object.")   # rev4b
 ART_PROMPT = ART_STYLES["painted"] + ART_TAIL                         # kept for anything that still names it
 
 
@@ -125,6 +167,7 @@ def art_prompt(style: str) -> str:
 ART_COLORS = {"gingerbread": "caramel, warm brown, cream and a little soft red", "retro": "red, mint green, caramel and cream", "turquoise": "turquoise, leather brown, caramel, cream and a little rust red",
               "evergreen": "deep green, gold, cream and a little red", "classic": "red, green, cream and black", "blush": "soft pink, rose, cream and a little gold",
               "atomic": "bubblegum pink, turquoise, cherry red, cream and a little gold"}
+ART_COLORS["chrome_light"] = "silver, black and white only"           # rev4b: the chrome pictures (one library for both inks)
 THEME_PALETTE = {"coquette": "blush", "western": "gingerbread", "cookie tray": "gingerbread", "kitsch mid century": "atomic", "nostalgia": "classic",
                  "cowgirl": "turquoise", "rodeo": "turquoise", "howdy": "turquoise", "boutique": "blush", "buckaroo": "gingerbread", "country music": "gingerbread"}   # a theme's own color set
 THEME_ART = {"kitsch mid century": "kitsch", "nostalgia": "doodle"}   # a theme's own art style (frame and stack; other layouts only with --art)
@@ -174,8 +217,8 @@ class Face:
         from fontTools.varLib import instancer
         file, wght = FACES[role]
         tt = TTFont(FONT_DIR / file)
-        if wght is not None and "fvar" in tt:
-            tt = instancer.instantiateVariableFont(tt, {"wght": wght})
+        if wght is not None and "fvar" in tt:                          # rev4: a weight, or {axis: value} for a font with more axes (Archivo: width too)
+            tt = instancer.instantiateVariableFont(tt, wght if isinstance(wght, dict) else {"wght": wght})
         buf = io.BytesIO(); tt.save(buf)
         self.role = role
         self.tt, self.hb = tt, hb.Font(hb.Face(hb.Blob(buf.getvalue())))
@@ -186,6 +229,7 @@ class Face:
     def shape(self, text):
         """[(glyph name, advance, x offset, y offset)] in font units, kerning and ligatures applied."""
         import uharfbuzz as hb
+        if not text: return []                                            # rev4: an empty slot (a statement with no scrawled word)
         buf = hb.Buffer(); buf.add_str(text); buf.guess_segment_properties()
         hb.shape(self.hb, buf, {"kern": True, "liga": True})
         if any(i.codepoint == 0 for i in buf.glyph_infos):               # never print an empty box for a letter the font lacks
@@ -280,6 +324,14 @@ def art(name, palette):
     if f.exists():
         full = Image.open(f).size
         rgba = studio.trim(studio.remove_background(Image.open(f), tol=40), pad=6)
+        if palette.startswith("chrome/"):                                # rev4b: a chrome emblem's enclosed white holes (a padlock's shackle) are
+            from scipy import ndimage                                    # background, not metal; small white highlights stay
+            a_ = np.asarray(rgba).copy(); light = (a_[..., :3].min(-1) > 238) & (a_[..., 3] > 0)
+            lab, n = ndimage.label(light)
+            if n:
+                sizes = ndimage.sum(light, lab, range(1, n + 1))
+                big = np.isin(lab, [i + 1 for i, sz in enumerate(sizes) if sz > 0.01 * light.size])
+                a_[big, 3] = 0; rgba = Image.fromarray(a_, "RGBA")
         share = (np.asarray(rgba)[..., 3] >= 128).mean()
         if rgba.size[0] < full[0] - 8 and rgba.size[1] < full[1] - 8 and 0.12 <= share <= 0.97:
             rgba.thumbnail((1300, 1300), Image.LANCZOS)
@@ -439,7 +491,8 @@ def border(m, r, sw, H, color):
             f'L {x0 + r} {y1} A {r} {r} 0 0 0 {x0} {y1 - r} L {x0} {y0 + r} A {r} {r} 0 0 0 {x0 + r} {y0} Z" fill="none" stroke="{color}" stroke-width="{lw(sw)}"/>')
 
 
-STEP_KINDS = ("set", "text", "text_rows", "arc", "arc_dots", "icon", "art", "icon_row", "garland", "snowflakes", "stars_beside", "rules_beside", "border", "lights")
+STEP_KINDS = ("set", "text", "text_rows", "arc", "arc_dots", "icon", "art", "icon_row", "garland", "snowflakes", "stars_beside", "rules_beside", "border", "lights",
+              "rows", "paragraph", "ellipse")                            # rev4, rev4b
 
 
 def draw(lay, d, pal):
@@ -460,13 +513,33 @@ def draw(lay, d, pal):
             f = face(st["face"]); t = words_of(d, st); sp, sx = st.get("spacing", 0.0), st.get("sx", 1.0)
             size = f.fit(t, E(st["max_w"]), E(st["size"]), sp, sx) if "max_w" in st else E(st["size"])
             ns["size"], ns["cap"] = size, f.cap * size
-            x = E(st.get("cx", "cx")); y = E(st["y"]) if "y" in st else E(st["top"]) + f.cap * size
+            y = E(st["y"]) if "y" in st else E(st["top"]) + f.cap * size
             w = f.width(t, size, sp, sx); fill = color(st["fill"])
+            x = E(st["left"]) + w / 2 if "left" in st else E(st.get("cx", "cx"))   # rev4: `left` sets the line left-aligned
             if "pill" in st:
                 pad, ph = st["pill"]["pad"], size * st["pill"]["height"]
                 p.append(f'<rect x="{x - w / 2 - pad:.1f}" y="{y - f.cap * size / 2 - ph / 2:.1f}" width="{w + 2 * pad:.1f}" height="{ph:.1f}" rx="{ph / 2:.1f}" fill="none" stroke="{color(st["pill"].get("fill", "ink"))}" stroke-width="{lw(st["pill"]["width"])}"/>')
                 expose(st.get("id"), pill_h=ph)
-            p.append(f.line(t, x, y, size, fill, sp, sx, over=bool(st.get("over"))))
+            parts = []
+            if st.get("fill") == "chrome":                               # rev4b: a metallic gradient across the cap height
+                stops = pal.get("chrome")
+                if stops:
+                    gid = f"chrome{len(p)}"; y0 = y - f.cap * size
+                    p.append(f'<defs><linearGradient id="{gid}" gradientUnits="userSpaceOnUse" x1="0" y1="{y0:.1f}" x2="0" y2="{y:.1f}">'
+                             + "".join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in stops) + '</linearGradient></defs>')
+                    fill = f"url(#{gid})"
+                else:
+                    fill = color("ink")
+            if st.get("outline") and st["outline"].get("halo"):          # rev4b: a wide stroke in the shirt color, under the outline
+                hc = color(st["outline"]["halo"]); hl = f.line(t, x, y, size, hc, sp, sx)
+                parts.append(hl.replace(f'fill="{hc}"', f'fill="{hc}" stroke="{hc}" stroke-width="{st["outline"]["halo_width"]}" stroke-linejoin="round"'))
+            if st.get("outline"):                                        # rev4b: a dark stroke under the letters
+                oc = color(st["outline"].get("fill", "outline")) if st["outline"].get("fill", "outline") in pal else st["outline"].get("fill", "#000000")
+                ol = f.line(t, x, y, size, oc, sp, sx)
+                parts.append(ol.replace(f'fill="{oc}"', f'fill="{oc}" stroke="{oc}" stroke-width="{st["outline"]["width"]}" stroke-linejoin="round"'))
+            parts.append(f.line(t, x, y, size, fill, sp, sx, over=bool(st.get("over"))))
+            tf = ([f'rotate({st["rotate"]} {x:.1f} {y:.1f})'] if st.get("rotate") else []) + ([f'translate({x:.1f} {y:.1f}) skewX({st["skew"]}) translate({-x:.1f} {-y:.1f})'] if st.get("skew") else [])
+            p.append(f'<g transform="{" ".join(tf)}">{"".join(parts)}</g>' if tf else "".join(parts))   # rev4: rotate (a scrawled word); rev4b: skew
             if "bars" in st:
                 b = st["bars"]; top = y - f.cap * size; half = w / 2
                 for side in (-1, 1):
@@ -474,7 +547,7 @@ def draw(lay, d, pal):
                     if abs(xb - xa) > b["min"]:
                         for kk in b["at"]:
                             p.append(f'<rect x="{min(xa, xb):.1f}" y="{top + f.cap * size * kk - b["h"] / 2:.1f}" width="{abs(xb - xa):.1f}" height="{b["h"]}" fill="{color(b["fill"])}"/>')
-            expose(st.get("id"), y=y, size=size, w=w, cap=f.cap * size, top=y - f.cap * size)
+            expose(st.get("id"), y=y, size=size, w=w, cap=f.cap * size, top=y - f.cap * size, left=x - w / 2, right=x + w / 2)
         elif k == "text_rows":
             f = face(st["face"]); t = words_of(d, st); words = t.split(); x = E(st.get("cx", "cx")); y = E(st["y"])
             cut_at = min(range(1, len(words)), key=lambda i: abs(len(" ".join(words[:i])) - len(" ".join(words[i:])))) if len(t) > st["split_at"] and len(words) > 1 else len(words)
@@ -483,6 +556,42 @@ def draw(lay, d, pal):
             for i, r in enumerate(rows):
                 p.append(f.line(r, x, y + i * bs * st["gap"] - (len(rows) - 1) * bs * st["shift"], bs, color(st["fill"])))
             expose(st.get("id"), y=y, size=bs, rows=len(rows))
+        elif k == "rows":                                                # rev4: stacked rows in one face (streetwear statements)
+            f = face(st["face"]); sp, sx = st.get("spacing", 0.0), st.get("sx", 1.0)
+            rows = [{"upper": r.upper(), "caps": caps(r)}.get(st.get("case"), r) for r in d[st.get("text", "lines")]]
+            mw = E(st["max_w"])
+            if st.get("mode") == "fill":                                 # every row as wide as the block: a justified stack
+                sizes = [min(f.fit(r, mw, 100000, sp, sx), E(st["max_size"])) for r in rows]
+                if "max_ratio" in st: sizes = [min(s, min(sizes) * st["max_ratio"]) for s in sizes]   # a short row ("IS") may not balloon
+            else:                                                        # one size for every row, set by the widest
+                s = min(f.fit(r, mw, E(st["size"]), sp, sx) for r in rows); sizes = [s] * len(rows)
+            top = E(st["top"]); y = top; ws = []
+            for i, (r, s) in enumerate(zip(rows, sizes)):
+                y += f.cap * s if i == 0 else f.cap * s + st.get("gap", 0.1) * sizes[i - 1]
+                w = f.width(r, s, sp, sx); ws.append(w)
+                x = E(st["left"]) + w / 2 if st.get("align") == "left" else E(st.get("cx", "cx"))
+                p.append(f.line(r, x, y, s, color(st["fill"]), sp, sx))
+            left = E(st["left"]) if st.get("align") == "left" else E(st.get("cx", "cx")) - max(ws) / 2
+            expose(st.get("id"), top=top, bottom=y, size=sizes[0], last=sizes[-1], w=max(ws), left=left, right=left + max(ws), rows=len(rows))
+        elif k == "ellipse":                                             # rev4b: an oval ring (the wordmark format)
+            ecx, ecy, rx, ry = E(st.get("cx", "cx")), E(st["cy"]), E(st["rx"]), E(st["ry"])
+            p.append(f'<ellipse cx="{ecx:.1f}" cy="{ecy:.1f}" rx="{rx:.1f}" ry="{ry:.1f}" fill="none" stroke="{color(st["fill"])}" stroke-width="{lw(st["width"])}"/>')
+            expose(st.get("id"), cy=ecy, rx=rx, ry=ry, top=ecy - ry, bottom=ecy + ry)
+        elif k == "paragraph":                                           # rev4: a small wrapped block of text
+            f = face(st["face"]); t = words_of(d, st); size = E(st["size"]); width = E(st["width"]); sp = st.get("spacing", 0.0)
+            lines_, cur = [], ""
+            for wd in t.split():
+                trial = (cur + " " + wd).strip()
+                if cur and f.width(trial, size, sp) > width: lines_.append(cur); cur = wd
+                else: cur = trial
+            if cur: lines_.append(cur)
+            top = E(st["top"]); y = top
+            for i, ln in enumerate(lines_):
+                y = top + f.cap * size + i * size * st.get("leading", 1.4)
+                w = f.width(ln, size, sp)
+                x = E(st["left"]) + w / 2 if "left" in st else E(st.get("cx", "cx"))
+                p.append(f.line(ln, x, y, size, color(st["fill"]), sp))
+            expose(st.get("id"), top=top, bottom=y, lines=len(lines_), size=size)
         elif k == "arc":
             f = face(st["face"]); t = words_of(d, st); sp = st.get("spacing", 0.0)
             if "max_w" in st:                                            # same_size_as: one size for this line and those others
@@ -501,7 +610,11 @@ def draw(lay, d, pal):
         elif k == "icon":
             p.append(place(picture_name(d, st["name"]), pal, E(st.get("cx", "cx")), E(st["top"]), E(st["height"]), E(st["max_w"]) if "max_w" in st else None))
         elif k == "art":
-            p.append(place_art(picture_name(d, st["name"]), art_key(d), pal, E(st.get("cx", "cx")), E(st["cy"]), E(st["w"]), E(st["h"])))
+            nm, acy, aw, ah = picture_name(d, st["name"]), E(st["cy"]), E(st["w"]), E(st["h"])
+            p.append(place_art(nm, art_key(d), pal, E(st.get("cx", "cx")), acy, aw, ah))
+            a_ = art(nm, art_key(d)) if nm else None                     # rev4b: where the picture really starts and ends, for later steps
+            ph = a_[2] * min(aw / a_[1], ah / a_[2]) if a_ else ah * 0.6
+            expose(st.get("id"), top=acy - ph / 2, bottom=acy + ph / 2)
         elif k == "icon_row":
             names = step_names(d, st); y = E(st["y"]); n = len(names)
             for i, name in enumerate(names):
@@ -548,16 +661,19 @@ def layout_errs(lay) -> list[str]:
     errs = []
     for key in ("name", "brief", "sells_as", "words", "pictures", "height", "steps"):
         if key not in lay: errs.append(f"missing {key!r}")
-    if lay.get("words") not in ("parts", "lines"): errs.append(f"words must be parts or lines, not {lay.get('words')!r}")
+    if lay.get("words") not in ("parts", "lines", "pools"): errs.append(f"words must be parts, lines or pools, not {lay.get('words')!r}")
     if lay.get("pictures") not in ("icons", "art"): errs.append(f"pictures must be icons or art, not {lay.get('pictures')!r}")
     for i, st in enumerate(lay.get("steps") or []):
         if not isinstance(st, dict) or st.get("kind") not in STEP_KINDS: errs.append(f"step {i + 1}: unknown kind {getattr(st, 'get', lambda k: st)('kind')!r}")
-        elif st["kind"] in ("text", "text_rows", "arc") and st.get("face") not in FACES: errs.append(f"step {i + 1}: unknown face {st.get('face')!r}")
+        elif st["kind"] in ("text", "text_rows", "arc", "rows", "paragraph") and st.get("face") not in FACES: errs.append(f"step {i + 1}: unknown face {st.get('face')!r}")
     if not errs:
         sample = {"top": "Sample Top Line", "part1": "Sample", "part2": "Design", "bottom": "A Sample Bottom Line", "lines": ["Sample", "Big", "And", "Huge"],
+                  "title": "Sample", "wordmark": "Sample", "tagline": "A sample tagline",   # rev4b
+                  "overwrite": "Sample", "subline": "A sample subline", "micro": "Sample small text that runs on for a line or two, to test the wrapping.", "script": "Sample Design",   # rev4
                   "main": "Sample Design", "hero_icon": "star", "side_icon": "star", "small_icons": ["star"] * 5, "template": lay["name"], "palette": "gingerbread"}
         try:
             global _cur; _cur = sample; draw(lay, sample, PALETTES["gingerbread"])
+            if lay.get("chest_steps"): draw(chest_layout(lay), sample, PALETTES["gingerbread"])   # rev4
         except Exception as e:
             errs.append(f"does not draw: {type(e).__name__}: {str(e)[:160]}")
         finally:
@@ -612,18 +728,41 @@ def aged(pal, k=0.16):
     return {**pal, "ink": mix(pal["ink"]), "pop": mix(pal["pop"])}
 
 
-def assemble(d, cut=False) -> str:
+def chest_layout(lay):
+    """rev4: the layout's front chest print: its chest_steps and chest_height in place of the back print's."""
+    return {**lay, "steps": lay["chest_steps"], "height": lay["chest_height"]}
+
+
+def trim_svg(svg, pad=0.04):
+    """rev4: the SVG's viewBox cut to what is drawn plus a margin, so a left-aligned block sits in the middle of the file."""
+    import numpy as np, resvg_py
+    from PIL import Image
+    m = re.match(r'<svg[^>]*viewBox="0 0 ([\d.]+) ([\d.]+)"[^>]*>', svg); w = float(m.group(1)); k = 900 / w
+    a = np.asarray(Image.open(io.BytesIO(resvg_py.svg_to_bytes(svg_string=svg, width=900, skip_system_fonts=True))).convert("RGBA"))[..., 3]
+    ys, xs = np.where(a > 8)
+    if not len(xs): return svg
+    x0, x1, y0, y1 = xs.min() / k, (xs.max() + 1) / k, ys.min() / k, (ys.max() + 1) / k
+    p = pad * max(x1 - x0, y1 - y0); x0, y0, x1, y1 = x0 - p, y0 - p, x1 + p, y1 + p
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{x1 - x0:.0f}" height="{y1 - y0:.0f}" viewBox="{x0:.1f} {y0:.1f} {x1 - x0:.1f} {y1 - y0:.1f}">'
+            + svg[m.end():])
+
+
+def assemble(d, cut=False, dark=False, chest=False) -> str:
+    """The design as an SVG. rev4: dark draws it in the design's dark-shirt color set (palette_dark); chest draws its front chest print."""
     import zlib
     global _cut, _cur
     _cut, _cur = cut, d
+    lay = LAYOUTS[d["template"]]
     try:
         old = d.get("finish") == "worn" and not cut
-        body, h = draw(LAYOUTS[d["template"]], d, aged(PALETTES[d["palette"]]) if old else PALETTES[d["palette"]])   # rev3
+        pal = PALETTES[d.get("palette_dark") or d["palette"]] if dark else PALETTES[d["palette"]]
+        body, h = draw(chest_layout(lay) if chest else lay, d, aged(pal) if old else pal)   # rev3; rev4: dark, chest
     finally:
         _cut, _cur = False, None
     if old:                            # a worn print is for printing; a cut file stays clean
         body = worn(W, h, zlib.crc32(d["main"].encode())) + f'\n<g mask="url(#worn)">\n{body}\n</g>'
-    return f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{h:.0f}" viewBox="0 0 {W} {h:.0f}">\n{body}\n</svg>'
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{h:.0f}" viewBox="0 0 {W} {h:.0f}">\n{body}\n</svg>'
+    return trim_svg(svg) if lay.get("trim") and not cut else svg      # rev4
 
 
 # ---------------------------------------------------------------- brief: the text model picks words and icons; code checks them
@@ -666,6 +805,30 @@ def iconlists(niche, section="icons"):
 def heroes(niche):
     """{theme: [full subjects]} from the [hero: theme] sections of the word file: what a layout with a `subject` may draw large."""
     return iconlists(niche, "hero")
+
+
+POOL_KINDS = ("statement", "subline", "micro", "title", "wordmark", "tagline", "subject")   # rev4b
+
+
+def pools(niche):
+    """rev4: a POOLS word file (streetwear): {"statement": {lane: [(overwrite, [rows])]}, "subline": {lane: [...]}, "micro": {lane: [...]}}.
+    A statement line is "overwrite | row / row / row" or "row / row"."""
+    f = ROOT / "seeds" / "typeset" / f"{niche}.txt"; out = {k: {} for k in POOL_KINDS}; cur = kind = None
+    if f.exists():
+        for l in f.read_text().splitlines():
+            l = l.strip()
+            m = re.fullmatch(r"\[\s*(" + "|".join(POOL_KINDS) + r")\s*:\s*([\w \-]+?)\s*\]", l, re.I)
+            if m: kind = m.group(1).lower(); cur = out[kind].setdefault(m.group(2).lower(), []); continue
+            if l.startswith("["): cur = None; continue
+            if cur is None or not l or l.startswith("#"): continue
+            if kind == "statement":
+                ow, _, rest = l.partition(" | ") if " | " in l else ("", "", l)
+                cur.append((ow.strip(), [r.strip() for r in rest.split(" / ") if r.strip()]))
+            else: cur.append(l)
+    return out
+
+
+def is_pools(niche): return bool(pools(niche)["statement"])          # rev4
 
 
 def stacks(niche):
@@ -813,6 +976,20 @@ def check_stack(x, bank, used_main, entries, four, icons=None):
 
 def cmd_check(args):
     """Read-only: does every line of the niche's words fit its slot, and does every font have its letters?"""
+    if is_pools(args.niche):                                             # rev4: a pools word file (streetwear)
+        P = pools(args.niche); bad = 0
+        for f in sorted(LAYOUT_DIR.glob("*.yaml")):
+            for e in layout_errs(LAYOUTS.get(f.stem, {})): bad += 1; print(f"  PROBLEM  layouts/{f.name}: {e}")
+        need = {"statement": ("street_block", "street_scrawl", "street_script"), "subline": ("street_scrawl",), "micro": ("sans",),
+                "title": ("metal",), "wordmark": ("street_block",), "tagline": ("sans", "street_script")}   # rev4b
+        for kind, roles in need.items():
+            for lane, items in P[kind].items():
+                for it in items:
+                    text = " ".join([it[0], *it[1]]) if kind == "statement" else it
+                    miss = sorted({ch for r in roles for t_ in (text, text.upper()) for ch in t_ if ch != " " and ord(ch) not in face(r).tt.getBestCmap()})
+                    if miss: bad += 1; print(f"  PROBLEM  [{kind}: {lane}] {text!r}: no letter for {miss}")
+        print(f"{args.niche} (pools): " + "; ".join(f"{k} " + ", ".join(f"{l} {len(v)}" for l, v in P[k].items()) for k in P))
+        print("check passed" if not bad else f"{bad} problem line(s)"); sys.exit(1 if bad else 0)
     bank = phrases(args.niche); support, mains = wordfile(args.niche)
     bad = 0
     for f in sorted(LAYOUT_DIR.glob("*.yaml")):                        # rev3: the layout files
@@ -840,10 +1017,63 @@ def cmd_check(args):
     sys.exit(1 if bad else 0)
 
 
+def brief_pools(args, log):
+    """rev4: a pools niche (streetwear) is composed by code, no text model: every word comes verbatim from the word file. The layouts with
+    `words: pools` take turns, the lanes take turns, a statement is never made twice in one layout (this batch or an earlier one), and the
+    subline and small text are drawn at random from the statement's lane."""
+    import random
+    P = pools(args.niche); rnd = random.Random(time.time_ns()); key = lambda s: " ".join(s.lower().split())
+    lanes = sorted(P["statement"])
+    if args.themes: lanes = [l for l in lanes if l in {t.strip().lower() for t in args.themes.split(",")}]
+    tnames = [args.layout] if args.layout else [t for t, l in LAYOUTS.items() if l.get("words") == "pools"]
+    if not lanes or not tnames: sys.exit(f"nothing to compose: lanes {lanes}, pools layouts {tnames}")
+    made = {}
+    for f in OUT.glob("*/specs.json"):
+        for d in json.loads(f.read_text())["designs"]:
+            if (f.parent / f"{d['n']:02d}-{slug(d['main'])}.svg").exists(): made.setdefault(d["template"], set()).add(key(d["main"]))
+    log(f"[{datetime.now():%Y-%m-%d %H:%M}] TYPESET brief (pools, no text model): {args.n} design(s), niche {args.niche}, layouts {tnames}, "
+        + ", ".join(f"{l} {len(P['statement'].get(l, []))} statements" for l in lanes))
+    specs, used, cycle, decks = [], set(), {}, {}
+    def deal(kind, lane):                                                # rev4b: every line of a pool once before any repeats
+        k = (kind, lane)
+        if not decks.get(k): decks[k] = rnd.sample(P[kind].get(lane) or [""], len(P[kind].get(lane) or [""]))
+        return decks[k].pop()
+    for i in range(args.n):
+        t = tnames[i % len(tnames)]; lay = LAYOUTS[t]; lane = lanes[(i // len(tnames)) % len(lanes)]
+        src = lay.get("main_from", "statement")                          # rev4b: which pool gives this layout its words
+        pool = P["statement"].get(lane, []) if src == "statement" else [("", [x]) for x in P.get(src, {}).get(lane, [])]
+        free = [(ow, rows) for ow, rows in pool
+                if len(rows) <= lay.get("max_rows", 4) and not (ow and lay.get("no_overwrite")) and key(" ".join([ow, *rows])) not in made.get(t, set()) | used]
+        if not free: log(f"    {i + 1:2} {t}: no {lane} {src} left that this layout can set"); continue
+        ow, rows = rnd.choice(free); main = " ".join([ow, *rows]).strip(); used.add(key(main))
+        pals = lay.get("palettes") or ["street_black"]
+        if args.palette: pal = args.palette
+        elif isinstance(pals, dict): pal = pals.get(lane) or next(iter(pals.values()))
+        else:                                                            # a shuffled cycle: every colorway once before any repeats
+            if not cycle.get(t): cycle[t] = rnd.sample(pals, len(pals))
+            pal = cycle[t].pop()
+        d = {"n": i + 1, "template": t, "palette": pal, "palette_dark": INK_PAIRS.get(pal, pal), "factory": "elanel-etsy", "niche": args.niche, "theme": lane,
+             "main": main, "lines": rows, "overwrite": ow, "script": " ".join(r.rstrip(".") for r in rows),
+             "subline": deal("subline", lane), "micro": deal("micro", lane),
+             "title": main if src == "title" else "", "wordmark": main if src == "wordmark" else "", "tagline": deal("tagline", lane),   # rev4b
+             "hero_icon": deal("subject", lane) if lay.get("art_style") else "", "side_icon": "", "small_icons": []}
+        if lay.get("art_style"): d["art_style"] = lay["art_style"]       # rev4b: the gothic format's picture
+        specs.append(d)
+        log(f"    {d['n']:2} {t:9} {pal:13} {main!r}  [{lane}]" + (f"  overwrite={ow!r}" if ow else "") + f"  subline={d['subline']!r}")
+    day = OUT / f"{datetime.now():%Y-%m-%d-%H%M}"
+    for suffix in "bcdefgh":
+        if not (day / "specs.json").exists(): break
+        day = OUT / f"{datetime.now():%Y-%m-%d-%H%M}{suffix}"
+    day.mkdir(parents=True, exist_ok=True)
+    (day / "specs.json").write_text(json.dumps({"generated": datetime.now().isoformat(timespec="minutes"), "designs": specs}, indent=1))
+    log(f"done: {len(specs)} ready, {args.n - len(specs)} failed -> {day / 'specs.json'}")
+
+
 def cmd_brief(args):
     import forge
     from warden import BLOCKLIST, load_blocklist
     log = logger()
+    if is_pools(args.niche): return brief_pools(args, log)              # rev4: streetwear is composed by code; no text model
     if not forge.llama_up():
         sys.exit(f"llama-server not reachable at {forge.LLM_BASE_URL}. Start it: systemctl --user start llama-server")
     bank = phrases(args.niche); entries = load_blocklist(BLOCKLIST); support, mains = wordfile(args.niche); four = stacks(args.niche); icons = iconlists(args.niche)
@@ -978,6 +1208,48 @@ def cmd_icons(args):
 
 
 # ---------------------------------------------------------------- build: svg (outlined), png, preview, sheet
+CHEST_PX = 1200                                                       # rev4: the front chest print, 4 in at 300 dpi
+LIGHT_SHIRT, DARK_SHIRT = (232, 225, 212), (28, 28, 30)
+
+
+def build_extras(d, day, stem, resvg_py):
+    """rev4: the dark-shirt version (palette_dark) and the front chest print of a design, SVG + PNG beside the back print. {name: RGBA image}."""
+    from PIL import Image
+    jobs = []
+    two = bool(d.get("palette_dark")) and d["palette_dark"] != d["palette"]
+    if two: jobs.append(("dark", {"dark": True}, W))
+    if LAYOUTS[d["template"]].get("chest_steps"):
+        jobs.append(("chest", {"chest": True}, CHEST_PX))
+        if two: jobs.append(("chest-dark", {"chest": True, "dark": True}, CHEST_PX))
+    out = {}
+    for name, kw, px in jobs:
+        svg = assemble(d, **kw); (day / f"{stem}-{name}.svg").write_text(svg)
+        png = resvg_py.svg_to_bytes(svg_string=svg, width=px, skip_system_fonts=True); (day / f"{stem}-{name}.png").write_bytes(png)
+        out[name] = Image.open(io.BytesIO(png)).convert("RGBA")
+    return out
+
+
+def pair_preview(back, extra):
+    """rev4: the BENCH card for a two-ink, front-and-back design: the light-shirt version on a light swatch and the dark-shirt version on a
+    dark one, the chest print in the corner of each."""
+    from PIL import Image, ImageDraw, ImageFont
+    P = 1000; H = int(P * 1.12)
+    font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 26)
+    panels = [("FOR LIGHT SHIRTS", back, extra.get("chest"), LIGHT_SHIRT)] + ([("FOR DARK SHIRTS", extra["dark"], extra.get("chest-dark"), DARK_SHIRT)] if "dark" in extra else [])
+    card = Image.new("RGB", (P * len(panels), H), "white")
+    for i, (label, b, c, sw) in enumerate(panels):
+        pnl = Image.new("RGB", (P, H), sw); dr = ImageDraw.Draw(pnl); grey = (115, 108, 98) if sw == LIGHT_SHIRT else (165, 165, 168)
+        bb = b.copy(); bb.thumbnail((int(P * 0.80), int(P * 0.70)))
+        pnl.paste(bb, ((P - bb.width) // 2, int(P * 0.33) + (int(P * 0.70) - bb.height) // 2), bb)
+        dr.text((int(P * 0.06), int(P * 0.30)), "BACK", fill=grey, font=font)
+        if c is not None:
+            cc = c.copy(); cc.thumbnail((int(P * 0.22), int(P * 0.17))); pnl.paste(cc, (int(P * 0.06), int(P * 0.09)), cc)
+            dr.text((int(P * 0.06), int(P * 0.04)), "FRONT", fill=grey, font=font)
+        dr.text((P - int(P * 0.06) - dr.textlength(label, font=font), int(P * 0.04)), label, fill=grey, font=font)
+        card.paste(pnl, (i * P, 0))
+    return card
+
+
 def cmd_build(args):
     import resvg_py
     from PIL import Image, ImageDraw, ImageFont
@@ -994,7 +1266,11 @@ def cmd_build(args):
             png = resvg_py.svg_to_bytes(svg_string=svg, width=W, skip_system_fonts=True)
             (day / f"{stem}.png").write_bytes(png)
             im = Image.open(io.BytesIO(png)).convert("RGBA")
-            bg = Image.new("RGB", im.size, "white"); bg.paste(im, mask=im.split()[3]); bg.thumbnail((1400, 1400))
+            extra = build_extras(d, day, stem, resvg_py) if (d.get("palette_dark") or LAYOUTS[d["template"]].get("chest_steps")) else {}   # rev4
+            if extra:
+                bg = pair_preview(im, extra)
+            else:
+                bg = Image.new("RGB", im.size, "white"); bg.paste(im, mask=im.split()[3]); bg.thumbnail((1400, 1400))
             bg.save(day / f"{stem}-preview.jpg", quality=90)
             lost = [n for k, pl, n in needed([d]) if not (art(n, pl) if k == "art" else icon(n, PALETTES[d["palette"]]))]
             made.append((d, stem, bg))
@@ -1064,6 +1340,8 @@ def cmd_cut(args):
         t0 = time.time(); stem = f"{d['n']:02d}-{slug(d['main'])}"
         if is_art(d["template"]) or d.get("art_style"):
             log(f"  {stem}  skipped: this design has full-color pictures, which can't be cut"); continue
+        if LAYOUTS[d["template"]].get("cut") is False:                   # rev4
+            log(f"  {stem}  skipped: the {d['template']} layout makes no cut files"); continue
         try:
             r = cut_files(d, day, stem)
             ims = []
@@ -1111,7 +1389,7 @@ def match_concept(d, concepts, load):
     a fit on the design's theme, then
     the keyword with the fewest typeset designs so far, then SCOUT's opportunity. (None, []) when the niche has no keyword to use."""
     import forge
-    fmts = ("png",) if is_art(d["template"]) else ("svg", "png")   # a flat design ships both an SVG and a PNG
+    fmts = tuple(LAYOUTS[d["template"]].get("keyword_formats") or (("png",) if is_art(d["template"]) else ("svg", "png")))   # a flat design ships both; rev4b: a layout may say
     words, best = design_words(d), None
     for c in concepts:
         if c.get("niche") != d["niche"] or c.get("status") not in ("approved", "hov_star") or c.get("digital") is not True or forge.is_pack(c): continue
@@ -1152,7 +1430,7 @@ def cmd_queue(args):
                 unbuilt += 1; continue
             c, own = match_concept(d, concepts, load)
             if not c:
-                held += 1; log(f"  {day.name}/{stem}  HELD: niche {d['niche']} has no approved digital {'png' if d['template'] in ('frame', 'stack') else 'svg'} keyword"); continue
+                held += 1; log(f"  {day.name}/{stem}  HELD: niche {d['niche']} has no approved digital keyword this design fits (formats " + "/".join(LAYOUTS[d["template"]].get("keyword_formats") or (["png"] if is_art(d["template"]) else ["svg", "png"])) + ")"); continue
             cid = c["concept_id"]; vid = f"{cid}-typeset-{day.name}-{d['n']:02d}"; load[cid] = load.get(cid, 0) + 1
             log(f"  {day.name}/{stem}  -> '{c['keyword']}'  ({'matched on ' + ', '.join(own) if own else 'the plain keyword'})")
             if args.dry_run: ok += 1; continue
@@ -1161,7 +1439,10 @@ def cmd_queue(args):
             card = ddir / f"typeset-{day.name}-{d['n']:02d}.jpg"                  # what BENCH shows: the design on white
             shutil.copy2(day / f"{stem}-preview.jpg", card)
             copies = {"svg": ("", ".svg", "design.svg"), "print_png": ("", ".png", "design-3600.png"), "preview": ("-preview", ".jpg", "preview.jpg"),
-                      "cut_svg": ("-cut", ".svg", "design-cut.svg"), "cut_1color_svg": ("-cut-1color", ".svg", "design-cut-1color.svg")}
+                      "cut_svg": ("-cut", ".svg", "design-cut.svg"), "cut_1color_svg": ("-cut-1color", ".svg", "design-cut-1color.svg"),
+                      "dark_svg": ("-dark", ".svg", "design-dark.svg"), "dark_png": ("-dark", ".png", "design-dark-3600.png"),                  # rev4
+                      "chest_svg": ("-chest", ".svg", "design-chest.svg"), "chest_png": ("-chest", ".png", "design-chest-1200.png"),
+                      "chest_dark_svg": ("-chest-dark", ".svg", "design-chest-dark.svg"), "chest_dark_png": ("-chest-dark", ".png", "design-chest-dark-1200.png")}
             vfiles = {}
             for key, (tail, ext, name) in copies.items():
                 src = day / f"{stem}{tail}{ext}"
@@ -1175,11 +1456,11 @@ def cmd_queue(args):
             now = datetime.now().isoformat(timespec="seconds")
             variant = {"variant_id": vid, "name": f"typeset-{d['template']}", "style": STYLE_NAMES[d["template"]], "style_id": f"typeset_{d['template']}",
                        "text_source": "typeset", "text": d["main"], "lines": rows, "finish": "typeset",
-                       "brief_prompt": f'The words "{d["main"]}" set as {STYLE_NAMES[d["template"]]}{small}, with {d.get("theme") or d["niche"]} pictures: '
-                                       + ", ".join(dict.fromkeys(n for k, pl, n in needed([d]))) + ".",
+                       "brief_prompt": f'The words "{d["main"]}" set as {STYLE_NAMES[d["template"]]}{small}'
+                                       + (f', with {d.get("theme") or d["niche"]} pictures: ' + ", ".join(pics) + "." if (pics := list(dict.fromkeys(n for k, pl, n in needed([d])))) else "."),   # rev4: no pictures, no list
                        "aspect": "portrait" if hpx > wpx * 1.1 else "square", "width": wpx, "height": hpx, "file": str(card.relative_to(out)),
                        "rendered_at": now, "status": "pending_lens", "made_by": "typeset",
-                       "typeset": {"batch": day.name, "n": d["n"], "template": d["template"], "palette": d["palette"], "theme": d.get("theme", ""), "keyword_matched_on": own},
+                       "typeset": {"batch": day.name, "n": d["n"], "template": d["template"], "palette": d["palette"], **({"palette_dark": d["palette_dark"]} if d.get("palette_dark") else {}), "theme": d.get("theme", ""), "keyword_matched_on": own},
                        "lens": {"score": 100, "gates": {"text": "pass", "print": "pass"}, "flags": [], "ocr": [], "by": "typeset: the words are set by code", "checked_at": now},
                        "files": vfiles}
             w.append(cid, variant, meta={"keyword": c["keyword"], "niche": c.get("niche", d["niche"]), "digital": c.get("digital")})

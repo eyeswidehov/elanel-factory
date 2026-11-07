@@ -1,0 +1,25 @@
+# layouts/statement.yaml rev2 - 2026-11-07 01:40 PST (fonts Hov picked 2026-11-07: Archivo Extra Condensed Black, Rock Salt)
+# layouts/statement.yaml rev1 - 2026-11-07 01:15 PST
+# From Hov's streetwear reference 10 (refs/streetwear/il_794xN.8117111847_26ol.avif): a statement in stacked heavy condensed capitals,
+# left aligned, a red marker word scrawled over the top of the first row, a red marker subline, a small block of text.
+# Back print; the front chest print is the statement alone, centered. Both inks (street_black on light shirts, street_white on dark).
+name: statement
+from: "refs/streetwear ref 10"
+brief: "a statement in 2-4 stacked rows of heavy condensed capitals, left aligned, a red marker word scrawled over the top, a red marker subline, a small block of text"
+sells_as: "bold stacked statement typography"
+words: pools
+pictures: icons
+on_request: true
+cut: false
+trim: true
+palettes: [street_mono, street_rust, street_mocha, street_chrome, faith_blue]   # Hov 2026-11-07: colorways 2, 3, 6, 7, 8
+height: "m.bottom + 220"
+steps:
+  - {kind: set, L: 300}
+  - {kind: rows, id: r, text: lines, case: upper, face: street_block, fill: ink, align: left, left: L, max_w: 3000, size: 820, top: 620, gap: 0.12}
+  - {kind: text, id: o, text: overwrite, case: upper, face: street_scrawl, fill: pop, left: "L - 40", size: "r.size * 0.42", y: "r.top + 0.18 * r.size", rotate: -8}
+  - {kind: text, id: s, text: subline, case: upper, face: street_scrawl, fill: pop, left: L, size: 118, max_w: 3000, y: "r.bottom + 250"}
+  - {kind: paragraph, id: m, text: micro, face: sans, fill: ink, left: L, width: 2050, size: 76, top: "s.y + 120", leading: 1.45}
+chest_height: "cr.bottom + 220"
+chest_steps:
+  - {kind: rows, id: cr, text: lines, case: upper, face: street_block, fill: ink, align: center, max_w: 2600, size: 1000, top: 220, gap: 0.12}

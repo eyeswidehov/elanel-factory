@@ -1,0 +1,26 @@
+# layouts/overlap.yaml rev3 - 2026-11-07 01:40 PST (fonts Hov picked 2026-11-07: Archivo Extra Condensed Black, Mr Dafoe)
+# layouts/overlap.yaml rev2 - 2026-11-07 01:20 PST (rev2: the script larger, short rows capped at 1.35x the smallest)
+# From Hov's streetwear reference 12 (refs/streetwear/il_794xN.8391511105_4x0u.avif): the phrase in huge block capitals, every row filling the
+# width, the same phrase in brush script laid across it in a second color, a small block of text below.
+# Back print; the front chest print is the block and the script, small. Both inks (each color set's dark-shirt twin on dark shirts).
+name: overlap
+from: "refs/streetwear ref 12"
+brief: "the phrase in huge tightly stacked block capitals, the same phrase in brush script laid over it in a second color, a small block of text below"
+sells_as: "overlapping block and script typography"
+words: pools
+pictures: icons
+on_request: true
+cut: false
+trim: true
+no_overwrite: true
+max_rows: 3
+palettes: [street_mono, street_rust, street_mocha, street_chrome, faith_blue]   # Hov 2026-11-07: colorways 2, 3, 6, 7, 8
+height: "m.bottom + 220"
+steps:
+  - {kind: rows, id: r, text: lines, case: upper, face: street_block, fill: ink, align: center, max_w: 3000, mode: fill, max_size: 1500, max_ratio: 1.35, top: 320, gap: 0.04}
+  - {kind: text, id: s, text: script, face: street_script, fill: pop, max_w: 3300, size: "r.size * 0.95", y: "(r.top + r.bottom) / 2 + 0.25 * r.size", rotate: -8}
+  - {kind: paragraph, id: m, text: micro, face: sans, fill: pop, width: 2300, size: 74, top: "r.bottom + 240", leading: 1.45}
+chest_height: "cr.bottom + 260"
+chest_steps:
+  - {kind: rows, id: cr, text: lines, case: upper, face: street_block, fill: ink, align: center, max_w: 2400, mode: fill, max_size: 1300, max_ratio: 1.35, top: 260, gap: 0.04}
+  - {kind: text, id: cs, text: script, face: street_script, fill: pop, max_w: 2700, size: "cr.size * 0.95", y: "(cr.top + cr.bottom) / 2 + 0.25 * cr.size", rotate: -8}

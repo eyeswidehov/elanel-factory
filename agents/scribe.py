@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """
-scribe-rev14-2026-11-06.py
+scribe-rev15-2026-11-07.py
 Elanel Agent Factory — SCRIBE (Agent 5: listing copy)
+rev15 2026-11-07 PST — streetwear pairs (a back print and a front chest print, each for light and dark shirts): the files block names the
+  zip's eight files and the two loose back-print PNGs with measured sizes; the model is told it may say front and back, light and dark shirts.
 rev14 2026-11-06 PST — step 8b, the Etsy listing rules (agents/listing_rules.py, config/factory.yaml): the designer credit and the price
   come from config (the price is the ladder price by design count; price_target stays on the record); a title must have rule 2's
   shape (at most 15 words, one comma, no pipes, no repeated word, no download filler, Bundle only for several designs): the model is
@@ -218,6 +220,11 @@ def recheck_listing(L: "Listing", allowed: set[str], entries) -> list[str]:
     return bad
 
 
+def is_pair(files: dict) -> bool:
+    """rev15: a streetwear design with a dark-shirt version and/or a front chest print (TYPESET rev4)."""
+    return bool(files.get("dark_png") or files.get("chest_png"))
+
+
 def is_print_svg(files: dict) -> bool:
     """rev10: STUDIO rev8's full-color print SVG, not a cut file."""
     return bool(files.get("svg")) and files.get("svg_kind") == "print"
@@ -256,6 +263,18 @@ def file_lines(files: dict) -> list[str]:
     """One line per file HERALD uploads, measured from the file itself."""
     if is_bundle(files):                                                 # rev12: typeset wrote these when it built the zip(s)
         return list(files["bundle"].get("lines") or [])
+    if is_pair(files):                                                   # rev15: a streetwear pair, as HERALD rev23 uploads it
+        keys = ("svg", "print_png", "dark_svg", "dark_png", "chest_svg", "chest_png", "chest_dark_svg", "chest_dark_png")
+        n = sum(1 for k in keys if files.get(k))
+        def size(rel):
+            with Image.open(OUT / rel) as im: w, h = im.size
+            return f"{w} x {h} px (about {w / PRINT_DPI:.1f} x {h / PRINT_DPI:.1f} in at {PRINT_DPI} DPI)"
+        chest = f"; the front chest print is {size(files['chest_png'])}" if files.get("chest_png") else ""
+        out = [f"ZIP file with {n} files: the back print and the front chest print, each as an SVG vector file (for printing and resizing, not a cut file) "
+               f"and a transparent PNG, in a version for light shirts and a version for dark shirts{chest}"]
+        out.append(f"PNG back print for light shirts, transparent background, {size(files['print_png'])}")
+        if files.get("dark_png"): out.append(f"PNG back print for dark shirts, transparent background, {size(files['dark_png'])}")
+        return out
     lines = []
     if files.get("svg") and (OUT / files["svg"]).stat().st_size <= FILE_MAX:
         n = len(files.get("colors") or [])
@@ -305,7 +324,8 @@ def build_user_prompt(c: dict, clean_tags: list[str], v: dict | None = None) -> 
             "subject": design_subject(v), "style": v.get("style"), "angle": v.get("name"), "text_on_design": v.get("text") or "",
             "finish": v.get("finish"), "colors": files.get("colors") or [],
             "formats": [f.split()[0] for f in formats_of(files)],
-            "RULE": ("The SVG is a full-color print file, never a cut file: never write cut file, cricut, silhouette, cutting or vinyl. " if is_print_svg(files) else "") + "Name ONLY these formats in the title and tags. If SVG is not listed, the words svg, vector, cut file, cricut, silhouette must not appear anywhere. " + (f"This is a BUNDLE of {files['bundle']['count']} designs: the title must say bundle and give the number of designs; never describe it as one design." if is_bundle(files) else "This is ONE design: no bundle, pack, set or collection."),
+            "RULE": ("This design comes as a back print plus a matching front chest print, each in a version for light shirts and one for dark shirts: you may say front and back, and light and dark shirts. " if is_pair(files) else "")   # rev15
+                    + ("The SVG is a full-color print file, never a cut file: never write cut file, cricut, silhouette, cutting or vinyl. " if is_print_svg(files) else "") + "Name ONLY these formats in the title and tags. If SVG is not listed, the words svg, vector, cut file, cricut, silhouette must not appear anywhere. " + (f"This is a BUNDLE of {files['bundle']['count']} designs: the title must say bundle and give the number of designs; never describe it as one design." if is_bundle(files) else "This is ONE design: no bundle, pack, set or collection."),
         }
     return json.dumps(body, indent=2)
 
@@ -523,6 +543,12 @@ def write_listing(c: dict, reasoning_budget, log, entries, v: dict | None = None
         raw = call_llm(system, user if attempt == 1 else user + f"\n\nYour previous output failed validation: {last_err}\nFix it and return the corrected JSON only.", reasoning_budget, log)
         try:
             obj = extract_json(raw)
+            if isinstance(obj, dict) and isinstance(obj.get("tags"), list):   # rev15: a tag over Etsy's 20 characters is dropped and refilled from the buyer tags
+                keep = [x.strip() for x in obj["tags"] if isinstance(x, str) and 0 < len(x.strip()) <= TAG_MAX_LEN]
+                for x in clean_tags:
+                    if len(keep) >= TAG_COUNT: break
+                    if len(x) <= TAG_MAX_LEN and x not in keep: keep.append(x)
+                obj["tags"] = keep[:TAG_COUNT]
             L = Listing(**obj)
         except (ValidationError, json.JSONDecodeError, TypeError) as e:
             last_err = str(e)[:600]
@@ -551,13 +577,13 @@ def write_listing(c: dict, reasoning_budget, log, entries, v: dict | None = None
                 L.title = (sanitize_copy(L.title, files_) if is_bundle(files_) else drop_pack_words(sanitize_copy(L.title, files_)))[:TITLE_MAX]; log(f"    title sanitized -> {L.title}")
             if len(CAPS_RE.findall(L.title)) > TITLE_CAPS_MAX:                   # rev13
                 L.title = fix_caps(L.title)[:TITLE_MAX]; log(f"    title had too many words in capitals for Etsy -> {L.title}")
-            shape = listing_rules.title_shape_errors(L.title, files_)           # rev14: rule 2
+            shape = listing_rules.title_shape_errors(L.title, files_, (v or {}).get("text") or "")           # rev14: rule 2
             if shape and attempt < 3:
                 last_err = "The title breaks these rules: " + "; ".join(shape) + ". " + listing_rules.TITLE_RULE_TEXT
                 log(f"    attempt {attempt} title shape: {shape}")
                 continue
             if shape:
-                L.title = listing_rules.fix_title_shape(L.title, files_)[:TITLE_MAX]; log(f"    title reshaped mechanically -> {L.title}")
+                L.title = listing_rules.fix_title_shape(L.title, files_, (v or {}).get("text") or "")[:TITLE_MAX]; log(f"    title reshaped mechanically -> {L.title}")
             L.materials = [m for m in (sanitize_copy(m, files_) for m in L.materials) if m.strip() and not mentions(m, [] if is_bundle(files_) else PACK_WORDS + DELIVERY_WORDS)] or ["digital file"]
             if mentions(L.description, bad_words + FACT_WORDS):
                 new = rewrite_description(L.description, mentions(L.description, bad_words + FACT_WORDS), files_, reasoning_budget, log)

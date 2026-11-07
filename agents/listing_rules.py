@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-listing_rules-rev1-2026-11-06.py
+listing_rules-rev3-2026-11-07.py
 Elanel Agent Factory — ETSY LISTING RULES (step 8b; shared helper, imported by SCRIBE, HERALD and FOREMAN)
 Created: 2026-11-06 21:00 PST (rev1)
 The rules Hov decided on 2026-11-06 after fixing the live shop by hand (CLAUDE.md "ETSY LISTING RULES"). Every rule is checked in code
@@ -79,7 +79,7 @@ def norm_word(w: str) -> str:
     return re.sub(r"[^a-z0-9']", "", w.lower())
 
 
-def title_shape_errors(title: str, files: dict) -> list[str]:
+def title_shape_errors(title: str, files: dict, phrase: str = "") -> list[str]:
     """Rule 2 on a title; [] when it passes."""
     cfg = config()["title"]; errs = []
     ws = words_of(title)
@@ -93,12 +93,13 @@ def title_shape_errors(title: str, files: dict) -> list[str]:
     for f in cfg.get("filler") or []:
         if f in low:
             errs.append(f"filler '{f}'")
+    twice = {w for w in (norm_word(x) for x in phrase.split()) if [norm_word(y) for y in phrase.split()].count(w) > 1}   # rev3b: "Grace Upon Grace" may say Grace twice
     seen = set()
     for w in ws:
         n = norm_word(w)
         if len(n) < 3 or n in STOP:
             continue
-        if n in seen:
+        if n in seen and n not in twice:
             errs.append(f"'{w}' twice"); break
         seen.add(n)
     many = design_count(files) > 1
@@ -109,7 +110,7 @@ def title_shape_errors(title: str, files: dict) -> list[str]:
     return errs
 
 
-def fix_title_shape(title: str, files: dict) -> str:
+def fix_title_shape(title: str, files: dict, phrase: str = "") -> str:
     """Mechanical repair when the model will not: pipes become commas, segments are deduplicated, filler and repeated words dropped,
     at most one comma and 15 words kept."""
     cfg = config()["title"]
@@ -121,13 +122,14 @@ def fix_title_shape(title: str, files: dict) -> str:
         s = " ".join(s.split()).strip(" -:")
         if s and s.lower() not in {x.lower() for x in segs}:
             segs.append(s)
+    twice = {w for w in (norm_word(x) for x in phrase.split()) if [norm_word(y) for y in phrase.split()].count(w) > 1}   # rev3b: "Grace Upon Grace" may say Grace twice
     out, seen = [], set()
     for i, s in enumerate(segs[: int(cfg["max_commas"]) + 1]):
         kept = []
         for w in words_of(s):
             n = norm_word(w)
             if len(n) >= 3 and n not in STOP:
-                if n in seen: continue
+                if n in seen and n not in twice: continue
                 seen.add(n)
             kept.append(w)
         if kept: out.append(" ".join(kept))
@@ -226,7 +228,7 @@ class Context:
         if digital and any(w in title.lower() for w in cfg["title"].get("cut_words") or []) and not self.all_cut(files):
             errs.append("R1 title promises a cut file that not every design has")
         # 2 title shape
-        errs += [f"R2 title: {e}" for e in title_shape_errors(title, files)]
+        errs += [f"R2 title: {e}" for e in title_shape_errors(title, files, self.card(L).get("text") or "")]
         # 3 price
         if digital and ladder_price(n) is None:
             errs.append(f"R3 no ladder price for {n} design(s): set it in config/factory.yaml")
@@ -254,6 +256,7 @@ class Context:
         for w in cfg.get("no_promises") or []:
             if w in low:
                 errs.append(f"R9 promise word '{w}'"); break
+        # 10 (rev2) removed in rev3, 2026-11-07: HERALD rev23 ships a streetwear pair's dark-shirt and chest files
         return errs
 
     def notes(self, L: dict) -> list[str]:

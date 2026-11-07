@@ -23,5 +23,6 @@ listing_rules:                      # step 8b, decided by Hov 2026-11-06 (CLAUDE
     bachelorette: Wedding & Bachelorette
     bride: Wedding & Bachelorette
     bridal-party: Wedding & Bachelorette
+    streetwear: Streetwear          # created on Etsy 2026-11-07 (Hov: "Yes, do both"), shop_section_id 61328266
   bundle_section: Bundles           # any listing with more than one design
   no_promises: ["best seller", "bestseller", "best-seller", "customers love", "discount code", "coupon", "free shipping", "ships fast", "fast delivery", "same day"]

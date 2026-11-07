@@ -1,0 +1,158 @@
+# seeds/typeset/streetwear.txt rev2 - 2026-11-07 01:50 PST (rev2: title, wordmark, tagline and subject pools for the gothic and wordmark formats, refs 17 and 18)
+# seeds/typeset/streetwear.txt rev1 - 2026-11-07 00:55 PST
+# Streetwear for TYPESET, from Hov's references 10, 12, 17, 18 in refs/streetwear/ (Hov 2026-11-07: "let's go with 10, 12, 17, and 18").
+# Streetwear is not a theme niche (Hov), so this file has POOLS, not themes. Two lanes only, because the words differ: faith (refs 10 and 12)
+# and street (the phrase bank's voice). Any statement in a lane may meet any subline and any small text of that lane; the layout varies the rest.
+#
+# [statement: lane]   the big stacked rows. Rows are split with " / ". An optional scrawled marker word goes first, before " | ":
+#                     "Stay | Humble. / Stay / Hungry." prints STAY in red marker over HUMBLE. STAY HUNGRY.
+#                     Keep each row to 12 characters or so: the rows are set as large as the widest one allows.
+# [subline: lane]     one short marker line under the statement.
+# [title: lane]       the gothic format (ref 17): one or two words in chrome metal lettering over one picture.
+# [wordmark: lane]    the wordmark format (ref 18): a brand-like name in chrome inside an oval ring.
+# [tagline: lane]     the small line under a title or a wordmark.
+# [subject: lane]     what the image model draws behind a gothic title, in polished chrome.
+# [micro: lane]       the small block of text (2-3 lines when set). Faith micro text is King James Version scripture (public domain),
+#                     written from memory by Claude 2026-11-07: Hov to proofread before any of it is sold.
+#
+# Drafted by Claude for Hov to edit. Street statements are Hov's phrase-bank lines (seeds/phrases/streetwear-phrases.txt); faith statements,
+# sublines and small text are Claude's. None copies a reference's words.
+
+[statement: faith]
+Faith / Over / Fear.
+Walk / By Faith / Not By / Sight.
+Trust / His / Timing.
+Blessed / Not / Lucky.
+Covered | By / Grace.
+Not / Of This / World.
+God / Is / Able.
+Prayer / Changes / Things.
+Chosen. / Called. / Covered.
+Fully | Known. / Fully / Loved.
+Grace / Upon / Grace.
+Jesus / Over / Everything.
+Still | Saved. / Still / Chosen.
+Prayed For / This.
+
+[subline: faith]
+Let's walk it out together.
+One prayer at a time.
+Rooted. Grounded. Covered.
+He's not finished with me yet.
+Grace for the whole journey.
+Kept by His hand.
+
+[micro: faith]
+For I know the thoughts that I think toward you, saith the LORD, thoughts of peace, and not of evil, to give you an expected end. Jeremiah 29:11
+I can do all things through Christ which strengtheneth me. Philippians 4:13
+For where two or three are gathered together in my name, there am I in the midst of them. Matthew 18:20
+Be still, and know that I am God. Psalm 46:10
+For we walk by faith, not by sight. 2 Corinthians 5:7
+Trust in the LORD with all thine heart; and lean not unto thine own understanding. Proverbs 3:5
+For by grace are ye saved through faith; and that not of yourselves: it is the gift of God. Ephesians 2:8
+
+[statement: street]
+Built / Different.
+Stay | Humble. / Stay / Hungry.
+Not / Today.
+No Days / Off.
+Trust The / Process.
+Self / Made.
+Rare / Breed.
+Not For / Everyone.
+Made / For / More.
+Nobody / Cares.
+Mind Your / Business.
+Do Not / Disturb.
+Low | Social / Battery.
+Main / Character.
+It Is / What / It Is.
+Everything / Is / Temporary.
+Concrete / Jungle.
+Unbothered.
+
+[subline: street]
+Stay true to the plan.
+No shortcuts. No excuses.
+Built in silence.
+Since day one.
+Off the clock. On the grind.
+Do it for the ones who doubted.
+
+[micro: street]
+Made for the ones who stay up late and show up early. No shortcuts, no excuses, no days off. The work is the point.
+Collection 01. Designed in 2026. Not for everyone, and never was. Wear it like you mean it.
+Quiet confidence. Loud results. Everything you need is already in you; the rest is just noise.
+Some people talk about it. Some people build it. Keep your head down and let the work speak.
+
+[title: faith]
+Redeemed
+Resurrected
+Unchained
+Sanctified
+Delivered
+Set Free
+Forgiven
+Born Again
+
+[title: street]
+Restless
+No Mercy
+Lost Cause
+Borrowed Time
+Nightfall
+Forsaken
+Cold Blooded
+No Return
+Bad Omen
+Last Breath
+
+[wordmark: faith]
+Heaven Sent
+Kingdom
+Grace Club
+Holy Ground
+Born Again
+Saved
+
+[wordmark: street]
+Afterlife
+Night Shift
+No Signal
+Golden Hour
+Dream State
+Late Nights
+Overdrive
+
+[tagline: faith]
+Chains broken. Est. 2026
+Made new
+Through the fire
+Kept by the King
+No longer bound
+
+[tagline: street]
+Not for the weak
+Every second counts
+No way out
+Built for the night
+Until the end
+Stay dangerous
+
+[subject: faith]
+crown of thorns
+angel wings
+ornate cross wrapped in thorns
+dove with an olive branch
+broken chains
+praying hands holding a rosary
+lion head
+
+[subject: street]
+dagger with a coiled snake
+hourglass
+skull wearing a crown
+rose with thorns
+anatomical heart
+butterfly with sharp wings
+lock and key

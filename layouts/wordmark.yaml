@@ -1,0 +1,26 @@
+# layouts/wordmark.yaml rev2 - 2026-11-07 02:05 PST (rev2: the name stays inside the ring; a star moved off the tagline)
+# From Hov's streetwear reference 18 (refs/streetwear/sweatshirt-sweatwear-reference.webp): a brand-like name in slanted chrome block letters
+# laid across an oval ring with a star on top, four-point stars scattered around it, a small script tagline under it.
+# Back print; the front chest print is the ring and the name. Gunmetal on light shirts, silver on dark. No picture.
+name: wordmark
+from: "refs/streetwear ref 18"
+brief: "a brand-like name in slanted chrome block letters across an oval ring, scattered four-point stars, a small script tagline"
+sells_as: "chrome wordmark with an oval ring and stars"
+words: pools
+pictures: icons
+main_from: wordmark
+on_request: true
+cut: false
+trim: true
+palettes: [chrome_light]
+height: "tg.y + 220"
+steps:
+  - {kind: ellipse, id: e, cy: 1200, rx: 1450, ry: 520, width: 30, fill: pop}
+  - {kind: snowflakes, at: [[0, "e.top", 120, pop], [-1600, 520, 70, pop], [1550, 640, 55, pop], [-1250, 1900, 50, pop], [1350, 1850, 80, pop], [-300, 260, 40, pop], [-1600, 1400, 45, pop]]}
+  - {kind: text, id: w, text: wordmark, case: upper, face: street_block, fill: chrome, outline: {fill: outline, width: 34}, max_w: 2650, size: 820, y: "e.cy + cap / 2", skew: -12}
+  - {kind: text, id: tg, text: tagline, face: street_script, fill: pop, size: 240, max_w: 2300, y: "e.bottom + 330"}
+chest_height: "ce.bottom + 200"
+chest_steps:
+  - {kind: ellipse, id: ce, cy: 900, rx: 1450, ry: 520, width: 36, fill: pop}
+  - {kind: snowflakes, at: [[0, "ce.top", 130, pop]]}
+  - {kind: text, id: cw, text: wordmark, case: upper, face: street_block, fill: chrome, outline: {fill: outline, width: 40}, max_w: 2650, size: 820, y: "ce.cy + cap / 2", skew: -12}
