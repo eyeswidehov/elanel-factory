@@ -1,4 +1,5 @@
 # CLAUDE.md: Elanel Factory (~/elanel-factory on the GMKtec EVO-X2)
+# rev45, 2026-11-06 20:40 PST. Etsy listing rules (step 8b) from the 2026-11-06 shop cleanup; hard rule 10 (no scraping etsy.com); Hov's answers on the four conflicts written in (rule 1 rewritten, OPEN 8-11).
 # rev44, 2026-11-06 15:10 PST. The 15 approved test designs are Etsy drafts (first western and first combined-line listings); read back, 15 of 15 match.
 # rev43, 2026-11-06 15:02 PST. Hov approved all 15 test designs (combined line and western); they wait for copy and drafts.
 # rev42, 2026-11-06 14:50 PST. Test designs queued to BENCH: 5 Christmas hero + 1 western; 9 western held until Hov approves the plain western keywords.
@@ -61,6 +62,7 @@
 7. Be direct. Hov wants pushback and concrete alternatives, not praise. But "can't" is not the same as "don't": templates, cut files and planners are a vector line (code-authored SVG), not a no.
 8. Legal risk (Hov, 2026-11-01): don't over-exclude. Only names used as such, full lyric or quote lines, and owners with documented enforcement (with a source) stay out; short common phrases and Hov's calls go in.
 9. Git: `queue/` and `out/` are not tracked. Branch, then fast-forward main and delete the branch. Commit and push only when Hov asks.
+10. Never scrape etsy.com pages: no fetch, requests or curl loops over listing or shop pages, by hand or in code. Etsy is reached only through the Open API v3 with the shop's token. (Hov 2026-11-06: scripted page reads that day tripped Etsy's bot detection: 429, then 403, then "Access is temporarily restricted" on the shop page.)
 
 ## Pipeline (verify each against the code before relying on it)
 - **SCOUT** `agents/scout.py` rev7 (rev7: a merge keeps a concept's card `phrases`): measures Etsy demand per keyword in `seeds/<niche>.txt`. The file name is the niche. Flags: `--dry-run`, `--expand N`. A merge keeps the existing niche, status and digital values. "Demand" is favorites/day, never sales. Digital is checked before `not_mine`.
@@ -206,6 +208,29 @@
   - DTF goes to PillowLA: 22" wide, 12" steps at $5 each, 120" max, 300 dpi PNG, ordered by email.
 - Etsy category 6844 (Clip Art & Image Files): Craft type is marked required and offers 4 values; SCRIBE sets Card making & stationery, Collage, Scrapbooking. Colors are measured by area, so a dark background can win. Canvas length and width stay unset.
 
+## ETSY LISTING RULES (decided by Hov 2026-11-06; the live shop was hand-fixed to these rules that day; enforced by step 8b, not built yet)
+Source of truth for what a listing contains is the variant's file record (the files STUDIO or TYPESET actually wrote: the card's `files` and queue/04-files.json), never the keyword, the finish or the brief.
+1. FORMAT WORD IN THE TITLE (as decided by Hov 2026-11-06 19:55, which REPLACES the patch's version): a listing that ships any SVG file is titled "SVG", whether the SVG is a print file or a cut file.
+   When cut files are included, the buyer is told: the files block names them per design (SCRIBE rev11-12 already does: "3 SVG files ... cut file layered by color ... one color" / "SVG vector file; for printing and resizing, not a single-color cut file" / "2 of the 4 designs also as ... cut files"),
+   and "Cut File" / "for Cricut" may go in the title only when EVERY design in the listing has one. Checked 2026-11-06 19:55 against the records: all 52 typeset listings already comply (titles say SVG, 20 no-cut singles and 3 mixed bundles describe the cut files honestly); nothing to retitle for this rule.
+2. TITLE SHAPE. At most 15 words. Lead with the design's phrase or subject + format word, then one short descriptor ("Retro Christmas Shirt Design"). One comma at most; no pipe-stacked keyword chains; no repeated keywords;
+   no "Digital Download" / "Instant Download" filler. "Bundle" only when the listing holds more than one design. Buyer-search keywords go in the 13 tags, not the title. SCRIBE rev13's capitals rule (at most 3) still applies.
+3. PRICE LADDER (USD) by design count from the file record: 1 design 3.50; 4-6 designs 8.00; 21 designs 15.00. Any other count (2-3, 7-20, 22+; FORGE's 10- and 16-piece packs included) is NOT DECIDED: no draft, "Needs you" until Hov sets it.
+   The ladder lives in the factory config file Hov edits from BENCH Control (5b); nothing hard-coded. DECIDED by Hov 2026-11-06 (OPEN 9). Today HERALD still prices from the concept's `price_target` or 4.99 (`herald.py` publish), and the 52 listings went out at 2.99-5.00; the code changes with step 8b.
+4. CREATIVITY STANDARDS FIELDS on every draft: "How is this digital content created?" = "With an AI generator" (listing editor whatContent = ai_gen); "Who made it?" = I did (HERALD already sends `who_made: i_did`).
+   Per the patch, all 48 live listings had the AI field blank on 2026-11-06 and Hov set it by hand (not re-read here). VERIFY in the Etsy Open API v3 reference which fields set these and whether the AI field is settable through the API at all;
+   if it is not, HERALD lists every new draft under "Needs you: set AI field in editor before publishing". Do not guess field names.
+5. ONE DESIGNER CREDIT. Description footer: "Designed by Hov at EwDsgnCo with the assistance of AI tools." Replaces SCRIBE's `DISCLOSURE` line ("Designed by Elanel Make & Motion with the assistance of AI tools.", `scribe.py` line 105, approved 2026-11-03).
+   "EwDsgnCo" appears nowhere else in the repo; spelling is Hov's to confirm before the code changes.
+6. "WHAT YOU GET" FROM THE FILE RECORD: file count, formats, pixel sizes, which designs have cut files (SCRIBE's fixed files block already does the first three from measured files). A bundle claim like "every design also as SVG cut files" only if the record proves it for every design.
+7. NEAR-DUPLICATE GATE: same phrase + same niche as an active listing or an existing draft -> held for Hov ("Needs you: duplicate of <listing_id>") unless the style differs AND Hov approves. Per the patch, seven duplicates were deactivated 2026-11-06 (not re-read here). No such check exists in SCRIBE or HERALD today.
+8. SHOP SECTION: niche -> section map in config. Current sections: Christmas, Wedding & Bachelorette, Western Glam, Bundles (any listing with more than one design -> Bundles). Unmapped niche -> "Needs you" before its first draft.
+   Leave the 9 old empty sections alone. HERALD sends no section today; verify the field (shop_section_id or otherwise) in the API reference before building.
+9. NO PROMISES THE SHOP CAN'T KEEP: no discount codes, "best seller", "customers love" or delivery claims unless they exist and are true.
+10. PHOTOS AND VIDEO (DECIDED by Hov 2026-11-06 19:55: mock-up images and a short video for ALL listings, Etsy's best practice; this supersedes OPEN 4's "card + shirt is enough"). Not automated yet; until the mock-up step exists, new drafts keep the 2 flat renders; never stock images.
+    Build order proposed by Claude (see OPEN 10): preview card (code only) -> shirt composite on Hov's blank photos at catalog print size (owed: the photos) -> short video rendered by code from those images -> mug/tumbler composites (need a blank photo or a cylinder warp).
+    Verify Etsy's listing-video limits and the Open API v3 video upload call in the docs before building; a backfill pass gives the existing listings their images and video.
+
 ## Etsy state, read 2026-11-03 (re-read before relying on it)
 - Repaired drafts (new copy, 13 tags, attributes): 4607209231, 4607231574, 4607231700, 4607231796. No listing is active.
 - 4607231394: draft for a rejected design, old copy, used for the tag and attribute tests. Keep or delete is Hov's call in Shop Manager.
@@ -215,6 +240,7 @@
 - The new-draft path ran live 2026-11-03 with HERALD rev14: draft `4609179394` matched on title, tags, materials, description, price, images, files and attributes.
 - 2026-11-06: drafts `4611433923` (typeset, "Powered By Cookies") and `4611454854` (the 21-design Christmas bundle) created by HERALD rev17 and read back: everything matched, including the zip files.
 - 2026-11-06 15:10 PST: 15 more typeset drafts (5 Christmas hero, 10 western), read back and matching. 52 typeset listings in all.
+- 2026-11-06 evening, per Hov's cleanup patch (not re-read here): the AI-generated field was set by hand on 48 live listings; 7 near-duplicates were deactivated; shop sections are Christmas, Wedding & Bachelorette, Western Glam, Bundles (plus 9 old empty ones).
 - 2026-11-06 12:04: 37 typeset listings exist; Hov has started publishing them himself (states read then: {'active': 15, 'draft': 22}). The statement "no listing is active" is no longer true. Re-read Etsy before relying on any count here.
 
 ## FIRST TASK: DONE 2026-11-01 (kept for the record)
@@ -222,7 +248,7 @@ All markers verified present: FORGE `def pick_styles(`, `def is_pack(`, `def tex
 `tools/phrase_miner.py` rev2: do NOT run it (PARKED; it uses the GPU and the Etsy API). It ran once as `--dry-run --show` on 2026-11-01, before it was parked, and wrote nothing.
 
 ## GO-LIVE CRITICAL PATH. Nothing from PARKED until step 9 is done.
-Shorter route (Hov 2026-11-03): the timer goes on after steps 3, 4, 8, 9 and 10. Steps 5, 5a, 5b, 6, 7 and 7b follow it, in order, while the factory runs. Until step 7, checkerboards are caught by Hov in BENCH.
+Shorter route (Hov 2026-11-03): the timer goes on after steps 3, 4, 8, 9 and 10; 8b added 2026-11-06 (Hov) and also gates the timer. Steps 5, 5a, 5b, 6, 7 and 7b follow it, in order, while the factory runs. Until step 7, checkerboards are caught by Hov in BENCH.
 "Up and running" = a nightly cycle completes unattended, Hov approves in BENCH, approved digital designs become Etsy drafts, Hov publishes.
 1. DONE 2026-11-01. Install-state check + git.
 2. DONE 2026-11-01 (`83b563c`). Merge-write helper: forge render, lens, studio re-read queue/03-designs.json right before writing and replace only their own records by variant_id. Lives in `agents/queuefile.py`.
@@ -270,6 +296,12 @@ Shorter route (Hov 2026-11-03): the timer goes on after steps 3, 4, 8, 9 and 10.
 8. DONE 2026-11-03. Packs and physical stop at designs: FORGE rev16 doesn't brief or render them, SCRIBE rev7 holds pack pieces, HERALD rev13 holds anything not digital.
    Render queue read 2026-11-03: 68 unrendered ready briefs, 30 listable (120 variants; Christmas 15). Held: 26 physical, 6 pack, 13 inactive niche (a brief can have more than one reason).
    2 approved designs sit on physical concepts; they get files and copy but no draft.
+8b. NOT STARTED (Hov 2026-11-06, from the shop cleanup). ETSY LISTING RULES in SCRIBE and HERALD (section ETSY LISTING RULES below). Every rule is enforced in code by one validator
+    that runs before a draft is created; a draft that fails any rule is NOT created and is listed under "Needs you" with the rule it broke. Never only a note in the prompt.
+    Smoke test (step 9): the validator also runs on the two test drafts. The patch does not name them; the first typeset draft `4611433923` and the first bundle `4611454854` are the pair this file knows (Claude's reading, for Hov to confirm).
+    Before the timer goes on: every Etsy draft made before 8b is re-run through the validator or deleted with Hov's OK; none is published as is. The patch counts 30 such drafts; this file has 52 typeset
+    listings plus the older picture drafts on record and Hov has been publishing by hand, so re-read Etsy for the real count before acting.
+    Depends on 5b's config file for the price ladder and the shop-section map (no config/factory.yaml exists yet); until it does, both live in a config file FOREMAN reads, never in code.
 9. MOSTLY DONE 2026-11-03, PNG-only (OPEN 2). Gated render, LENS, STUDIO, SCRIBE and HERALD all ran by hand. Draft `4609179394` (raccoon, Most Likely To Burn the Cookies) read back from Etsy and matched. NOT run: a real SCOUT; the first timer cycle does that.
    Before the timer goes on (Hov 2026-10-31): the pre-style-bank backlog and the 11 old fix re-briefs are set dormant, not rendered. DONE: the 11 are `dormant_prestyle`; 23 unstyled ready briefs were all already rendered, so they queue nothing.
    Timer on 2026-11-03 15:31 (Hov), first cycle started at once. Timer OFF again since 2026-11-05 (Hov): the watched nights are paused, not finished.
@@ -285,6 +317,13 @@ Shorter route (Hov 2026-11-03): the timer goes on after steps 3, 4, 8, 9 and 10.
 5. DEFERRED by Hov 2026-11-03: no BENCH login for now; getting the factory running comes first. BENCH and llama-server stay open on the home network. Raise it again before Run now and permanent Delete are built (5b, 7b).
 6. DECIDED 2026-11-03 with the shorter route: shared helpers stay in `agents/` (`queuefile.py`, `selfcheck.py`); no `lib/`. One `.env` loader is still owed: identical copies in forge, foreman, scribe and phrase_miner, plus separate code in scout, herald and color_probe.
 7. DECIDED 2026-11-03 with the shorter route: `--expand` in dry runs only (as the niche-builder skill does); add good finds by hand. It never goes in a real run.
+
+8. OPEN (title shape, from the 2026-11-06 listing-rules patch): rule 2 bans pipe-stacked titles; 39 of the 52 typeset titles on Etsy use pipes. New drafts follow rule 2 once 8b exists. Still open: retitle the 39 live ones (one SCRIBE pass with the text model, then HERALD updates them through the API; an Etsy write) or leave them.
+   The patch's format-word conflict is gone: Hov rewrote rule 1 (any SVG earns the word; cut files are called out when present) and the live listings already comply.
+9. DECIDED by Hov 2026-11-06 20:40 ("Ladder, save it"): the price ladder is the rule (listing rule 3), not SCOUT's per-keyword `price_target`, which HERALD uses today (fallback 4.99). Claude's recommendation, taken: ladder as the default, filled out as ranges (1 / 2-3 / 4-6 / 7-12 / 13-25), Hov-edited in config;
+   keep `price_target` on the record as a sanity bound (flag a ladder price under half or over twice the keyword's market); test by niche once sales exist. Still owed: the 2-3 and 7-20 range prices, and a separate go from Hov before the 52 live listings are repriced (an Etsy write).
+10. DECIDED by Hov 2026-11-06 19:55: mock-up images and a short video for every listing (rule 10 above). Open: whether the first live wave waits for all of them or goes with card + shirt + video (the code-only pieces once the blank photos exist) and gets mug/tumbler by backfill. Claude recommends the latter.
+11. Pre-8b drafts: Hov read 16 drafts in Shop Manager on 2026-11-06 (the rest of the 89 on record are published or deactivated by hand, or gone). Decided direction (Hov's answers 2026-11-06): validate, don't delete; the 8b validator runs over them when it exists and fixes what fails. Re-read Etsy by API for the live list first.
 
 ## EFFICIENCY (measure first; change nothing for speed without a before/after number)
 - The KPI is GPU-seconds per APPROVED design (approved = Hov's BENCH verdict), not seconds per render.
@@ -351,3 +390,5 @@ From the cloud chat, missing from rev12 (added 2026-11-03):
 - Draft 4607231394: delete or keep. Draft 4453467546: whose is it?
 - Linger: `loginctl enable-linger ewhov`, so the timer survives logout and reboot
 - `ETSY_TAXONOMY_PHYSICAL`: only when the physical line starts
+- Prices for bundle sizes outside the ladder (2-3, 7-20, 22+ designs, including the 10- and 16-piece packs)
+- OPEN 8: retitle the 39 pipe-stacked live titles, or only new drafts. Ladder (decided): prices for the 2-3 and 7-20 ranges, and the go to reprice the 52 live listings
