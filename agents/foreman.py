@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """
-foreman-rev11-2026-11-06.py
+foreman-rev12-2026-11-06.py
 Elanel Agent Factory — FOREMAN (the supervisor)
 Created: 2026-10-24 05:10 PDT  (rev1)
+rev12 2026-11-06 PST — step 8b: ready listings held by the Etsy listing rules (agents/listing_rules.py) are counted and listed under Needs you;
+  new drafts get the reminder to set the AI-generator field by hand (Etsy's API has no field for it).
 rev11 2026-11-06 PST — typeset's niche rotates: the word-file niche whose newest typeset batch is oldest gets the night.
 rev10 2026-11-06 PST — approved designs held from Etsy by the dark-background check (agents/darkcheck.py) are counted and listed under Needs you.
 rev9 2026-11-06 PST — `typeset bundle` runs after `typeset queue`: approved typeset designs become bundle cards when a group is large enough.
@@ -85,6 +87,7 @@ from pathlib import Path
 import httpx
 
 import darkcheck                      # agents/darkcheck.py (rev10)
+import listing_rules                  # agents/listing_rules.py (rev12)
 from forge import not_listable
 
 
@@ -330,6 +333,7 @@ def pending_counts():
         "typeset_fix": sum(1 for v in variants if v.get("status") == "fix" and v.get("made_by") == "typeset"),   # rev7
         "designs_approved_no_files": sum(1 for v in variants if v.get("status") == "approved" and not v.get("files")),
         "dark_held": sum(1 for v in variants if v.get("status") == "approved" and darkcheck.held(v.get("files"))),   # rev10
+        "rules_held": listing_rules.held_count(),                                                                  # rev12
         "listings_ready": sum(1 for l in listings if l.get("status") == "ready" and l.get("variant_id")),
         "listings_parked": sum(1 for l in listings if l.get("status") == "needs_copy"),
         "drafts_on_etsy": sum(1 for p in published if p.get("complete")),
@@ -505,6 +509,10 @@ def _report(self, before, after, args, interrupted=None):
         L.append(f"- **{after['dark_held']} approved design(s) held from Etsy by the dark-background check** (white would show on a dark shirt). BENCH marks them in red; `python3 agents/studio.py dark-check` lists them. Look at each on dark, then `studio.py dark-ok <variant_id>` or remake the file")
     if after["listings_parked"]:
         L.append(f"- {after['listings_parked']} listings parked (needs_copy): SCRIBE could not write honest copy; see out/scribe log")
+    if after.get("rules_held"):                                                  # rev12
+        L.append(f"- **{after['rules_held']} ready listing(s) held from Etsy by the listing rules** (title, price, section, duplicate, claims): `python3 agents/listing_rules.py` names each rule; fix the copy (scribe.py --redo --variant) or the config")
+    if after["drafts_on_etsy"] > before["drafts_on_etsy"]:                       # rev12
+        L.append(f"- **{after['drafts_on_etsy'] - before['drafts_on_etsy']} new draft(s): set \"How is this digital content created?\" = With an AI generator in the Etsy editor before publishing** (the API has no field for it)")
     L.append("")
     L.append("## This cycle")
     for name, status, secs, tail in self.steps:

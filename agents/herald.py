@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """
-herald-rev19-2026-11-06.py
+herald-rev20-2026-11-06.py
 Elanel Agent Factory — HERALD (Agent 7: publish + watch)
 Created: 2026-10-22 03:05 PDT  (rev1)
+rev20 2026-11-06 PST — step 8b, the Etsy listing rules (agents/listing_rules.py, config/factory.yaml): publish validates every listing
+  right before create_draft and holds one that breaks a rule, printing the rule; the price is the ladder price by design count; the
+  draft carries shop_section_id from the niche -> section map (section ids read from Etsy once, cached in catalog/etsy-sections.json;
+  `herald.py sections` lists and refreshes them). Etsy's API has no field for the AI-generator answer: the done line says to set it by hand.
 rev19 2026-11-06 PST — publish holds a listing whose saved files differ from the card's (the files were remade after SCRIBE wrote the copy):
   HERALD uploads the listing's saved paths, and a remake can leave an old file behind under its old name. `scribe.py --redo --variant` clears it.
 rev18 2026-11-06 PST — the dark-background check (agents/darkcheck.py): publish holds a listing whose design file would show white on a
@@ -112,6 +116,7 @@ import httpx
 from PIL import Image
 
 import darkcheck                      # agents/darkcheck.py (rev18)
+import listing_rules                  # agents/listing_rules.py (rev20)
 
 ROOT = Path(__file__).resolve().parent.parent
 ENV = ROOT / ".env"
@@ -383,6 +388,44 @@ def taxonomy_id_for(digital: bool, L: dict | None = None) -> int:
     return int(e[key])
 
 
+SECTIONS_CACHE = ROOT / "catalog" / "etsy-sections.json"
+
+
+def shop_sections(c: httpx.Client, shop_id: str, refresh: bool = False) -> dict:
+    """rev20: {section title: shop_section_id} from Etsy (getShopSections), cached in catalog/etsy-sections.json."""
+    if SECTIONS_CACHE.exists() and not refresh:
+        return json.loads(SECTIONS_CACHE.read_text())
+    r = c.get(f"/shops/{shop_id}/sections"); r.raise_for_status()
+    secs = {s["title"]: s["shop_section_id"] for s in r.json().get("results", [])}
+    SECTIONS_CACHE.parent.mkdir(exist_ok=True); SECTIONS_CACHE.write_text(json.dumps(secs, indent=2))
+    return secs
+
+
+def section_id(c: httpx.Client, shop_id: str, L: dict) -> int | None:
+    """rev20: the shop_section_id for this listing, or None when the config names no section. A named section that Etsy does not have raises."""
+    name = listing_rules.section_name(L)
+    if not name:
+        return None
+    secs = shop_sections(c, shop_id)
+    if name not in secs:
+        secs = shop_sections(c, shop_id, refresh=True)
+    if name not in secs:
+        raise RuntimeError(f"shop section '{name}' (config/factory.yaml) does not exist on Etsy; Shop Manager has: {list(secs)}")
+    return int(secs[name])
+
+
+def do_sections():
+    e = env_read(); shop_id = e.get("ETSY_SHOP_ID") or sys.exit("run whoami first")
+    with client() as c:
+        secs = shop_sections(c, shop_id, refresh=True)
+    print(f"{len(secs)} shop section(s) on Etsy -> {SECTIONS_CACHE}")
+    for t, i in secs.items():
+        print(f"  {i}  {t}")
+    want = set((listing_rules.config().get("sections") or {}).values()) | {listing_rules.config().get("bundle_section")}
+    missing = sorted(w for w in want if w and w not in secs)
+    print("config/factory.yaml names sections Etsy does not have: " + (", ".join(missing) if missing else "none"))
+
+
 def create_draft(c: httpx.Client, shop_id: str, L: dict, price: float) -> dict:
     digital = bool(L.get("digital", True))      # decided upstream by SCOUT; never re-inferred from materials
     body = {
@@ -399,6 +442,9 @@ def create_draft(c: httpx.Client, shop_id: str, L: dict, price: float) -> dict:
         "state": "draft",
         "type": "download" if digital else "physical",
     }
+    sid = section_id(c, shop_id, L)                                            # rev20
+    if sid:
+        body["shop_section_id"] = sid
     if not digital:
         e = env_read()
         sp, rs = e.get("ETSY_SHIPPING_PROFILE_US"), e.get("ETSY_READINESS_STATE_ID")
@@ -533,13 +579,22 @@ def do_publish(limit: int | None, variant: str | None = None):
         if why:
             dark[l["variant_id"]] = why
             print(f"  {l['variant_id']}\n    HELD: {why}. Look at it on dark, then release it (studio.py dark-ok {l['variant_id']}) or remake the file")
-    todo = [l for l in todo if l["variant_id"] not in dark and l["variant_id"] not in remade]
+    ctx = listing_rules.Context()                                              # rev20: the listing rules, on the record
+    ruled = {}
+    for l in todo:
+        if l["variant_id"] in dark or l["variant_id"] in remade:
+            continue
+        broken = ctx.validate(l)
+        if broken:
+            ruled[l["variant_id"]] = broken
+            print(f"  {l['variant_id']}\n    HELD by the listing rules: " + "; ".join(broken))
+    todo = [l for l in todo if l["variant_id"] not in dark and l["variant_id"] not in remade and l["variant_id"] not in ruled]
     stale = len(stale_drafts(pub["published"], statuses))
     stale_note = f" {stale} older draft(s) for designs no longer approved: herald.py stale." if stale else ""
     if limit:
         todo = todo[:limit]
     if not todo:
-        print(f"nothing ready to publish, {len(held)} held, {len(dark)} held by the dark-background check, {len(remade)} held for new copy (approve designs, run studio.py files, then scribe.py).{stale_note}"); return
+        print(f"nothing ready to publish, {len(held)} held, {len(dark)} held by the dark-background check, {len(remade)} held for new copy, {len(ruled)} held by the listing rules (approve designs, run studio.py files, then scribe.py).{stale_note}"); return
     try:
         taxonomy_id_for(True)   # fail early, before any draft is created
     except RuntimeError as err:
@@ -554,7 +609,7 @@ def do_publish(limit: int | None, variant: str | None = None):
             now = design_statuses().get(L["variant_id"])      # BENCH may have decided since the run started
             if now not in APPROVED:
                 print(f"  {L['variant_id']}\n    HELD: design is {now}, not approved"); late += 1; continue
-            price = L.get("price_target") or 4.99
+            price = ctx.price(L)                                              # rev20: the ladder; validate() held any listing it does not cover
             files = L["files"]; slug = slugify(L["title"])
             if L.get("digital") is not True:
                 print(f"  {L['variant_id']}\n    SKIP physical listing: digital only until the physical line starts"); skipped += 1; continue
@@ -570,7 +625,10 @@ def do_publish(limit: int | None, variant: str | None = None):
                 if rec not in pub["published"]: pub["published"].append(rec)
                 by_variant[L["variant_id"]] = rec; save()
                 print(f"    FAILED (will retry next run): {rec['error'][:200]}")
-    print(f"done — {len(todo) - skipped - failed - late} draft(s) complete, {skipped} skipped (physical), {len(held) + late} held (design not approved), {len(dark)} held (white on dark), {len(remade)} held (files newer than the copy), {failed} failed. Shop Manager > Listings > Drafts. Nothing was activated.{stale_note}")
+    made = len(todo) - skipped - failed - late
+    print(f"done — {made} draft(s) complete, {skipped} skipped (physical), {len(held) + late} held (design not approved), {len(dark)} held (white on dark), {len(remade)} held (files newer than the copy), {len(ruled)} held (listing rules), {failed} failed. Shop Manager > Listings > Drafts. Nothing was activated.{stale_note}")
+    if made:
+        print(f"NEEDS YOU: on each of the {made} new draft(s), set \"How is this digital content created?\" = With an AI generator in the Etsy editor before publishing (the API has no field for it).")
 
 
 def svg_zip(files: dict, fname: str, variant_id: str) -> Path:
@@ -757,6 +815,6 @@ def do_stats():
 # ---------------------------------------------------------------- cli
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "help"
-    {"auth": do_auth, "whoami": do_whoami, "test": lambda: do_publish(1), "taxonomy": lambda: do_taxonomy(sys.argv[2:]),
+    {"auth": do_auth, "sections": do_sections, "whoami": do_whoami, "test": lambda: do_publish(1), "taxonomy": lambda: do_taxonomy(sys.argv[2:]),
      "publish": lambda: do_publish(None, sys.argv[sys.argv.index("--variant") + 1] if "--variant" in sys.argv else None), "stats": do_stats, "setup-physical": do_setup_physical, "partners": do_partners,
      "properties": lambda: do_properties(sys.argv[2:]), "ship": lambda: do_ship(sys.argv[2:]), "carriers": do_carriers, "stale": do_stale, "attributes": lambda: do_attributes(sys.argv[2:]), "attr-cache": do_attr_cache}.get(cmd, lambda: print(__doc__))()

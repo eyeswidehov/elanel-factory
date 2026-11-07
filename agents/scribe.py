@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """
-scribe-rev13-2026-11-06.py
+scribe-rev14-2026-11-06.py
 Elanel Agent Factory — SCRIBE (Agent 5: listing copy)
+rev14 2026-11-06 PST — step 8b, the Etsy listing rules (agents/listing_rules.py, config/factory.yaml): the designer credit and the price
+  come from config (the price is the ladder price by design count; price_target stays on the record); a title must have rule 2's
+  shape (at most 15 words, one comma, no pipes, no repeated word, no download filler, Bundle only for several designs): the model is
+  asked again, then `listing_rules.fix_title_shape` repairs it.
 rev13 2026-11-06 PST — Etsy refuses a title in which more than 3 words start with two capital letters (create failed 400, all_caps).
   `fix_caps` keeps a repeated capital word (SVG, PNG) once and sets any still over the limit in title case.
 rev12 2026-11-06 PST — bundles and zips. A TYPESET bundle (files.bundle) is listed as a bundle: bundle, pack and zip words are allowed, the
@@ -70,6 +74,8 @@ from pathlib import Path
 
 import httpx
 from PIL import Image
+
+import listing_rules                  # agents/listing_rules.py (rev14)
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -102,7 +108,7 @@ TAG_COUNT = 13
 DESC_MAX = 10000
 MATERIALS_MAX = 13
 
-DISCLOSURE = "Designed by Elanel Make & Motion with the assistance of AI tools."
+DISCLOSURE = listing_rules.credit()    # rev14: the one designer credit, from config/factory.yaml
 USAGE = "Personal and small-business commercial use. No reselling the files themselves."
 FILE_MAX = 20 * 1024 * 1024     # HERALD skips anything larger (Etsy's limit), so the copy must not count it
 PRINT_DPI = 300
@@ -545,6 +551,13 @@ def write_listing(c: dict, reasoning_budget, log, entries, v: dict | None = None
                 L.title = (sanitize_copy(L.title, files_) if is_bundle(files_) else drop_pack_words(sanitize_copy(L.title, files_)))[:TITLE_MAX]; log(f"    title sanitized -> {L.title}")
             if len(CAPS_RE.findall(L.title)) > TITLE_CAPS_MAX:                   # rev13
                 L.title = fix_caps(L.title)[:TITLE_MAX]; log(f"    title had too many words in capitals for Etsy -> {L.title}")
+            shape = listing_rules.title_shape_errors(L.title, files_)           # rev14: rule 2
+            if shape and attempt < 3:
+                last_err = "The title breaks these rules: " + "; ".join(shape) + ". " + listing_rules.TITLE_RULE_TEXT
+                log(f"    attempt {attempt} title shape: {shape}")
+                continue
+            if shape:
+                L.title = listing_rules.fix_title_shape(L.title, files_)[:TITLE_MAX]; log(f"    title reshaped mechanically -> {L.title}")
             L.materials = [m for m in (sanitize_copy(m, files_) for m in L.materials) if m.strip() and not mentions(m, [] if is_bundle(files_) else PACK_WORDS + DELIVERY_WORDS)] or ["digital file"]
             if mentions(L.description, bad_words + FACT_WORDS):
                 new = rewrite_description(L.description, mentions(L.description, bad_words + FACT_WORDS), files_, reasoning_budget, log)
@@ -707,6 +720,7 @@ def main():
         listing, err, stripped = write_listing(c, args.reasoning, log, entries, v)
         rec = {"variant_id": v["variant_id"], "concept_id": c["concept_id"], "keyword": c["keyword"], "niche": c.get("niche", "default"),
                "digital": c.get("digital", True), "price_target": c.get("price_target"), "files": v.get("files"),
+               "price": listing_rules.ladder_price(listing_rules.design_count(v.get("files") or {})) if c.get("digital", True) else None,   # rev14: the ladder (digital only); None = held
                "written_at": datetime.now().isoformat(timespec="seconds"), "warden_stripped_tags": stripped}
         if listing:
             rec.update(listing.model_dump()); rec["status"] = "ready"
