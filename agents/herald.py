@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """
-herald-rev21-2026-11-06.py
+herald-rev22-2026-11-06.py
 Elanel Agent Factory — HERALD (Agent 7: publish + watch)
 Created: 2026-10-22 03:05 PDT  (rev1)
+rev22 2026-11-06 PST — the preview card (agents/mockup.py, files.card on the design card) is listing photo 1, before on-white and
+  on-charcoal. The rev19 files comparison ignores `card`, so a card added after the copy was written never holds the listing.
 rev21 2026-11-06 PST — `herald.py states`: the live Etsy state of every listing on record (getListing) is stored as `etsy_state` and
   `state_checked_at` on the 07 record; 404 = "gone". Hov deactivates and deletes listings in Shop Manager and the record never knew:
   the listing rules' R7 flagged 19 duplicates that were already handled. Read-only on Etsy.
@@ -473,12 +475,15 @@ IMG_PX = 2000
 
 
 def listing_images(files: dict, slug: str) -> list[tuple[str, Path]]:
-    """Build the listing photos from STUDIO's print PNG: on white, and on charcoal. Returns [(alt, path)]."""
+    """Build the listing photos: the preview card first (rev22, when the design has one), then STUDIO's print PNG on white and on
+    charcoal. Returns [(alt, path)]."""
     src = OUT / (files.get("print_png") or files.get("transparent_png"))
     art = Image.open(src).convert("RGBA")
     art.thumbnail((IMG_PX - 200, IMG_PX - 200), Image.LANCZOS)
     outdir = OUT / "listing-images" / slug; outdir.mkdir(parents=True, exist_ok=True)
     shots = []
+    if files.get("card") and (OUT / files["card"]).exists():                 # rev22: agents/mockup.py card
+        shots.append(("preview card", OUT / files["card"]))
     for name, bg in (("on-white", (255, 255, 255)), ("on-charcoal", (38, 38, 42))):
         canvas = Image.new("RGB", (IMG_PX, IMG_PX), bg)
         canvas.paste(art, ((IMG_PX - art.width) // 2, (IMG_PX - art.height) // 2), art)
@@ -572,7 +577,7 @@ def do_publish(limit: int | None, variant: str | None = None):
     p03 = QUEUE / "03-designs.json"                           # rev18: the dark-background check, on the card's files as they are now
     cards = {v.get("variant_id"): v.get("files") or {} for d in (json.loads(p03.read_text()).get("designs", []) if p03.exists() else []) for v in d.get("variants", [])}
     dark = {}; remade = set()
-    same = lambda f: {k: v for k, v in (f or {}).items() if k != "dark_check"}
+    same = lambda f: {k: v for k, v in (f or {}).items() if k not in ("dark_check", "card")}   # rev22: a card is not a remake
     for l in todo:
         if cards.get(l["variant_id"]) and same(cards[l["variant_id"]]) != same(l["files"]):   # rev19: the copy was written for other files
             remade.add(l["variant_id"])
@@ -613,7 +618,9 @@ def do_publish(limit: int | None, variant: str | None = None):
             if now not in APPROVED:
                 print(f"  {L['variant_id']}\n    HELD: design is {now}, not approved"); late += 1; continue
             price = ctx.price(L)                                              # rev20: the ladder; validate() held any listing it does not cover
-            files = L["files"]; slug = slugify(L["title"])
+            files = dict(L["files"]); slug = slugify(L["title"])
+            if (cards.get(L["variant_id"]) or {}).get("card"):                 # rev22: the card lives on the design card
+                files["card"] = cards[L["variant_id"]]["card"]
             if L.get("digital") is not True:
                 print(f"  {L['variant_id']}\n    SKIP physical listing: digital only until the physical line starts"); skipped += 1; continue
             rec = by_variant.get(L["variant_id"])

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-foreman-rev13-2026-11-06.py
+foreman-rev14-2026-11-06.py
 Elanel Agent Factory — FOREMAN (the supervisor)
 Created: 2026-10-24 05:10 PDT  (rev1)
+rev14 2026-11-06 PST — `mockup card` (agents/mockup.py, the preview card = listing photo 1) runs after STUDIO and typeset, before SCRIBE.
 rev13 2026-11-06 PST — `herald.py states` runs before `herald.py publish`: the listing rules' duplicate check reads each listing's live Etsy
   state from the record, and the record only knows it from this step (Hov deactivates and deletes in Shop Manager).
 rev12 2026-11-06 PST — step 8b: ready listings held by the Etsy listing rules (agents/listing_rules.py) are counted and listed under Needs you;
@@ -438,6 +439,7 @@ def cmd_run(args):
         if args.typeset and typeset_niche():                                     # rev7: CPU only; `queue` hands the designs to BENCH
             cy.agent("typeset", "build"); cy.agent("typeset", "cut"); cy.agent("typeset", "queue")
             cy.agent("typeset", "bundle", "--niche", typeset_niche())             # rev9
+        cy.agent("mockup", "card")                                            # rev14: preview cards for approved designs without one (CPU)
         if not cy.text_window():                                   # rev4: llama back up (no-op if it never went down)
             cy.steps.append(("scribe", "skipped", 0, "llama-server not reachable after the image window"))
         else:
