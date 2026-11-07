@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """
-mockup-rev2-2026-11-07.py
+mockup-rev3-2026-11-07.py
 Elanel Agent Factory — MOCKUP (listing images: the preview card; shirt composites and the video come later)
+rev3 2026-11-07 PST: front + back mock-ups on Hov's crewneck cutouts (`pair`): the chest print on the front view, the back print on the back
+view, black (dark-shirt ink) and sand (light-shirt ink).
 rev2 2026-11-07 PST: a streetwear pair (dark_png / chest_png) gets FRONT + BACK and LIGHT + DARK pills on the card.
 Created: 2026-11-06 21:55 PST (rev1); look settled 22:50 PST: safe zone (the central 75% survives Etsy's square, portrait and landscape
 thumbnail crops; help article 115015663347), light band, Rokkitt pills, paper tone keyed to the design (bold set).
@@ -358,6 +360,8 @@ def garment_mask(im: Image.Image, b: dict):
     """Pixels of the garment: darker (or lighter) than the scene, by the blank's `mask` rule."""
     import numpy as np
     rule = b.get("mask") or {"max_below": 110}
+    if rule.get("alpha"):                                           # rev3: a transparent cutout: the garment is its own alpha
+        return np.asarray(im.convert("RGBA"))[..., 3] > 128
     if "file" in rule:                                              # a built scene: the garment cutout's own alpha
         return np.asarray(Image.open(ROOT / "catalog" / "blanks" / rule["file"]).convert("L")) > 128
     a = np.asarray(im.convert("RGB")).astype(int)
@@ -594,6 +598,96 @@ def cmd_scene(args):
     print(f"blanks.yaml: {len(data['blanks'])} blank(s)")
 
 
+# ---------------------------------------------------------------- rev3: front + back mock-ups on Hov's crewneck cutouts (streetwear pairs)
+PAIR_BACKDROP = {"black": (232, 228, 221), "sand": (214, 208, 199)}     # a plain backdrop each garment reads against
+BACK_BOX_IN = (16.0, 15.0)                                          # the back print's box: 16 in wide (Hov 2026-11-06), at most 15 in tall (Hov 2026-11-07:
+                                                                    # Walk By Faith "a little big"; it had grown to about 18 in tall)
+CHEST_DOWN_IN = 3.75                                                # the chest print's top below the collar seam (Hov 2026-11-07: "slightly on the high side"
+                                                                    # at the catalog's 3.0, which is still [assume] there)
+
+
+def place_print(base: Image.Image, art: Image.Image, ppi: float, cx: float, top: float, box_in, b: dict) -> Image.Image:
+    """The print fitted into box_in (inches) at ppi, hanging from `top`, centred on cx; clipped to the garment, a little ink loss and the
+    fabric's own texture laid over it (as composite_shirt)."""
+    import numpy as np
+    from PIL import ImageChops
+    k = min(box_in[0] * ppi / art.width, box_in[1] * ppi / art.height)
+    art = art.resize((max(1, int(art.width * k)), max(1, int(art.height * k))), Image.LANCZOS)
+    x0, y0 = int(cx - art.width / 2), int(top)
+    out = base.copy()
+    fab = Image.fromarray((garment_mask(base, b) * 255).astype("uint8"), "L").filter(ImageFilter.GaussianBlur(1.5)).crop((x0, y0, x0 + art.width, y0 + art.height))
+    alpha = Image.fromarray((np.asarray(art.getchannel("A")).astype(int) * np.asarray(fab).astype(int) // 255).astype("uint8"), "L")
+    alpha = alpha.point(lambda v: int(v * b.get("ink_opacity", 0.94)))
+    rgb = out.convert("RGB"); rgb.paste(art.convert("RGB"), (x0, y0), alpha)
+    detail = fabric_detail(base.convert("RGB"), b.get("detail_radius", 6)).crop((x0, y0, x0 + art.width, y0 + art.height))
+    printed = rgb.crop((x0, y0, x0 + art.width, y0 + art.height))
+    textured = ImageChops.overlay(printed, Image.merge("RGB", (detail, detail, detail)))
+    rgb.paste(Image.composite(textured, printed, alpha.point(lambda v: min(255, int(v * b.get("detail_strength", 0.85))))), (x0, y0))
+    rgb.putalpha(base.getchannel("A")); return rgb
+
+
+def pair_mockup(files: dict, color: str, dest: Path) -> dict:
+    """One listing photo: the `color` crewneck's front view with the chest print and its back view with the back print, side by side on a
+    plain backdrop. The black garment takes the dark-shirt version, sand the light-shirt version."""
+    import yaml
+    B = blanks(); fb, bb = B[f"G18000-{color}-front"], B[f"G18000-{color}-back"]
+    garments = yaml.safe_load((ROOT / "catalog" / "garments.yaml").read_text())["garments"]["G18000"]["locations"]
+    dark = fb["ink"] == "dark"
+    chest = OUT / (files.get("chest_dark_png" if dark else "chest_png") or "")
+    back = OUT / (files.get("dark_png" if dark else "print_png") or "")
+    views = []
+    for b, art_p, which in ((fb, chest, "front"), (bb, back, "back")):
+        base = Image.open(ROOT / "catalog" / "blanks" / b["file"]).convert("RGBA"); ppi = b["body_px"] / b["body_in"]
+        if art_p.is_file():
+            art = Image.open(art_p).convert("RGBA")
+            if which == "front":                                        # the catalog's left chest: 4 x 4 in, 3 in down, 4 in toward the wearer's left
+                lc = garments["left_chest"]; down = CHEST_DOWN_IN; off = lc["anchor"].get("offset_in", 4.0)
+                box = lc["max_in"]["adult"]; k = min(box[0] * ppi / art.width, box[1] * ppi / art.height)
+                settle = (box[1] * ppi - art.height * k) / 4                # a short print drops a quarter of its spare height (Hov 2026-11-07:
+                                                                            # No Days Off "down just a bit more"); a square one stays put
+                base = place_print(base, art, ppi, b["center_x"] + off * ppi, b["collar_seam_y"] + down * ppi + settle, box, b)
+            else:                                                       # the back print: the mock-up box, 4 in below the collar seam
+                down = garments["full_back"]["anchor"]["down_in"]
+                k = min(BACK_BOX_IN[0] * ppi / art.width, BACK_BOX_IN[1] * ppi / art.height)
+                settle = (BACK_BOX_IN[1] * ppi - art.height * k) / 8          # a short back print drops an eighth of its spare height (Hov 2026-11-07:
+                                                                            # Unbothered "down just a little bit"); a tall one stays put
+                base = place_print(base, art, ppi, b["center_x"], b["collar_seam_y"] + down * ppi + settle, BACK_BOX_IN, b)
+        views.append(base)
+    W = CARD_PX; card = Image.new("RGB", (W, W), PAIR_BACKDROP[color])
+    for i, v in enumerate(views):
+        v = v.crop(v.getchannel("A").getbbox()); v.thumbnail((int(W * 0.49), int(W * 0.86)), Image.LANCZOS)
+        x, y = int(W * (0.25 + 0.5 * i) - v.width / 2), (W - v.height) // 2      # front in the left half, back in the right half
+        sh = Image.new("RGBA", (v.width + 160, v.height + 160), (0, 0, 0, 0))
+        sh.paste(Image.new("RGBA", v.size, (40, 32, 25, 90)), (80, 104), v); sh = sh.filter(ImageFilter.GaussianBlur(34))
+        card.paste(sh, (x - 80, y - 80), sh); card.paste(v, (x, y), v)
+    dest.parent.mkdir(parents=True, exist_ok=True); card.save(dest, quality=92)
+    return {"mockup": str(dest.relative_to(OUT)), "color": color}
+
+
+def cmd_pair(args):
+    """Front + back mock-ups (black and sand) for streetwear pairs. --sample writes to out/mockups/pairs/ and records nothing; otherwise
+    files.mockups is recorded on the design card (03, through the lock)."""
+    from queuefile import DesignsWriter
+    todo = [(d, v) for d, v in approved_with_files() if (v["files"].get("dark_png") or v["files"].get("chest_png"))
+            and (not args.variant or v["variant_id"] in args.variant) and (args.redo or args.sample or not v["files"].get("mockups"))]
+    if args.sample: todo = todo[: args.sample]
+    w = DesignsWriter(QUEUE / "03-designs.json"); made = 0; paths = []
+    for d, v in todo:
+        recs = []
+        for color in ("black", "sand"):
+            dest = (OUT / "mockups" / "pairs" / f"{v['variant_id'][-28:]}-{color}.jpg") if args.sample else OUT / Path(v["files"]["print_png"]).parent / f"mockup-{color}.jpg"
+            recs.append(pair_mockup(v["files"], color, dest)["mockup"]); paths.append(dest)
+        if not args.sample:
+            files = dict(v["files"]); files["mockups"] = recs; w.patch(d["concept_id"], v["variant_id"], files=files)
+        made += 1; print(f"  {v['variant_id']}  {v.get('text')}  -> {recs}")
+    if not args.sample: print(f"done — {made} design(s), {w.flush().get('patched', 0)} card record(s) patched")
+    else:
+        th = 700; cols = 2; rows = -(-len(paths) // cols); sheet = Image.new("RGB", (cols * th, rows * th), "white")
+        for i, p in enumerate(paths):
+            im = Image.open(p); im.thumbnail((th - 10, th - 10)); sheet.paste(im, ((i % cols) * th + 5, (i // cols) * th + 5))
+        sp = OUT / "mockups" / "pairs" / "sheet.jpg"; sheet.save(sp, quality=88); print(f"sheet -> {sp}")
+
+
 def cmd_card(args):
     """card.jpg for approved designs with files; `files.card` is recorded on the design card (queue/03-designs.json, through the lock).
     HERALD reads the card from there and puts it first among the listing photos."""
@@ -628,10 +722,11 @@ def main():
     pr = sub.add_parser("parts"); pr.add_argument("--themes", nargs="*", default=["plain", "christmas", "western"]); pr.add_argument("--backdrops", action="store_true")
     pr.add_argument("--seed", type=int, default=20261106); pr.add_argument("--redo", action="store_true")
     sc = sub.add_parser("scene"); sc.add_argument("--blank", required=True); sc.add_argument("--theme", default="all")
+    pa = sub.add_parser("pair"); pa.add_argument("--variant", nargs="*", default=[]); pa.add_argument("--sample", type=int, default=0); pa.add_argument("--redo", action="store_true")
     c = sub.add_parser("card"); c.add_argument("--variant", nargs="*", default=[]); c.add_argument("--all", action="store_true", help="(default) every approved design without a card")
     c.add_argument("--redo", action="store_true"); c.add_argument("--dry-run", action="store_true")   # --all is the default
     args = ap.parse_args()
-    {"samples": cmd_samples, "looks": cmd_looks, "grid": cmd_grid, "card": cmd_card, "flatlay": cmd_flatlay, "shirt": cmd_shirt, "parts": cmd_parts, "scene": cmd_scene}[args.cmd](args)
+    {"samples": cmd_samples, "looks": cmd_looks, "grid": cmd_grid, "card": cmd_card, "flatlay": cmd_flatlay, "shirt": cmd_shirt, "parts": cmd_parts, "scene": cmd_scene, "pair": cmd_pair}[args.cmd](args)
 
 
 if __name__ == "__main__":

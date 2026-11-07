@@ -1,0 +1,11 @@
+# catalog/blanks/blanks.yaml rev2 - 2026-11-07 02:30 PST
+# The garment images the shirt mock-ups are drawn on. rev2: Hov's four crewneck cutouts (added 2026-11-07 00:55-00:59; the dark-chocolate
+# photo, its cutout and the assembled scenes were removed at 01:04): transparent ghost-mannequin shots, 2500 x 2500, front and back, black and sand.
+# Every number is measured on the image (Claude 2026-11-07 02:25): centre line, the collar seam (the shadow under the rib), and the scale from
+# shoulder seam to shoulder seam. body_in 24 is PROVISIONAL (size L assumed; Gildan's spec page did not load, 2026-11-06).
+# `ink` says which of a two-ink design's versions goes on this garment: light = the light-shirt version, dark = the dark-shirt version.
+blanks:
+  G18000-black-front: {file: front-crewneck-18000-black.png, style: G18000, view: front, color: black, ink: dark, size: L, size_group: adult, mask: {alpha: true}, body_px: 1680, body_in: 24.0, center_x: 1249, collar_seam_y: 420}
+  G18000-black-back:  {file: back-crewneck-18000-black.png,  style: G18000, view: back,  color: black, ink: dark, size: L, size_group: adult, mask: {alpha: true}, body_px: 1680, body_in: 24.0, center_x: 1252, collar_seam_y: 420}
+  G18000-sand-front:  {file: front-crewneck-18000-sand.png,  style: G18000, view: front, color: sand,  ink: light, size: L, size_group: adult, mask: {alpha: true}, body_px: 1680, body_in: 24.0, center_x: 1246, collar_seam_y: 430}
+  G18000-sand-back:   {file: back-crewneck-18000-sand.png,   style: G18000, view: back,  color: sand,  ink: light, size: L, size_group: adult, mask: {alpha: true}, body_px: 1680, body_in: 24.0, center_x: 1250, collar_seam_y: 430}

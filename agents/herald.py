@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-herald-rev23-2026-11-07.py
+herald-rev24-2026-11-07.py
 Elanel Agent Factory — HERALD (Agent 7: publish + watch)
 Created: 2026-10-22 03:05 PDT  (rev1)
+rev24 2026-11-07 PST — the front + back crewneck mock-ups (files.mockups, MOCKUP rev3) are photos 2 and 3, taken from the design card.
 rev23 2026-11-07 PST — streetwear pairs (TYPESET rev4: a back print and a front chest print, each for light and dark shirts):
   three files (one zip with all eight, each named for what it is, and the two back-print PNGs loose); photos: card, the two-shirt panel,
   the light version on white, the dark version on charcoal. `tools/patch_streetwear_listing.py`.
@@ -487,6 +488,9 @@ def listing_images(files: dict, slug: str) -> list[tuple[str, Path]]:
     shots = []
     if files.get("card") and (OUT / files["card"]).exists():                 # rev22: agents/mockup.py card
         shots.append(("preview card", OUT / files["card"]))
+    for rel in files.get("mockups") or []:                                   # rev24: front + back on the black and the sand crewneck
+        if (OUT / rel).exists():
+            shots.append((f"mock-up, front and back, {'black' if 'black' in Path(rel).name else 'sand'} crewneck", OUT / rel))
     dark = None
     if files.get("dark_png"):                                                # rev23: a pair shows both shirts, then its dark version on charcoal
         if files.get("preview") and (OUT / files["preview"]).exists():
@@ -586,7 +590,7 @@ def do_publish(limit: int | None, variant: str | None = None):
     p03 = QUEUE / "03-designs.json"                           # rev18: the dark-background check, on the card's files as they are now
     cards = {v.get("variant_id"): v.get("files") or {} for d in (json.loads(p03.read_text()).get("designs", []) if p03.exists() else []) for v in d.get("variants", [])}
     dark = {}; remade = set()
-    same = lambda f: {k: v for k, v in (f or {}).items() if k not in ("dark_check", "card")}   # rev22: a card is not a remake
+    same = lambda f: {k: v for k, v in (f or {}).items() if k not in ("dark_check", "card", "mockups")}   # rev22: a card is not a remake; rev24: nor a mock-up
     for l in todo:
         if cards.get(l["variant_id"]) and same(cards[l["variant_id"]]) != same(l["files"]):   # rev19: the copy was written for other files
             remade.add(l["variant_id"])
@@ -630,6 +634,8 @@ def do_publish(limit: int | None, variant: str | None = None):
             files = dict(L["files"]); slug = slugify(L["title"])
             if (cards.get(L["variant_id"]) or {}).get("card"):                 # rev22: the card lives on the design card
                 files["card"] = cards[L["variant_id"]]["card"]
+            if (cards.get(L["variant_id"]) or {}).get("mockups"):              # rev24: so do the mock-ups
+                files["mockups"] = cards[L["variant_id"]]["mockups"]
             if L.get("digital") is not True:
                 print(f"  {L['variant_id']}\n    SKIP physical listing: digital only until the physical line starts"); skipped += 1; continue
             rec = by_variant.get(L["variant_id"])
