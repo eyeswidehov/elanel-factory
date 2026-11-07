@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """
-foreman-rev12-2026-11-06.py
+foreman-rev13-2026-11-06.py
 Elanel Agent Factory — FOREMAN (the supervisor)
 Created: 2026-10-24 05:10 PDT  (rev1)
+rev13 2026-11-06 PST — `herald.py states` runs before `herald.py publish`: the listing rules' duplicate check reads each listing's live Etsy
+  state from the record, and the record only knows it from this step (Hov deactivates and deletes in Shop Manager).
 rev12 2026-11-06 PST — step 8b: ready listings held by the Etsy listing rules (agents/listing_rules.py) are counted and listed under Needs you;
   new drafts get the reminder to set the AI-generator field by hand (Etsy's API has no field for it).
 rev11 2026-11-06 PST — typeset's niche rotates: the word-file niche whose newest typeset batch is oldest gets the night.
@@ -443,6 +445,7 @@ def cmd_run(args):
         if args.no_publish:
             log("\n  publish skipped (--no-publish)")
         else:
+            cy.agent("herald", "states", summary_tail=1)                     # rev13: live Etsy states onto the record, for the duplicate rule
             cy.agent("herald", "publish", summary_tail=1)
         if datetime.now().weekday() == 6:
             cy.agent("herald", "stats")

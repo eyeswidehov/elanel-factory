@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """
-herald-rev20-2026-11-06.py
+herald-rev21-2026-11-06.py
 Elanel Agent Factory — HERALD (Agent 7: publish + watch)
 Created: 2026-10-22 03:05 PDT  (rev1)
+rev21 2026-11-06 PST — `herald.py states`: the live Etsy state of every listing on record (getListing) is stored as `etsy_state` and
+  `state_checked_at` on the 07 record; 404 = "gone". Hov deactivates and deletes listings in Shop Manager and the record never knew:
+  the listing rules' R7 flagged 19 duplicates that were already handled. Read-only on Etsy.
 rev20 2026-11-06 PST — step 8b, the Etsy listing rules (agents/listing_rules.py, config/factory.yaml): publish validates every listing
   right before create_draft and holds one that breaks a rule, printing the rule; the price is the ladder price by design count; the
   draft carries shop_section_id from the niche -> section map (section ids read from Etsy once, cached in catalog/etsy-sections.json;
@@ -776,6 +779,22 @@ def do_attr_cache():
 
 
 # ---------------------------------------------------------------- stale
+def do_states():
+    """rev21: refresh etsy_state on every record that has a listing_id. One GET per listing; nothing is written to Etsy."""
+    pub_path = QUEUE / "07-published.json"
+    pub = json.loads(pub_path.read_text())
+    recs = [p for p in pub["published"] if p.get("listing_id")]
+    counts = {}
+    with client() as c:
+        for p in recs:
+            r = c.get(f"/listings/{p['listing_id']}")
+            state = r.json().get("state") if r.status_code == 200 else ("gone" if r.status_code == 404 else f"HTTP {r.status_code}")
+            p["etsy_state"] = state; p["state_checked_at"] = datetime.now().isoformat(timespec="seconds")
+            counts[state] = counts.get(state, 0) + 1
+    pub["generated"] = datetime.now().isoformat(timespec="minutes"); pub_path.write_text(json.dumps(pub, indent=2))
+    print(f"{len(recs)} listing(s) checked on Etsy: {counts} -> {pub_path}")
+
+
 def do_stale():
     """Read-only, from the local queue files: no API call and no .env. The state shown is the one recorded at draft time."""
     pp = QUEUE / "07-published.json"
@@ -817,4 +836,4 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "help"
     {"auth": do_auth, "sections": do_sections, "whoami": do_whoami, "test": lambda: do_publish(1), "taxonomy": lambda: do_taxonomy(sys.argv[2:]),
      "publish": lambda: do_publish(None, sys.argv[sys.argv.index("--variant") + 1] if "--variant" in sys.argv else None), "stats": do_stats, "setup-physical": do_setup_physical, "partners": do_partners,
-     "properties": lambda: do_properties(sys.argv[2:]), "ship": lambda: do_ship(sys.argv[2:]), "carriers": do_carriers, "stale": do_stale, "attributes": lambda: do_attributes(sys.argv[2:]), "attr-cache": do_attr_cache}.get(cmd, lambda: print(__doc__))()
+     "properties": lambda: do_properties(sys.argv[2:]), "ship": lambda: do_ship(sys.argv[2:]), "carriers": do_carriers, "stale": do_stale, "states": do_states, "attributes": lambda: do_attributes(sys.argv[2:]), "attr-cache": do_attr_cache}.get(cmd, lambda: print(__doc__))()

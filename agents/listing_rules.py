@@ -156,8 +156,11 @@ class Context:
         p07 = QUEUE / "07-published.json"
         pub = json.loads(p07.read_text()).get("published", []) if p07.exists() else []
         self.on_etsy = {p["variant_id"]: p for p in pub if p.get("variant_id") and p.get("listing_id")}
+        # R7 compares against listings that are live or still drafts. `herald.py states` writes each record's last known Etsy state;
+        # a record never checked counts (Hov deactivates and deletes in Shop Manager, and the record would not know otherwise).
+        self.live = {v: p for v, p in self.on_etsy.items() if p.get("etsy_state") in (None, "active", "draft")}
         self._keys = {}
-        for vid in self.on_etsy:
+        for vid in self.live:
             k = self.dup_key(self.listings.get(vid) or {"variant_id": vid})
             if k: self._keys.setdefault(k, []).append(vid)
 
@@ -243,7 +246,7 @@ class Context:
         if k:
             others = [v for v in self._keys.get(k, []) if v != L.get("variant_id")]
             if others:
-                errs.append("R7 duplicate of listing " + ", ".join(str(self.on_etsy[v]["listing_id"]) for v in others) + f" (same phrase, niche and layout)")
+                errs.append("R7 duplicate of listing " + ", ".join(f"{self.on_etsy[v]['listing_id']} ({self.on_etsy[v].get('etsy_state') or 'state unknown'})" for v in others) + " (same phrase, niche and layout)")
         # 8 section
         if not section_name(L):
             errs.append(f"R8 niche '{L.get('niche')}' has no shop section in config/factory.yaml")
@@ -276,16 +279,16 @@ def main(argv: list[str]):
     variant = argv[argv.index("--variant") + 1] if "--variant" in argv else None
     if variant:
         todo = [ctx.listings[variant]] if variant in ctx.listings else sys.exit(f"{variant}: no listing with copy")
-    elif "--drafted" in argv:
-        todo = [l for v, l in ctx.listings.items() if v in ctx.on_etsy and l.get("title")]
+    elif "--drafted" in argv:                      # what is live or still a draft on Etsy (herald.py states refreshes the states)
+        todo = [l for v, l in ctx.listings.items() if v in ctx.live and l.get("title")]
     else:
         todo = ctx.pending()
     from collections import Counter
     per_rule = Counter(); held = 0
     for L in todo:
         errs = ctx.validate(L)
-        lid = ctx.on_etsy.get(L["variant_id"], {}).get("listing_id")
-        tag = f"etsy {lid}" if lid else "not drafted"
+        rec = ctx.on_etsy.get(L["variant_id"], {}); lid = rec.get("listing_id")
+        tag = f"etsy {lid} {rec.get('etsy_state') or 'state unknown'}" if lid else "not drafted"
         print(f"{L['variant_id']}  [{tag}]  {design_count(L.get('files') or {})} design(s)  ladder {ladder_price(design_count(L.get('files') or {}))}  section {section_name(L)}")
         print(f"    {L.get('title', '')[:120]}")
         for e in errs:
