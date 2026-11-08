@@ -1,4 +1,6 @@
 # CLAUDE.md: Elanel Factory (~/elanel-factory on the GMKtec EVO-X2)
+# rev65, 2026-11-07 23:45 PST. .env offsite copy and both passphrases saved (Hov).
+# rev64, 2026-11-07 23:40 PST. .env: Hov's encrypted copy on the SSD; the offsite copy and the passphrases are still owed.
 # rev63, 2026-11-07 23:00 PST. First real backup on the SSD (factory 3.54 GB, models 89.10 GB, both container images), restore test identical, restic check clean.
 # rev62, 2026-11-07 22:50 PST. Purge applied: 7.52 GB freed, out/ 6.8 -> 3.3 GB; every approved file and listing path still present.
 # rev61, 2026-11-07 22:50 PST. tools/purge.py (dry run: 7.52 GB of rejected renders, ComfyUI copies, leftovers and old tests), not applied.
@@ -455,7 +457,7 @@ From the cloud chat, missing from rev12 (added 2026-11-03):
 - Vehicle names: original car art is fine; model names in titles and tags are the takedown risk. WARDEN flags them and Hov decides.
 
 ## Owed by Hov
-- BACKUP: keep the restic password in a password manager (the only key: without it the backups cannot be opened); decide on an offsite copy and a retention policy; keep `.env` backed up yourself (rule 3)
+- BACKUP: keep the restic password in a password manager (the only key: without it the backups cannot be opened); decide on an offsite copy and a retention policy. `.env`: Hov made a gpg copy (AES-256, symmetric) at `<ssd>/env-backup/elanel-factory-env-2026-11-07.gpg` 2026-11-07 23:36 (652 bytes; Claude checked size and type only); Hov reported 2026-11-07 23:45 that the .gpg is also off the box and both the gpg passphrase and the restic password are in a password manager (not visible to Claude); still owed: a fresh .gpg whenever the Etsy keys change (token renewals don't need one: `herald.py auth` replaces tokens)
 - Bridal reference images in `refs/bride/` (and the other three bridal folders), and a look at the drafted bridal word file when it exists
 - Cut files: typeset's flat designs now carry two cut files each (Hov wanted the cut-file product on). Owed: open one in Cricut Design Space before any is sold. FORGE_CUT_FILES stays off (it brings back the flat look that went 3 of 16)
 - Photos of the shirt blanks for mock-ups (`catalog/blanks/`, see OPEN 4), best-selling colors first
