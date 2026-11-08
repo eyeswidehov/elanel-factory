@@ -29,3 +29,30 @@ listing_rules:                      # step 8b, decided by Hov 2026-11-06 (CLAUDE
 
 etsy:                               # rev1b 2026-11-07 (FOREMAN rev16)
   editor_url: null                  # Shop Manager edit-page link with {listing_id} in place of the number, copied from a real editor page (never guessed); null = public listing URL
+
+backup:                             # rev1c 2026-11-07 (tools/backup.py): restic to the external SSD; see CLAUDE.md BACKUP
+  label: ElanelBackups              # the SSD's filesystem label (Samsung T7 1 TB, ext4)
+  mountpoint: /run/media/ewhov/ElanelBackups
+  repository: /run/media/ewhov/ElanelBackups/restic-elanel-factory
+  password_file: ~/.config/restic/elanel-factory.pass   # made by Hov, mode 600; the script never opens it; keep a copy in a password manager
+  models_every_days: 7
+  sets:
+    factory:
+      paths: [~/elanel-factory, ~/.config/systemd/user, ~/.claude/projects/-home-ewhov-elanel-factory/memory]
+      exclude: [~/elanel-factory/.env, ~/elanel-factory/.venv, "__pycache__"]
+    models:
+      paths: [~/models, ~/comfy-models]   # ~/comfy-outputs left out: ComfyUI's copies, cleared by tools/purge.py
+      exclude: []
+  images: [docker.io/kyuz0/amd-strix-halo-comfyui:latest, docker.io/kyuz0/amd-strix-halo-toolboxes:vulkan-radv]
+
+purge:                              # rev1d 2026-11-07 (tools/purge.py, dry run unless --apply; deleting needs Hov's OK)
+  statuses: [hov_rejected, superseded]   # designs whose full render and files go; a 512 px thumbnail stays on the card
+  comfy_outputs: ~/comfy-outputs    # ComfyUI's own copies; nothing in the factory reads them
+  comfy_keep_hours: 24
+  folders:                          # under out/: old tests and the pre-remake rollback copy
+    - files-backup-2026-11-06-122849-pre-remake
+    - svg-test
+    - layout-sample
+    - compare
+    - art-first-pass-2026-11-06
+    - halftone-test.png

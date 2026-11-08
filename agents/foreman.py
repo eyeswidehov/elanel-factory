@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """
-foreman-rev16-2026-11-07.py
+foreman-rev17-2026-11-07.py
 Elanel Agent Factory — FOREMAN (the supervisor)
 Created: 2026-10-24 05:10 PDT  (rev1)
+rev17 2026-11-07 PST — `tools/backup.py run --auto` (restic to the ElanelBackups SSD) at the end of every cycle, from `finally`, not after a
+  signal or in a dry run; Needs you when it did not run, failed, or the last good backup is over 2 days old. `tools/patch_foreman_backup.py`.
 rev16 2026-11-07 PST — the report lists every listing still in draft on Etsy (title, id, link) with the AI-generator answer to set before
   publishing; "drafts on Etsy" counts only those; `foreman.py drafts` prints the list. `tools/patch_foreman_drafts.py`.
 rev15 2026-11-07 PST — `mockup pair` (front + back crewneck mock-ups for streetwear pairs) runs after `mockup card`.
@@ -382,6 +384,31 @@ def drafts_checklist() -> list[str]:
     return L
 
 
+def backup_lines() -> list[str]:
+    """rev17: Needs-you lines from out/status/backup.json (tools/backup.py)."""
+    p = OUT / "status" / "backup.json"
+    if not p.exists():
+        return ["- **No backup has ever run.** `python3 tools/backup.py run --set all` once by hand (see CLAUDE.md BACKUP)"]
+    st = json.loads(p.read_text())
+    L, la, fac = [], st.get("last_attempt") or {}, st.get("factory") or {}
+    if la and not la.get("ok"):
+        L.append(f"- **Backup did not run or failed** ({la.get('when', '?')[:16]}): {la.get('why', '')}. `python3 tools/backup.py status`")
+    if fac.get("ok") and fac.get("when"):
+        age = (datetime.now() - datetime.fromisoformat(fac["when"])).total_seconds() / 86400
+        if age > 2:
+            L.append(f"- **Last good backup is {age:.0f} days old** ({fac['when'][:16]}). Plug in the ElanelBackups SSD")
+    elif not fac.get("ok"):
+        L.append("- **No good factory backup on record.** `python3 tools/backup.py status`")
+    return L
+
+
+def backup_footer() -> str:
+    p = OUT / "status" / "backup.json"
+    fac = (json.loads(p.read_text()).get("factory") or {}) if p.exists() else {}
+    return (f"- last good factory backup: {fac['when'][:16]}, snapshot {str(fac.get('snapshot'))[:8]}, {fac.get('bytes_total', 0) / 1e9:.1f} GB"
+            if fac.get("ok") else "- last good factory backup: none")
+
+
 def scout_due() -> tuple[bool, str]:
     st = json.loads(STATE.read_text()) if STATE.exists() else {}
     last = st.get("last_scout", 0)
@@ -502,6 +529,11 @@ def cmd_run(args):
         interrupted = f"{type(e).__name__}: {str(e)[:200]}"
         log(f"\n  !! cycle crashed: {interrupted}")
     finally:
+        if not cy.dry and not (interrupted and interrupted in ("SIGTERM", "SIGINT")):   # rev17: back up, unless asked to stop
+            try:
+                cy.agent("backup", "run", "--auto", where=ROOT / "tools", summary_tail=2)
+            except Exception as e:
+                log(f"  !! backup step crashed: {e}")
         LOCK.unlink(missing_ok=True)
         try:
             after = pending_counts()
@@ -558,6 +590,7 @@ def _report(self, before, after, args, interrupted=None):
     new = sum(1 for d in drafts_waiting() if d["published_at"] >= f"{self.started:%Y-%m-%dT%H:%M:%S}")   # rev16: by creation time
     if new:                                                                      # rev12
         L.append(f"- **{new} new draft(s) this cycle**: set \"How is this digital content created?\" = With an AI generator in the Etsy editor before publishing (the API has no field for it)")
+    L.extend(backup_lines())                                                    # rev17
     L.append("")
     if after["drafts_on_etsy"]:                                                  # rev16: the checklist itself
         L.append("## Drafts to publish")
@@ -582,9 +615,10 @@ def _report(self, before, after, args, interrupted=None):
             ("designs_approved_no_files", "approved designs without files"), ("listings_ready", "listings ready to draft")]
     for k, label in keys:
         L.append(f"- {label}: {before[k]} → {after[k]}")
+    L.append(backup_footer())                                                    # rev17
     text = "\n".join(L)
     p = REPORTS / f"foreman-{self.started:%Y-%m-%d-%H%M}.md"
-    p.write_text(text + f"\n\n_generated {datetime.now():%Y-%m-%d %H:%M} PDT by FOREMAN rev16_\n")
+    p.write_text(text + f"\n\n_generated {datetime.now():%Y-%m-%d %H:%M} PDT by FOREMAN rev17_\n")
     (REPORTS / "latest.md").write_text(p.read_text())
     self.log("\n" + text)
     self.log(f"\nreport: {p}")
