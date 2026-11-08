@@ -26,3 +26,6 @@ listing_rules:                      # step 8b, decided by Hov 2026-11-06 (CLAUDE
     streetwear: Streetwear          # created on Etsy 2026-11-07 (Hov: "Yes, do both"), shop_section_id 61328266
   bundle_section: Bundles           # any listing with more than one design
   no_promises: ["best seller", "bestseller", "best-seller", "customers love", "discount code", "coupon", "free shipping", "ships fast", "fast delivery", "same day"]
+
+etsy:                               # rev1b 2026-11-07 (FOREMAN rev16)
+  editor_url: null                  # Shop Manager edit-page link with {listing_id} in place of the number, copied from a real editor page (never guessed); null = public listing URL

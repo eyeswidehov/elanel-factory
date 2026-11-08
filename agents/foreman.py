@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """
-foreman-rev15-2026-11-07.py
+foreman-rev16-2026-11-07.py
 Elanel Agent Factory — FOREMAN (the supervisor)
 Created: 2026-10-24 05:10 PDT  (rev1)
+rev16 2026-11-07 PST — the report lists every listing still in draft on Etsy (title, id, link) with the AI-generator answer to set before
+  publishing; "drafts on Etsy" counts only those; `foreman.py drafts` prints the list. `tools/patch_foreman_drafts.py`.
 rev15 2026-11-07 PST — `mockup pair` (front + back crewneck mock-ups for streetwear pairs) runs after `mockup card`.
 rev14 2026-11-06 PST — `mockup card` (agents/mockup.py, the preview card = listing photo 1) runs after STUDIO and typeset, before SCRIBE.
 rev13 2026-11-06 PST — `herald.py states` runs before `herald.py publish`: the listing rules' duplicate check reads each listing's live Etsy
@@ -89,6 +91,7 @@ from datetime import datetime
 from pathlib import Path
 
 import httpx
+import yaml                           # rev16: config/factory.yaml etsy.editor_url
 
 import darkcheck                      # agents/darkcheck.py (rev10)
 import listing_rules                  # agents/listing_rules.py (rev12)
@@ -340,9 +343,43 @@ def pending_counts():
         "rules_held": listing_rules.held_count(),                                                                  # rev12
         "listings_ready": sum(1 for l in listings if l.get("status") == "ready" and l.get("variant_id")),
         "listings_parked": sum(1 for l in listings if l.get("status") == "needs_copy"),
-        "drafts_on_etsy": sum(1 for p in published if p.get("complete")),
+        "drafts_on_etsy": len(drafts_waiting()),                                  # rev16: still in draft on Etsy, not every record
         "lens_fail": sum(1 for v in variants if v.get("status") == "pending_lens" and "fail" in (v.get("lens") or {}).get("gates", {}).values()),
     }
+
+
+def drafts_waiting() -> list[dict]:
+    """rev16: listings still in draft on Etsy, newest first. The state is the last `herald.py states` read (FOREMAN runs it before
+    `herald publish`); a record never read since HERALD created it counts as a draft. Etsy's API cannot set the AI-generator answer,
+    so each of these needs it set by hand before Hov publishes."""
+    published = rj("07-published.json", {"published": []})["published"]
+    titles = {l.get("variant_id"): l.get("title") for l in rj("05-listings.json", {"listings": []})["listings"]}
+    try:
+        pattern = (yaml.safe_load(listing_rules.CONFIG.read_text()).get("etsy") or {}).get("editor_url")
+    except Exception:
+        pattern = None
+    out = []
+    for p in published:
+        st = p.get("etsy_state") or (p.get("state") if p.get("etsy_state") is None else None)
+        if not p.get("complete") or st != "draft" or not p.get("listing_id"):
+            continue
+        link = pattern.format(listing_id=p["listing_id"]) if pattern else p.get("url")
+        out.append({"listing_id": p["listing_id"], "title": titles.get(p.get("variant_id")) or p.get("variant_id"), "link": link,
+                    "published_at": p.get("published_at") or "", "checked": p.get("state_checked_at")})
+    return sorted(out, key=lambda d: d["published_at"], reverse=True)
+
+
+def drafts_checklist() -> list[str]:
+    """rev16: the report's checklist lines (also `foreman.py drafts`)."""
+    ds = drafts_waiting()
+    if not ds:
+        return []
+    checked = max((d["checked"] or "" for d in ds), default="") or "never"
+    L = [f"In each draft, set **How is this digital content created? = With an AI generator**, then publish. "
+         f"Etsy's API has no field for it. Etsy state last read: {checked[:16]}."]
+    for d in ds:
+        L.append(f"- [ ] {d['title']} (listing {d['listing_id']}, drafted {d['published_at'][:16]}): {d['link']}")
+    return L
 
 
 def scout_due() -> tuple[bool, str]:
@@ -505,7 +542,7 @@ def _report(self, before, after, args, interrupted=None):
         L.append(f"- **RENDER ALARM:** {a}")
     L.append(f"- **{after['concepts_pending']} concepts** to approve on BENCH ({after['concepts_flagged_pending']} carry a TM flag)")
     L.append(f"- **{after['designs_pending']} designs** to judge ({after['lens_fail']} failed a LENS gate; those sort last)")
-    L.append(f"- **{after['drafts_on_etsy']} drafts** on Etsy (Shop Manager → Drafts); nothing was activated")
+    L.append(f"- **{after['drafts_on_etsy']} drafts** on Etsy wait for you: set the AI answer, then publish (list under Drafts to publish); nothing was activated")
     if after["briefs_unrendered"]:
         L.append(f"- {after['briefs_unrendered']} styled brief(s) still waiting to render (cap {getattr(args, 'render_limit', RENDER_LIMIT)} concepts per night)")
     if self.forced_stops:                                                        # rev8
@@ -518,9 +555,14 @@ def _report(self, before, after, args, interrupted=None):
         L.append(f"- {after['listings_parked']} listings parked (needs_copy): SCRIBE could not write honest copy; see out/scribe log")
     if after.get("rules_held"):                                                  # rev12
         L.append(f"- **{after['rules_held']} ready listing(s) held from Etsy by the listing rules** (title, price, section, duplicate, claims): `python3 agents/listing_rules.py` names each rule; fix the copy (scribe.py --redo --variant) or the config")
-    if after["drafts_on_etsy"] > before["drafts_on_etsy"]:                       # rev12
-        L.append(f"- **{after['drafts_on_etsy'] - before['drafts_on_etsy']} new draft(s): set \"How is this digital content created?\" = With an AI generator in the Etsy editor before publishing** (the API has no field for it)")
+    new = sum(1 for d in drafts_waiting() if d["published_at"] >= f"{self.started:%Y-%m-%dT%H:%M:%S}")   # rev16: by creation time
+    if new:                                                                      # rev12
+        L.append(f"- **{new} new draft(s) this cycle**: set \"How is this digital content created?\" = With an AI generator in the Etsy editor before publishing (the API has no field for it)")
     L.append("")
+    if after["drafts_on_etsy"]:                                                  # rev16: the checklist itself
+        L.append("## Drafts to publish")
+        L.extend(drafts_checklist())
+        L.append("")
     L.append("## This cycle")
     for name, status, secs, tail in self.steps:
         mark = {"ok": "✓", "PARTIAL": "!", "FAILED": "✗", "skipped": "–", "dry": "·"}.get(status, "?")
@@ -542,7 +584,7 @@ def _report(self, before, after, args, interrupted=None):
         L.append(f"- {label}: {before[k]} → {after[k]}")
     text = "\n".join(L)
     p = REPORTS / f"foreman-{self.started:%Y-%m-%d-%H%M}.md"
-    p.write_text(text + f"\n\n_generated {datetime.now():%Y-%m-%d %H:%M} PDT by FOREMAN rev11_\n")
+    p.write_text(text + f"\n\n_generated {datetime.now():%Y-%m-%d %H:%M} PDT by FOREMAN rev16_\n")
     (REPORTS / "latest.md").write_text(p.read_text())
     self.log("\n" + text)
     self.log(f"\nreport: {p}")
@@ -560,6 +602,7 @@ def main():
     r.add_argument("--no-publish", action="store_true"); r.add_argument("--dry-run", action="store_true")
     r.add_argument("--typeset", type=int, default=TYPESET_PER_NIGHT, help=f"typeset designs made per cycle (default {TYPESET_PER_NIGHT}; 0 = none)")   # rev7
     sub.add_parser("status")
+    sub.add_parser("drafts", help="rev16: listings still in draft on Etsy, with the AI answer to set before publishing")
     k = sub.add_parser("render-check", help="rev6: render times and model loads for a past window, from ComfyUI's journal")
     k.add_argument("--since", required=True, help='"YYYY-MM-DD HH:MM"'); k.add_argument("--until", default=None, help='"YYYY-MM-DD HH:MM" (default now)')
     args = ap.parse_args()
@@ -567,6 +610,8 @@ def main():
     if args.cmd == "render-check":
         rc = render_check(datetime.fromisoformat(args.since), datetime.fromisoformat(args.until) if args.until else datetime.now())
         print(json.dumps(rc, indent=1)); sys.exit(1 if rc["alarms"] else 0)
+    if args.cmd == "drafts":                                                     # rev16
+        L = drafts_checklist(); print("\n".join(L) if L else "no listing is in draft on Etsy (as of the last herald.py states)"); return
     cmd_status() if args.cmd == "status" else cmd_run(args)
 
 
