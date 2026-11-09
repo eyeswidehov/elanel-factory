@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-typeset-rev4-2026-11-07.py
+typeset-rev4e-2026-11-09.py
 Elanel Agent Factory — TYPESET (layout designs: words set in real fonts by code, icons from the icon library)
 Created: 2026-11-06 06:20 PST  (rev1 — a batch tool)
+rev4c 2026-11-08 PST — `sets`: a framed design + its 5 illustrations as separate transparent PNGs, one zip, files.bundle kind set (`tools/patch_frame_sets.py`).
 rev4b 2026-11-07 PST — streetwear refs 17 and 18: chrome lettering (`fill: chrome`, `outline`, `skew`), the `ellipse` step, color sets
   chrome_light / chrome_dark, art style `chrome`, pools [title|wordmark|tagline|subject: lane] and a layout's `main_from`.
 rev4 2026-11-07 PST — streetwear (Hov's refs 10, 12, 17, 18): a POOLS word file ([statement|subline|micro: lane]) is composed by code with
@@ -47,6 +48,7 @@ Deps (venv): fonttools, uharfbuzz (letter widths, kerning, outlines), vtracer, r
 
 import argparse
 import ast
+import pngdpi                         # agents/pngdpi.py (rev4d: every print PNG carries 300 DPI)
 import io
 import json
 import math
@@ -1181,7 +1183,7 @@ def cmd_icons(args):
     if missing and subprocess.run(["pgrep", "-x", "llama-server"], capture_output=True).returncode == 0:   # by process name: a -f match also hits any shell whose command mentions it
         sys.exit("llama-server is still running: the image model does not fit in memory beside it. Stop it: systemctl --user stop llama-server "
                  "(if the process is still there afterwards: pkill -9 -f 'llama-server -m')")
-    ok = bad = 0
+    ok = bad = row = 0                                                       # rev4e: row = failures in a row; 3 end the run
     w = h = ICON_PX
     for kind, palette, name in missing:
         dest = lib_file(kind, palette, name); dest.parent.mkdir(parents=True, exist_ok=True)
@@ -1196,7 +1198,10 @@ def cmd_icons(args):
                 outputs, secs = forge.wait_for(forge.submit(g, f"icon-{uuid.uuid4()}"), 420, lambda *a: None)   # 25 s each, about 3 min with a model load; 1800 hid a dead ComfyUI for half an hour
                 forge.fetch_images(outputs, dest.parent, slug(name))
             except Exception as e:
-                log(f"  {name}: FAILED {type(e).__name__}: {str(e)[:160]}"); continue
+                log(f"  {name}: FAILED {type(e).__name__}: {str(e)[:160]}"); row += 1
+                if row >= forge.RENDER_FAIL_STOP: break
+                continue
+            row = 0
             _icons.clear(); _art.clear()
             if (art(name, palette) if kind == "art" else icon(name, PALETTES["gingerbread"])):
                 ok += 1; log(f"  {name}: ok {secs:.0f}s"); break
@@ -1204,6 +1209,8 @@ def cmd_icons(args):
         else:
             bad += 1
             dest.rename(dest.with_suffix(".rejected.png")) if dest.exists() else None
+        if row >= forge.RENDER_FAIL_STOP:
+            bad += 1; log(f"  STOPPED: {row} renders failed in a row; is ComfyUI stuck? The rest wait for the next run."); break
     log(f"done: {ok} rendered, {bad} failed -> {ICON_DIR}")
 
 
@@ -1224,7 +1231,7 @@ def build_extras(d, day, stem, resvg_py):
     out = {}
     for name, kw, px in jobs:
         svg = assemble(d, **kw); (day / f"{stem}-{name}.svg").write_text(svg)
-        png = resvg_py.svg_to_bytes(svg_string=svg, width=px, skip_system_fonts=True); (day / f"{stem}-{name}.png").write_bytes(png)
+        png = resvg_py.svg_to_bytes(svg_string=svg, width=px, skip_system_fonts=True); (day / f"{stem}-{name}.png").write_bytes(pngdpi.stamp(png))
         out[name] = Image.open(io.BytesIO(png)).convert("RGBA")
     return out
 
@@ -1264,7 +1271,7 @@ def cmd_build(args):
             svg = assemble(d)
             (day / f"{stem}.svg").write_text(svg)
             png = resvg_py.svg_to_bytes(svg_string=svg, width=W, skip_system_fonts=True)
-            (day / f"{stem}.png").write_bytes(png)
+            (day / f"{stem}.png").write_bytes(pngdpi.stamp(png))
             im = Image.open(io.BytesIO(png)).convert("RGBA")
             extra = build_extras(d, day, stem, resvg_py) if (d.get("palette_dark") or LAYOUTS[d["template"]].get("chest_steps")) else {}   # rev4
             if extra:
@@ -1602,6 +1609,67 @@ def cmd_bundle(args):
     log(f"done: {ok} ready, 0 failed, {held} held, {same} already bundled -> BENCH /designs")
 
 
+def cmd_sets(args):
+    """rev4c: a framed design as a real set: the design plus its 5 placed illustrations as separate transparent PNGs in one zip (files.bundle, kind set)."""
+    import glob, zipfile, studio
+    from PIL import Image
+    from queuefile import DesignsWriter, write_json_atomic
+    log = logger()
+    out = ROOT / "out"; q = ROOT / "queue"
+    specs = {}
+    for fp in glob.glob(str(out / "typeset" / "*" / "specs.json")):
+        s = json.loads(Path(fp).read_text()); s = s if isinstance(s, list) else next((x for x in s.values() if isinstance(x, list)), [])
+        specs.update({x["variant_id"]: x for x in s if isinstance(x, dict) and x.get("variant_id")})
+    designs = json.loads((q / "03-designs.json").read_text())["designs"]
+    w = DesignsWriter(q / "03-designs.json"); made = {}
+    for c in designs:
+        for v in c["variants"]:
+            if v.get("status") != "approved" or (v.get("typeset") or {}).get("template") != "frame" or not v.get("files"): continue
+            if args.variant and v["variant_id"] not in args.variant: continue
+            if (v["files"].get("bundle") or {}).get("kind") == "set" and not args.redo: continue
+            d = specs.get(v["variant_id"])
+            if not d: log(f"  {v['variant_id']}: no spec found; skipped"); continue
+            names = [d["side_icon"], d["small_icons"][0], d["hero_icon"], d["small_icons"][1], d["small_icons"][2]]
+            base = out / Path(v["files"]["print_png"]).parent; ill = base / "illustrations"; pngs = []; sizes = []; prev = []; bad = []
+            for i, n in enumerate(names, start=1):
+                src = ART_DIR / art_key(d) / f"{slug(n)}.png"
+                if not src.exists(): bad.append(n); continue
+                rgba = studio.trim(studio.remove_background(Image.open(src), tol=40), pad=6)
+                sizes.append(rgba.size); pngs.append((f"{i:02d}-{slug(n)}.png", rgba))
+            if bad or len(pngs) != 5:
+                log(f"  {v['variant_id']}: illustrations missing: {bad}; skipped"); continue
+            zname = f"{slug(v.get('text') or 'framed-design')}-5-illustrations.zip"
+            mw, mh = max(s[0] for s in sizes), max(s[1] for s in sizes)
+            log(f"  {v['variant_id']}  {v.get('text')}: 5 illustrations, up to {mw} x {mh} px -> {zname}")
+            if args.dry_run: continue
+            ill.mkdir(exist_ok=True)
+            for name, rgba in pngs:
+                rgba.save(ill / name, dpi=(300, 300))
+                white = Image.new("RGB", (2000, 2000), "white"); im = rgba.copy()
+                k = min(1700 / im.width, 1700 / im.height); im = im.resize((int(im.width * k), int(im.height * k)), Image.LANCZOS)
+                white.paste(im, ((2000 - im.width) // 2, (2000 - im.height) // 2), im); pj = ill / (Path(name).stem + "-preview.jpg"); white.save(pj, quality=90)
+                prev.append(str(pj.relative_to(out)))
+            z = base / zname
+            with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
+                for name, _ in pngs: zf.write(ill / name, name)
+            with Image.open(out / v["files"]["print_png"]) as im: W, H = im.size
+            lines = ["ZIP file with the framed design: SVG vector file (for printing and resizing, not a cut file) and a copy of the PNG",
+                     f"PNG of the framed design, transparent background, {W} x {H} px (about {W / 300:.1f} x {H / 300:.1f} in at 300 DPI)",
+                     f"ZIP file with its 5 illustrations as separate PNGs with transparent backgrounds, up to {mw} x {mh} px (about {mw / 300:.1f} x {mh / 300:.1f} in at 300 DPI)"]
+            files = dict(v["files"])
+            files["bundle"] = {"kind": "set", "count": 6, "members": [], "zips": [str(z.relative_to(out))], "lines": lines, "svg": True, "cut": False,
+                               "formats": ["SVG vector print file", "PNG transparent background, 300 DPI print size"], "previews": prev}
+            w.patch(c["concept_id"], v["variant_id"], files=files); made[v["variant_id"]] = files
+    if args.dry_run or not made:
+        log(f"done — {len(made)} set(s) recorded" + (" (dry run)" if args.dry_run else "")); return
+    st = w.flush()
+    fp = q / "04-files.json"; rec = json.loads(fp.read_text())
+    for r in rec["files"]:
+        if r.get("variant_id") in made: r["bundle"] = made[r["variant_id"]]["bundle"]
+    write_json_atomic(fp, rec)
+    log(f"done — {len(made)} set(s), {st.get('patched', 0)} card record(s) patched")
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1613,13 +1681,14 @@ def main():
     for name in ("icons", "build", "cut"):
         sub.add_parser(name).add_argument("--batch", default="", help="this batch folder under out/typeset (default: the newest)")   # rev3c
     q = sub.add_parser("queue"); q.add_argument("--batch", default="", help="this batch folder under out/typeset (default: the newest)"); q.add_argument("--all", action="store_true", help="every batch, not only the newest"); q.add_argument("--dry-run", action="store_true")
+    st_ = sub.add_parser("sets"); st_.add_argument("--variant", nargs="*", default=[]); st_.add_argument("--redo", action="store_true"); st_.add_argument("--dry-run", action="store_true")   # rev4c
     u = sub.add_parser("bundle"); u.add_argument("--niche", default="christmas"); u.add_argument("--theme", default="", help="only this group (a theme, or all)")
     u.add_argument("--min", type=int, default=4, help="approved designs a theme needs for a bundle"); u.add_argument("--min-all", type=int, default=8, help="approved flat designs the niche needs for its whole bundle")
     u.add_argument("--grow", type=int, default=5, help="new designs a group needs before it gets another bundle"); u.add_argument("--dry-run", action="store_true")
     c = sub.add_parser("check"); c.add_argument("--niche", default="christmas")
     args = ap.parse_args()
     global _batch; _batch = getattr(args, "batch", "") or ""             # rev3c
-    {"brief": cmd_brief, "icons": cmd_icons, "build": cmd_build, "check": cmd_check, "cut": cmd_cut, "queue": cmd_queue, "bundle": cmd_bundle}[args.cmd](args)
+    {"brief": cmd_brief, "icons": cmd_icons, "build": cmd_build, "check": cmd_check, "cut": cmd_cut, "queue": cmd_queue, "bundle": cmd_bundle, "sets": cmd_sets}[args.cmd](args)
 
 
 if __name__ == "__main__":

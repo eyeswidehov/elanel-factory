@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-forge-rev21-2026-11-06.py
+forge-rev22-2026-11-09.py
+rev22 2026-11-09 PST — 3 renders failing in a row end the render: a dead ComfyUI no longer costs 900 s an image (pipeline audit High 3).
 Elanel Agent Factory — FORGE (Agent 3: design)
 Created: 2026-10-22 23:25 PDT  (rev1)
 rev21 2026-11-06 PST — a design made by TYPESET is never a FORGE fix: marking one Fix in BENCH leaves it for typeset (FOREMAN lists it).
@@ -949,6 +950,9 @@ def render_fixes(designs, w: DesignsWriter, briefs, fix_briefs, args, log) -> in
     return n
 
 
+RENDER_FAIL_STOP = 3                                                          # rev22
+
+
 def cmd_render(args):
     log = logger("render")
     if llama_up():
@@ -999,7 +1003,7 @@ def cmd_render(args):
     if not todo:
         log("nothing to render (run forge.py brief first; --reseed re-rolls existing briefs)"); return
 
-    ok = fail = 0
+    ok = fail = row = 0                                                       # rev22: row = failures in a row
     for b, missing in todo:
         meta = {"keyword": b["keyword"], "niche": b.get("niche", "default"), "digital": b.get("digital", True),
                 "concept_summary": b.get("concept_summary", "")}                   # creates the concept in the file if new; refreshes the summary
@@ -1011,13 +1015,17 @@ def cmd_render(args):
                     out = render_variant(b, v, log, args.timeout)
                     out["brief_at"] = b.get("briefed_at")
                     log(f"    OK {out['render_seconds']}s -> {out['file']}")
-                    w.append(b["concept_id"], out, meta=meta); ok += 1
+                    w.append(b["concept_id"], out, meta=meta); ok += 1; row = 0
                 except Exception as e:
-                    log(f"    FAILED {type(e).__name__}: {str(e)[:300]}"); fail += 1
+                    log(f"    FAILED {type(e).__name__}: {str(e)[:300]}"); fail += 1; row += 1
                     w.append(b["concept_id"], {"variant_id": f"{b['concept_id']}-{v['name']}-fail-{int(time.time())}", "name": v["name"],
                                                "style": v["style"], "style_id": v.get("style_id", ""), "prompt": v["prompt"], "brief_at": b.get("briefed_at"),
                                                "status": "render_failed", "error": str(e)[:300]}, meta=meta)
                 w.flush()                                                           # rev10: merge into a fresh read after every render
+                if row >= RENDER_FAIL_STOP: break
+            if row >= RENDER_FAIL_STOP: break
+        if row >= RENDER_FAIL_STOP:
+            log(f"  STOPPED: {row} renders failed in a row; is ComfyUI stuck? The rest wait for the next run."); break
     log(f"done: {ok} rendered, {fail} failed -> {dp}   (open BENCH /designs)")
     log("next: systemctl --user start llama-server   (text window back)")
 

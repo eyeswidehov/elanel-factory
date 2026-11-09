@@ -4,10 +4,12 @@
 factory: elanel-etsy
 
 listing_rules:                      # step 8b, decided by Hov 2026-11-06 (CLAUDE.md "ETSY LISTING RULES")
-  credit: "Designed by Hov at EwDsgnCo with the assistance of AI tools."   # the one designer credit, last line of every description
+  credit: "Designed by EwDsgnCo with the assistance of AI tools."   # the one designer credit, last line of every description (Hov 2026-11-09: "just go with EwDsgnCo for all")
   title:
-    max_words: 15
-    max_commas: 1
+    max_chars: 140                  # Etsy's limit
+    max_words: 26                   # Hov 2026-11-09: long-tail chains; was 15 (the 11-06 patch)
+    max_commas: 6                   # Hov 2026-11-09: the one-comma rule "is ridiculous"
+    max_word_uses: 3                # Claude's default: a chain can repeat Christmas, not stuff it
     filler: ["digital download", "instant download"]
     cut_words: ["cut file", "cut files", "cricut", "silhouette", "dxf"]  # allowed in a title only when EVERY design in the listing has a cut file
   price_ladder_usd:                 # by the number of designs in the listing; a count no range covers = the draft is held ("Needs you")
@@ -28,7 +30,7 @@ listing_rules:                      # step 8b, decided by Hov 2026-11-06 (CLAUDE
   no_promises: ["best seller", "bestseller", "best-seller", "customers love", "discount code", "coupon", "free shipping", "ships fast", "fast delivery", "same day"]
 
 etsy:                               # rev1b 2026-11-07 (FOREMAN rev16)
-  editor_url: null                  # Shop Manager edit-page link with {listing_id} in place of the number, copied from a real editor page (never guessed); null = public listing URL
+  editor_url: https://www.etsy.com/your/shops/me/listing-editor/edit/{listing_id}   # from Hov's real editor link for 4611842456, 2026-11-07 23:45
 
 backup:                             # rev1c 2026-11-07 (tools/backup.py): restic to the external SSD; see CLAUDE.md BACKUP
   label: ElanelBackups              # the SSD's filesystem label (Samsung T7 1 TB, ext4)
@@ -56,3 +58,58 @@ purge:                              # rev1d 2026-11-07 (tools/purge.py, dry run 
     - compare
     - art-first-pass-2026-11-06
     - halftone-test.png
+
+mockups:                            # rev1g 2026-11-08 (agents/mockdeck.py): how a design's mock-up colors are chosen; edit freely. Weights and lists are Claude's first draft
+  watermark_opacity: 0.85           # how solid the protective band is across bare-design listing photos (1.0 = solid)
+  min_contrast: 2.0                 # the weakest ink against the shirt, as a WCAG contrast ratio; calibrated on the combinations Hov approved (mockdeck.py check)
+  max_fail_share: {picture: 0.25}   # a shaded picture: total share of its ink allowed under min_contrast
+  main_ink_share: 0.07              # inks at least this big count as the "weakest ink" for the score
+  on_shirt_share: 0.02              # a smaller typeset ink also has to read when it sits right on the shirt (a word), not inside another shape
+  on_shirt_exposed: 0.60            # share of that ink lying within a few px of bare shirt (calibrated: faded words 0.64-0.99, highlights inside icons 0.31-0.56)
+  outline_free_max: 0.25            # an ink with under this share near bare shirt and clear of other inks is an icon outline, not a word (measured: outlines 0.00-0.08, words 0.55+)
+  on_shirt_min_contrast: 2.6        # such a word needs more than min_contrast: brown on black measured about 2.0 and still vanished in the samples
+  dark_shirt_lum: 0.12              # a shirt darker than this (relative luminance) also needs...
+  dark_shirt_min_contrast: 3.0      # ...every ink of main_ink_share or more at this contrast
+  big_ink_fail: 0.15                # a typeset ink this big fails under min_contrast wherever it sits
+  weights: {contrast: 50, niche: 30, variety: 20}  # the score out of 100
+  contrast_full: 7.0                # contrast at which the contrast part of the score is full
+  decks:                            # which photos a listing gets, in order (scene names in catalog/blanks/mock_scenes.yaml); "pose" and "model" deal in turn from the lists below
+    single: [tee-folded, tee-flat-front, pose, tee-folded, model, model]
+    pair: [cutouts, tee-flat-back, back-model, back-model]
+  pose: [crew-a, crew-b]
+  model: [live-white2, live-natural, live-navy, model-black-front, model-sand-front, hanger-black]
+  back-model: [model-black-back, model-sand-back, live-white-back]
+  colors:                           # first-choice shirt colors per niche; any other color can still be used, it just scores lower. Every niche carries Black, White and Sand (crewneck) / Ivory, the 1717 cream (T-shirt): Hov 2026-11-09
+    default: {tee: [White, Ivory, Black, Pepper, Khaki, Navy, BlueJean, Moss], crew: [White, Black, Sand, "Ivory/Natural", Dark gray, Indigo]}
+    christmas: {tee: [Red, Crimson, BlueSpruce, Moss, Ivory, White, Pepper, Khaki, Black], crew: [Cardinal Scarlet, Forest Green, "Ivory/Natural", Sand, Black, Red, Dark gray, White]}
+    western: {tee: [Terracotta, Yam, Khaki, Ivory, Pepper, Espresso, Seafoam, Denim, Black, White], crew: [Sand, Cream, Dark Chocolate, "Ivory/Natural", Teal, Warm Gray, Black, White]}
+    streetwear: {tee: [Black, Pepper, White, Ivory, Khaki, Espresso], crew: [Black, Sand, Heavy Metal, Dark Chocolate, "Ivory/Natural", White]}
+    bachelorette: {tee: [Blossom, White, Ivory, Chambray, Watermelon, Violet, Black], crew: ["Ivory/Natural", White, Light Pink, Lilac, "Peaches N' Cream", Black, Sand]}
+    bride: {tee: [Blossom, White, Ivory, Chambray, Watermelon, Violet, Black], crew: ["Ivory/Natural", White, Light Pink, Lilac, "Peaches N' Cream", Black, Sand]}
+    bridal-party: {tee: [Blossom, White, Ivory, Chambray, Watermelon, Violet, Black], crew: ["Ivory/Natural", White, Light Pink, Lilac, "Peaches N' Cream", Black, Sand]}
+    wedding: {tee: [White, Ivory, Chambray, Blossom, BlueSpruce, Khaki, Black], crew: ["Ivory/Natural", White, Sand, Light Pink, Lilac, Black]}
+
+scout:
+  enabled: false                    # Hov 2026-11-09: held until Etsy answers in writing about the API terms (analytics clause). True lets SCOUT run again; a seed-file change then triggers a real run.
+
+nightly:                            # switches for the nightly cycle; read when each step is reached
+  picture_line: false               # FORGE brief and render, STUDIO files. Off: Hov scrapped render-and-judge 2026-11-06; the 63 approved picture designs without files stay as they are
+  auto_draft: false                 # HERALD creating new Etsy drafts in the cycle. Off until Hov says; by hand: herald.py publish --max N
+  max_new_drafts_per_night: 5       # used when auto_draft is on (Claude's default)
+  step_limit_minutes:               # how long one step may run before it is stopped and the night goes on (Claude's defaults, a few times the longest run seen)
+    default: 60
+    forge render: 240
+    forge brief: 60
+    typeset icons: 90
+    typeset brief: 30
+    studio files: 120
+    scribe: 120
+    mockdeck deck: 90
+    printdeck deck: 45
+    herald publish: 90
+    herald states: 20
+    backup run: 60
+
+alerts:                             # short status alerts to Hov's phone (Hov 2026-11-09: "Phone alert"); agents/notify.py
+  enabled: true
+  server: https://ntfy.sh           # public server, no login: alerts carry counts and step names only. The channel name is in ~/.config/elanel-factory/ntfy-topic

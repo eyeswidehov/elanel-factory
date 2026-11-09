@@ -25,7 +25,7 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -40,6 +40,14 @@ sys.path.insert(0, str(ROOT / "agents"))
 from queuefile import locked, update_json   # v2.10: designs lock; v2.11 (2026-11-01): concept decisions locked too
 
 app = FastAPI(title="BENCH", version="1.4")
+
+from bench import auth   # v2.13 (2026-11-09): login, pipeline audit High 1
+
+
+@app.middleware("http")
+async def require_login(request: Request, call_next):
+    stop = auth.check(request.url.path, request.headers.get("authorization"), request.client.host if request.client else "?")
+    return stop if stop is not None else await call_next(request)
 
 VALID = {"approved", "hov_rejected", "pending_trademark", "hov_star"}          # hov_star accepted for old clients only
 VALID_DESIGN = {"approved", "fix", "hov_rejected", "pending_lens"}
@@ -281,4 +289,4 @@ def report():
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "root": str(ROOT)}
+    return {"ok": True}                 # public: says nothing else

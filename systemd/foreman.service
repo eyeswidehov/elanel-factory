@@ -1,10 +1,12 @@
-# foreman.service — Elanel Agent Factory — rev2 — 2026-10-31 05:50 PDT
+# foreman.service — Elanel Agent Factory — rev3 — 2026-11-09 PST
+# rev3: OnFailure: a cycle that dies without its own alert (killed, out of memory) still reaches the phone.
 # rev2: TimeoutStartSec 4h -> 8h. The 10-29 cycle (87 renders) was killed at exactly 4h00m; foreman.py rev2 now exits
 #       cleanly on that SIGTERM, but the budget itself was too small for a full render night.
 # One FOREMAN cycle. Started by foreman.timer; can also be run by hand: systemctl --user start foreman
 [Unit]
 Description=Elanel Agent Factory — FOREMAN nightly cycle
 After=network.target llama-server.service comfyui.service
+OnFailure=foreman-alert.service
 
 [Service]
 Type=oneshot

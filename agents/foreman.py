@@ -1,8 +1,15 @@
 #!/usr/bin/env python3
 """
-foreman-rev17-2026-11-07.py
+foreman-rev24-2026-11-09.py
 Elanel Agent Factory — FOREMAN (the supervisor)
 Created: 2026-10-24 05:10 PDT  (rev1)
+rev24 2026-11-09 PST — every step has a time limit (config nightly.step_limit_minutes): over it, the step and its children are stopped, it reports FAILED and the night goes on. `tools/patch_step_limits.py`.
+rev23 2026-11-09 PST — a short status alert to the phone after every real cycle (agents/notify.py, ntfy; config alerts). `tools/patch_foreman_alerts.py`.
+rev22 2026-11-09 PST — the report: failed and partial steps head Needs you, empty items are left out, "ready to draft" means approved and not on Etsy, a dry run writes dry-<date>.md and leaves latest.md alone, a failed rules check is reported. `tools/patch_report_honest.py`.
+rev21 2026-11-09 PST — config nightly.picture_line (forge and studio, off: Hov scrapped render-and-judge 2026-11-06) and nightly.auto_draft (herald publish, off; on, capped by max_new_drafts_per_night). `tools/patch_nightly_switches.py`.
+rev20 2026-11-09 PST — config scout.enabled false holds SCOUT: never due, and --scout does not force it. `tools/patch_scout_hold.py`.
+rev19 2026-11-09 PST — `printdeck deck` after `mockdeck deck`: mock-ups for framed sets and bundles. `tools/patch_foreman_printdeck.py`.
+rev18 2026-11-08 PST — `mockdeck deck` (a listing's mock-up set) after `mockup card`; it replaces `mockup pair`. `tools/patch_foreman_deck.py`.
 rev17 2026-11-07 PST — `tools/backup.py run --auto` (restic to the ElanelBackups SSD) at the end of every cycle, from `finally`, not after a
   signal or in a dry run; Needs you when it did not run, failed, or the last good backup is over 2 days old. `tools/patch_foreman_backup.py`.
 rev16 2026-11-07 PST — the report lists every listing still in draft on Etsy (title, id, link) with the AI-generator answer to set before
@@ -96,6 +103,7 @@ import httpx
 import yaml                           # rev16: config/factory.yaml etsy.editor_url
 
 import darkcheck                      # agents/darkcheck.py (rev10)
+import notify                         # agents/notify.py (rev23)
 import listing_rules                  # agents/listing_rules.py (rev12)
 from forge import not_listable
 
@@ -195,6 +203,7 @@ def step_status(name, returncode, out):
     """rev5: judged by the last "done" line's counts too: forge render exits 0 with every image failed. Scout must reach its queue line."""
     if returncode != 0: return "FAILED"
     if name == "scout" and "queue:" not in out: return "FAILED"
+    if name == "herald" and re.search(r"checked on Etsy: .*HTTP \d+", out): return "PARTIAL"   # rev22: `states` prints no done line
     done = re.findall(r"^\s*done\b.*$", out, re.M)
     if not done: return "ok"
     bad = sum(int(n) for n in re.findall(r"(\d+) (?:failed|parked)\b", done[-1]))
@@ -252,12 +261,22 @@ class Cycle:
             self.steps.append((label, "skipped", 0, "ComfyUI not reachable")); self.log(f"  SKIP {label}: ComfyUI not reachable"); return ""
         self.log(f"\n== {label}  [{datetime.now():%H:%M:%S}]")
         t0 = time.time()
-        r = subprocess.run([PY, str(where / f"{name}.py"), *args], cwd=ROOT, capture_output=True, text=True)
-        out = (r.stdout + r.stderr).strip()
+        limit = step_limit(name, args)                                         # rev24
+        p = subprocess.Popen([PY, str(where / f"{name}.py"), *args], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+        over = False
+        try:
+            stdout, stderr = p.communicate(timeout=limit * 60)
+        except subprocess.TimeoutExpired:
+            over = True; stdout, stderr = stop_group(p)
+        except BaseException:                                                  # Ctrl-C or a stop signal reaches FOREMAN only: take the step down with it
+            stop_group(p); raise
+        out = ((stdout or "") + (stderr or "")).strip()
         for ln in out.splitlines()[-40:]:
             self.log("  " + ln)
         tail = " | ".join(out.splitlines()[-summary_tail:]) if out else ""
-        status = step_status(name, r.returncode, out)
+        status = step_status(name, p.returncode, out)
+        if over:
+            status, tail = "FAILED", f"stopped: over its {limit:g}-minute limit"
         self.steps.append((label, status, round(time.time() - t0), tail[:300]))
         return out
 
@@ -344,6 +363,8 @@ def pending_counts():
         "dark_held": sum(1 for v in variants if v.get("status") == "approved" and darkcheck.held(v.get("files"))),   # rev10
         "rules_held": listing_rules.held_count(),                                                                  # rev12
         "listings_ready": sum(1 for l in listings if l.get("status") == "ready" and l.get("variant_id")),
+        "listings_waiting": sum(1 for l in listings if l.get("status") == "ready" and l.get("variant_id") and l.get("files") and l["variant_id"] not in {p.get("variant_id") for p in published if p.get("complete") and p.get("listing_id")}
+                                and l["variant_id"] in {v.get("variant_id") for v in variants if v.get("status") in ("approved", "hov_star")}),   # rev22
         "listings_parked": sum(1 for l in listings if l.get("status") == "needs_copy"),
         "drafts_on_etsy": len(drafts_waiting()),                                  # rev16: still in draft on Etsy, not every record
         "lens_fail": sum(1 for v in variants if v.get("status") == "pending_lens" and "fail" in (v.get("lens") or {}).get("gates", {}).values()),
@@ -409,7 +430,35 @@ def backup_footer() -> str:
             if fac.get("ok") else "- last good factory backup: none")
 
 
+def step_limit(name, args):
+    """rev24: minutes a step may run: `<agent> <first argument>`, then `<agent>`, then default."""
+    L = nightly("step_limit_minutes", {}) or {}
+    return float(L.get(f"{name} {args[0]}" if args else name) or L.get(name) or L.get("default") or 60)
+
+
+def stop_group(p):
+    """rev24: end a step and anything it started: politely, then for good after 20 s. Returns what it had printed."""
+    for sig, wait in ((signal.SIGTERM, 20), (signal.SIGKILL, 10)):
+        try:
+            os.killpg(p.pid, sig)
+        except ProcessLookupError:
+            pass
+        try:
+            return p.communicate(timeout=wait)
+        except subprocess.TimeoutExpired:
+            continue
+    return "", ""
+
+
+def nightly(key, default=False):
+    """rev21: a nightly-cycle switch from config/factory.yaml; read at the moment it is needed."""
+    return (yaml.safe_load((ROOT / "config/factory.yaml").read_text()).get("nightly") or {}).get(key, default)
+
+
 def scout_due() -> tuple[bool, str]:
+    import yaml as _y
+    if not (_y.safe_load((ROOT / "config/factory.yaml").read_text()).get("scout") or {}).get("enabled"):   # rev20
+        return False, "held: config scout.enabled is false, waiting on Etsy"
     st = json.loads(STATE.read_text()) if STATE.exists() else {}
     last = st.get("last_scout", 0)
     seeds = list((ROOT / "seeds").glob("*.txt"))
@@ -470,7 +519,7 @@ def cmd_run(args):
         # ---- text window
         if cy.text_window():
             due, why = scout_due()
-            if args.scout or due:
+            if (args.scout and not why.startswith("held")) or due:
                 log(f"  scouting: {'--scout' if args.scout else why}")
                 out = cy.agent("scout", "--seeds", "seeds/", summary_tail=3)
                 if not cy.dry and "queue:" in out: mark_scouted()
@@ -478,7 +527,10 @@ def cmd_run(args):
             else:
                 log(f"  scout not due ({why})")
             cy.agent("warden")
-            cy.agent("forge", "brief", needs="llama", summary_tail=2)
+            if nightly("picture_line"):                                          # rev21
+                cy.agent("forge", "brief", needs="llama", summary_tail=2)
+            else:
+                cy.steps.append(("forge brief", "skipped", 0, "picture line off in config"))
             if args.typeset and typeset_niche():                                 # rev7
                 cy.agent("typeset", "brief", "--n", str(args.typeset), "--niche", typeset_niche(), needs="llama")
         else:
@@ -486,26 +538,30 @@ def cmd_run(args):
         # ---- image window
         mid = pending_counts()
         art = typeset_missing() if args.typeset and not cy.dry else 0           # rev7
-        want_render = (mid["briefs_unrendered"] + mid["designs_fix"] + art) > 0
+        want_render = ((mid["briefs_unrendered"] + mid["designs_fix"] if nightly("picture_line") else 0) + art) > 0   # rev21
         if args.no_render:
             log("\n  render skipped (--no-render)")
         elif not want_render:
             log("\n  nothing to render; image window not opened")
         elif cy.image_window():
             cy.render_window = datetime.now()                                                               # rev6
-            cy.agent("forge", "render", "--limit", str(args.render_limit), needs="comfy", summary_tail=2)   # rev3: cap per cycle
+            if nightly("picture_line"): cy.agent("forge", "render", "--limit", str(args.render_limit), needs="comfy", summary_tail=2)   # rev3: cap per cycle; rev21
             if art: cy.agent("typeset", "icons", needs="comfy")                                             # rev7
             cy.close_image_window()
         else:
             cy.steps.append(("image window", "FAILED", 0, cy.window_fail or "ComfyUI never came up")); cy.text_window()
         # ---- any time
         cy.agent("lens")
-        cy.agent("studio", "files")
+        if nightly("picture_line"):                                              # rev21: approved picture designs without files stay as they are
+            cy.agent("studio", "files")
+        else:
+            cy.steps.append(("studio files", "skipped", 0, "picture line off in config"))
         if args.typeset and typeset_niche():                                     # rev7: CPU only; `queue` hands the designs to BENCH
             cy.agent("typeset", "build"); cy.agent("typeset", "cut"); cy.agent("typeset", "queue")
             cy.agent("typeset", "bundle", "--niche", typeset_niche())             # rev9
         cy.agent("mockup", "card")                                            # rev14: preview cards for approved designs without one (CPU)
-        cy.agent("mockup", "pair")                                            # rev15: front + back crewneck mock-ups for streetwear pairs (CPU)
+        cy.agent("mockdeck", "deck")                                          # rev18: mock-up sets for approved designs without one (CPU; replaces `mockup pair`, rev15)
+        cy.agent("printdeck", "deck")                                         # rev19: tumbler, mug, tote, frame and sticker photos for sets and bundles without one (CPU)
         if not cy.text_window():                                   # rev4: llama back up (no-op if it never went down)
             cy.steps.append(("scribe", "skipped", 0, "llama-server not reachable after the image window"))
         else:
@@ -514,7 +570,10 @@ def cmd_run(args):
             log("\n  publish skipped (--no-publish)")
         else:
             cy.agent("herald", "states", summary_tail=1)                     # rev13: live Etsy states onto the record, for the duplicate rule
-            cy.agent("herald", "publish", summary_tail=1)
+            if nightly("auto_draft"):                                            # rev21
+                cy.agent("herald", "publish", "--max", str(int(nightly("max_new_drafts_per_night", 5))), summary_tail=1)
+            else:
+                cy.steps.append(("herald publish", "skipped", 0, "automatic drafting off in config; by hand: herald.py publish --max N"))
         if datetime.now().weekday() == 6:
             cy.agent("herald", "stats")
     except SelfcheckFailed as e:
@@ -544,6 +603,22 @@ def cmd_run(args):
         sys.exit(1)
 
 
+def phone_alert(steps, after, interrupted, minutes, backup_bad):
+    """rev23: the report's headline for the phone. Counts and step names only: the public ntfy channel has no login."""
+    bad = [f"{n} ({st.lower()})" for n, st, _, _ in steps if st in ("FAILED", "PARTIAL")]; L = []
+    if interrupted: L.append(f"Did not finish: {str(interrupted)[:100]}")
+    else: L.append(f"Finished in {minutes} min.")
+    if bad: L.append("Problems: " + ", ".join(bad))
+    if backup_bad: L.append("Backup needs a look.")
+    for k, label in (("designs_pending", "designs to judge"), ("drafts_on_etsy", "drafts to publish"), ("dark_held", "held by the dark check")):
+        if after.get(k): L.append(f"{after[k]} {label}")
+    if isinstance(after.get("rules_held"), str): L.append("Listing rules could not be checked")
+    elif after.get("rules_held"): L.append(f"{after['rules_held']} held by the listing rules")
+    L.append("Full report: BENCH, Floor page")
+    trouble = bool(interrupted or bad or backup_bad)
+    return ("Elanel: nightly run NEEDS A LOOK" if trouble else notify.TITLE_OK), "\n".join(L), (4 if trouble else 3), ("warning" if trouble else "white_check_mark")
+
+
 def _report(self, before, after, args, interrupted=None):
     took = datetime.now() - self.started
     L = []
@@ -570,12 +645,19 @@ def _report(self, before, after, args, interrupted=None):
         except Exception as e:
             rc = {"alarms": [f"render check failed: {type(e).__name__}: {str(e)[:160]}"]}
     L.append("## Needs you")
+    n_needs = len(L)                                                            # rev22
+    for name, status, secs, tail in self.steps:
+        if status in ("FAILED", "PARTIAL"):
+            L.append(f"- **STEP {status}: `{name}`**" + (f": {tail}" if tail else ""))
     for a in (rc or {}).get("alarms", []):
         L.append(f"- **RENDER ALARM:** {a}")
-    L.append(f"- **{after['concepts_pending']} concepts** to approve on BENCH ({after['concepts_flagged_pending']} carry a TM flag)")
-    L.append(f"- **{after['designs_pending']} designs** to judge ({after['lens_fail']} failed a LENS gate; those sort last)")
-    L.append(f"- **{after['drafts_on_etsy']} drafts** on Etsy wait for you: set the AI answer, then publish (list under Drafts to publish); nothing was activated")
-    if after["briefs_unrendered"]:
+    if after['concepts_pending']:
+        L.append(f"- **{after['concepts_pending']} concepts** to approve on BENCH ({after['concepts_flagged_pending']} carry a TM flag)")
+    if after['designs_pending']:
+        L.append(f"- **{after['designs_pending']} designs** to judge ({after['lens_fail']} failed a LENS gate; those sort last)")
+    if after['drafts_on_etsy']:
+        L.append(f"- **{after['drafts_on_etsy']} drafts** on Etsy wait for you: set the AI answer, then publish (list under Drafts to publish); nothing was activated")
+    if after["briefs_unrendered"] and nightly("picture_line"):                   # rev22
         L.append(f"- {after['briefs_unrendered']} styled brief(s) still waiting to render (cap {getattr(args, 'render_limit', RENDER_LIMIT)} concepts per night)")
     if self.forced_stops:                                                        # rev8
         L.append(f"- **llama-server hung when stopped and was force-stopped ({self.forced_stops}x).** The cycle went on. If this shows up often, look at llama-server")
@@ -585,12 +667,19 @@ def _report(self, before, after, args, interrupted=None):
         L.append(f"- **{after['dark_held']} approved design(s) held from Etsy by the dark-background check** (white would show on a dark shirt). BENCH marks them in red; `python3 agents/studio.py dark-check` lists them. Look at each on dark, then `studio.py dark-ok <variant_id>` or remake the file")
     if after["listings_parked"]:
         L.append(f"- {after['listings_parked']} listings parked (needs_copy): SCRIBE could not write honest copy; see out/scribe log")
-    if after.get("rules_held"):                                                  # rev12
-        L.append(f"- **{after['rules_held']} ready listing(s) held from Etsy by the listing rules** (title, price, section, duplicate, claims): `python3 agents/listing_rules.py` names each rule; fix the copy (scribe.py --redo --variant) or the config")
+    if isinstance(after.get("rules_held"), str):                                 # rev22: the check itself failed
+        L.append(f"- **The listing rules could not be checked:** {after['rules_held']}")
+    elif after.get("rules_held"):                                                # rev12
+        L.append(f"- **{after['rules_held']} approved listing(s) held from Etsy by the listing rules** (title, price, section, duplicate, claims): `python3 agents/listing_rules.py` names each rule")
+    sendable = after.get("listings_waiting", 0) - (after["rules_held"] if isinstance(after.get("rules_held"), int) else 0)   # rev22
+    if sendable > 0 and not nightly("auto_draft"):
+        L.append(f"- {sendable} approved listing(s) written and not on Etsy yet; automatic drafting is off. To send some: `python3 agents/herald.py publish --max N`")
     new = sum(1 for d in drafts_waiting() if d["published_at"] >= f"{self.started:%Y-%m-%dT%H:%M:%S}")   # rev16: by creation time
     if new:                                                                      # rev12
         L.append(f"- **{new} new draft(s) this cycle**: set \"How is this digital content created?\" = With an AI generator in the Etsy editor before publishing (the API has no field for it)")
     L.extend(backup_lines())                                                    # rev17
+    if len(L) == n_needs:                                                        # rev22
+        L.append("Nothing needs you.")
     L.append("")
     if after["drafts_on_etsy"]:                                                  # rev16: the checklist itself
         L.append("## Drafts to publish")
@@ -612,14 +701,17 @@ def _report(self, before, after, args, interrupted=None):
         L.append("")
     L.append("## Pipeline")
     keys = [("concepts_approved", "approved concepts"), ("briefs_unrendered", "briefs waiting to render"), ("designs_fix", "fixes pending"),
-            ("designs_approved_no_files", "approved designs without files"), ("listings_ready", "listings ready to draft")]
+            ("designs_approved_no_files", "approved designs without files"), ("listings_waiting", "listings ready to draft (approved, not on Etsy)")]
     for k, label in keys:
         L.append(f"- {label}: {before[k]} → {after[k]}")
     L.append(backup_footer())                                                    # rev17
     text = "\n".join(L)
-    p = REPORTS / f"foreman-{self.started:%Y-%m-%d-%H%M}.md"
-    p.write_text(text + f"\n\n_generated {datetime.now():%Y-%m-%d %H:%M} PDT by FOREMAN rev17_\n")
-    (REPORTS / "latest.md").write_text(p.read_text())
+    p = REPORTS / (f"dry-{self.started:%Y-%m-%d-%H%M}.md" if self.dry else f"foreman-{self.started:%Y-%m-%d-%H%M}.md")   # rev22: a dry run never replaces the real report
+    p.write_text(text + f"\n\n_generated {datetime.now():%Y-%m-%d %H:%M} PST by FOREMAN rev24_\n")
+    if not self.dry:
+        (REPORTS / "latest.md").write_text(p.read_text())
+        title, body, prio, tags = phone_alert(self.steps, after, interrupted, int(took.total_seconds() // 60), bool(backup_lines()))   # rev23
+        notify.send(title, body, prio, tags)
     self.log("\n" + text)
     self.log(f"\nreport: {p}")
 

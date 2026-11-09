@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """
-mockup-rev3-2026-11-07.py
+mockup-rev6-2026-11-08.py
 Elanel Agent Factory — MOCKUP (listing images: the preview card; shirt composites and the video come later)
+rev6 2026-11-08 PST: `watermark`: the band's pills across the middle of a bare-design photo (Hov). `tools/patch_watermark_band.py`.
+rev5 2026-11-08 PST: a framed set's card and band say + 5 ILLUSTRATIONS and give the design's own sizes; `views` takes sets.
+rev4 2026-11-08 PST: `views`: one photo per garment view (front; back when there is a back print), each with the card's file band;
+single designs as a full-front print on every garment color their ink reads on. `tools/patch_mockup_views.py`.
 rev3 2026-11-07 PST: front + back mock-ups on Hov's crewneck cutouts (`pair`): the chest print on the front view, the back print on the back
 view, black (dark-shirt ink) and sand (light-shirt ink).
 rev2 2026-11-07 PST: a streetwear pair (dark_png / chest_png) gets FRONT + BACK and LIGHT + DARK pills on the card.
@@ -85,6 +89,8 @@ def facts(files: dict) -> dict:
     if f["png"]: fmts.append("PNG")
     f["formats"] = fmts
     f["front_back"], f["two_inks"] = bool(files.get("chest_png")), bool(files.get("dark_png"))   # rev2
+    if b.get("kind") == "set":                                          # rev5: one framed design + its illustrations: the design's own sizes, one extra pill
+        f["extra"] = [f"+ {int(b['count']) - 1} ILLUSTRATIONS"]; f["count"] = 1
     return f
 
 
@@ -157,7 +163,7 @@ def make_card(files: dict, dest: Path, look: str | None = None, card_rec: dict |
     d = ImageDraw.Draw(card)
     big = font(L["font"], 72, L["weight"]); small = font(L["font"], 44, L["weight"]); tiny = font("zillaslab/ZillaSlab-Medium.ttf", 40)
     labels = ([f"{f['count']} DESIGNS"] if f["count"] > 1 else []) + f["formats"] + (["+ CUT FILES"] if f["cut"] else []) \
-        + (["FRONT + BACK"] if f.get("front_back") else []) + (["LIGHT + DARK"] if f.get("two_inks") else [])   # rev2
+        + (["FRONT + BACK"] if f.get("front_back") else []) + (["LIGHT + DARK"] if f.get("two_inks") else []) + f.get("extra", [])   # rev2
     if f["count"] == 1:
         line = f"{f['w']} x {f['h']} px  ·  {f['w'] / PRINT_DPI:.0f} x {f['h'] / PRINT_DPI:.0f} in at {PRINT_DPI} DPI" + ("  ·  transparent background" if f["transparent"] else "")
     else:
@@ -688,6 +694,158 @@ def cmd_pair(args):
         sp = OUT / "mockups" / "pairs" / "sheet.jpg"; sheet.save(sp, quality=88); print(f"sheet -> {sp}")
 
 
+# ---------------------------------------------------------------- rev4: one photo per view, with the file band (Hov 2026-11-08)
+FRONT_BOX_IN = (16.0, 15.0)            # a single design as a full-front print: as wide as the approved back box; the catalog's 3.0 in down
+VIEW_BAND_H = 230                      # the file band along the bottom of a mock-up photo
+INK_LOST_MAX = 0.30                    # a garment is used when less than this share of the design's ink sits close to its lightness
+GARMENT_RGB = {"black": (29, 29, 28), "sand": (228, 223, 206)}   # measured on the cutouts' torsos 2026-11-08
+
+
+def luminance(rgb) -> float:
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def ink_lost(art: Image.Image, color: str) -> float:
+    """Share of the design's opaque pixels whose lightness is within 45 (of 255) of the garment's: those would vanish on it."""
+    import numpy as np
+    a = np.asarray(art.convert("RGBA").resize((200, max(1, int(200 * art.height / art.width))))).astype(float)
+    ink = a[a[..., 3] > 200]
+    if not len(ink):
+        return 1.0
+    g = luminance(np.array([GARMENT_RGB[color]], dtype=float))[0]
+    return float((abs(luminance(ink) - g) < 45).mean())
+
+
+def band_pills(d, f: dict, W: int, py: int, band_fill, tc):
+    """The band's format pills, centered, at height py. Returns the font used."""
+    L = LOOKS[DEFAULT_LOOK]; fnt = font(L["font"], 64, L["weight"])
+    labels = ([f"{f['count']} DESIGNS"] if f["count"] > 1 else []) + f["formats"] + (["+ CUT FILES"] if f["cut"] else []) \
+        + (["FRONT + BACK"] if f.get("front_back") else []) + (["LIGHT + DARK"] if f.get("two_inks") else []) + f.get("extra", [])
+    pills_w = sum(d.textlength(t, font=fnt) + 68 for t in labels) + 26 * (len(labels) - 1)
+    if pills_w > W - 160:
+        fnt = font(L["font"], 52, L["weight"]); pills_w = sum(d.textlength(t, font=fnt) + 68 for t in labels) + 26 * (len(labels) - 1)
+    x = (W - pills_w) // 2
+    for i, t in enumerate(labels):
+        solid = f["count"] > 1 and i == 0
+        x = pill(d, (x, py), t, fnt, tc if solid else None, tc, text_fill=(band_fill if solid else tc)) + 26
+    return fnt
+
+
+def watermark(im: Image.Image, files: dict) -> Image.Image:
+    """rev6: the band's pills across the middle of a photo that shows a bare design, opacity from config `mockups.watermark_opacity`."""
+    import yaml
+    op = float(yaml.safe_load((ROOT / "config" / "factory.yaml").read_text())["mockups"]["watermark_opacity"])
+    fill = (236, 231, 222); W = 2000; band = Image.new("RGB", (W, VIEW_BAND_H), fill)
+    band_pills(ImageDraw.Draw(band), facts(files), W, (VIEW_BAND_H - 96) // 2, fill, INK)
+    band = band.resize((im.width, round(VIEW_BAND_H * im.width / W)), Image.LANCZOS)
+    out = im.convert("RGB"); y = (out.height - band.height) // 2
+    out.paste(Image.blend(out.crop((0, y, out.width, y + band.height)), band, op), (0, y))
+    return out
+
+
+def file_band(canvas: Image.Image, files: dict, view: str):
+    """The card's pills and fine print on a light band across the bottom of a mock-up photo."""
+    f = facts(files)
+    W, H = canvas.size; y0 = H - VIEW_BAND_H
+    d = ImageDraw.Draw(canvas); band_fill = (236, 231, 222); tc = INK
+    d.rectangle([0, y0, W, H], fill=band_fill)
+    py = y0 + 30; fnt = band_pills(d, f, W, py, band_fill, tc); tiny = font("zillaslab/ZillaSlab-Medium.ttf", 38)
+    line = f"{view}  ·  Instant Download  ·  {f['w']} x {f['h']} px  ·  {f['w'] / PRINT_DPI:.0f} x {f['h'] / PRINT_DPI:.0f} in at {PRINT_DPI} DPI" \
+        + ("  ·  transparent background" if f["transparent"] else "")
+    if d.textlength(line, font=tiny) > W - 120:
+        tiny = font("zillaslab/ZillaSlab-Medium.ttf", 32)
+    d.text(((W - d.textlength(line, font=tiny)) // 2, py + fnt.size + 32 + 26), line, font=tiny, fill=(110, 98, 86))
+
+
+def view_photo(base: Image.Image, color: str, files: dict, view: str, dest: Path) -> str:
+    """One garment view on its plain backdrop, the file band under it."""
+    W = CARD_PX; card = Image.new("RGB", (W, W), PAIR_BACKDROP[color])
+    v = base.crop(base.getchannel("A").getbbox()); v.thumbnail((int(W * 0.84), W - VIEW_BAND_H - 120), Image.LANCZOS)
+    x, y = (W - v.width) // 2, (W - VIEW_BAND_H - v.height) // 2 + 10
+    sh = Image.new("RGBA", (v.width + 160, v.height + 160), (0, 0, 0, 0))
+    sh.paste(Image.new("RGBA", v.size, (40, 32, 25, 90)), (80, 104), v); sh = sh.filter(ImageFilter.GaussianBlur(34))
+    card.paste(sh, (x - 80, y - 80), sh); card.paste(v, (x, y), v)
+    file_band(card, files, view)
+    dest.parent.mkdir(parents=True, exist_ok=True); card.save(dest, quality=92)
+    return str(dest.relative_to(OUT))
+
+
+def view_mockups(files: dict, dest_dir: Path, stem: str = "mockup") -> list[str]:
+    """Every photo for one design: per garment color, the front view, and the back view when there is a back print."""
+    import yaml
+    B = blanks(); g = yaml.safe_load((ROOT / "catalog" / "garments.yaml").read_text())["garments"]["G18000"]["locations"]
+    pair = bool(files.get("chest_png") or files.get("dark_png"))
+    out = []
+    if pair:
+        for color in ("black", "sand"):
+            fb, bb = B[f"G18000-{color}-front"], B[f"G18000-{color}-back"]; dark = fb["ink"] == "dark"
+            chest = OUT / (files.get("chest_dark_png" if dark else "chest_png") or "")
+            back = OUT / (files.get("dark_png" if dark else "print_png") or "")
+            if chest.is_file():
+                base = Image.open(ROOT / "catalog" / "blanks" / fb["file"]).convert("RGBA"); ppi = fb["body_px"] / fb["body_in"]
+                art = Image.open(chest).convert("RGBA"); lc = g["left_chest"]; box = lc["max_in"]["adult"]
+                k = min(box[0] * ppi / art.width, box[1] * ppi / art.height); settle = (box[1] * ppi - art.height * k) / 4
+                base = place_print(base, art, ppi, fb["center_x"] + lc["anchor"].get("offset_in", 4.0) * ppi, fb["collar_seam_y"] + CHEST_DOWN_IN * ppi + settle, box, fb)
+                out.append(view_photo(base, color, files, "Left chest print", dest_dir / f"{stem}-{color}-front.jpg"))
+            if back.is_file():
+                base = Image.open(ROOT / "catalog" / "blanks" / bb["file"]).convert("RGBA"); ppi = bb["body_px"] / bb["body_in"]
+                art = Image.open(back).convert("RGBA")
+                k = min(BACK_BOX_IN[0] * ppi / art.width, BACK_BOX_IN[1] * ppi / art.height); settle = (BACK_BOX_IN[1] * ppi - art.height * k) / 8
+                base = place_print(base, art, ppi, bb["center_x"], bb["collar_seam_y"] + g["full_back"]["anchor"]["down_in"] * ppi + settle, BACK_BOX_IN, bb)
+                out.append(view_photo(base, color, files, "Back print", dest_dir / f"{stem}-{color}-back.jpg"))
+        return out
+    src = OUT / (files.get("print_png") or files.get("transparent_png"))
+    art = Image.open(src).convert("RGBA")
+    lost = {c: ink_lost(art, c) for c in ("black", "sand")}
+    colors = [c for c in ("black", "sand") if lost[c] < INK_LOST_MAX] or [min(lost, key=lost.get)]
+    down = g["full_front"]["anchor"]["down_in"]; down = down.get("adult", 3.0) if isinstance(down, dict) else down
+    for color in colors:
+        fb = B[f"G18000-{color}-front"]; base = Image.open(ROOT / "catalog" / "blanks" / fb["file"]).convert("RGBA"); ppi = fb["body_px"] / fb["body_in"]
+        k = min(FRONT_BOX_IN[0] * ppi / art.width, FRONT_BOX_IN[1] * ppi / art.height); settle = (FRONT_BOX_IN[1] * ppi - art.height * k) / 8
+        base = place_print(base, art, ppi, fb["center_x"], fb["collar_seam_y"] + down * ppi + settle, FRONT_BOX_IN, fb)
+        out.append(view_photo(base, color, files, "Front print", dest_dir / f"{stem}-{color}-front.jpg"))
+    return out
+
+
+def cmd_views(args):
+    """rev4: one photo per garment view with the file band. --sample N: a spread of N designs (pairs and every layout) into
+    out/mockups/views/ plus sheet.jpg, nothing recorded. Otherwise files.mockups is recorded on the design card (03, through the lock)."""
+    from queuefile import DesignsWriter
+    todo = [(d, v) for d, v in approved_with_files() if (not v["files"].get("bundle") or v["files"]["bundle"].get("kind") == "set")   # rev5: sets too
+            and (not args.variant or v["variant_id"] in args.variant)]
+    if args.sample:
+        import json as _j, glob
+        lay = {}
+        for fp in glob.glob(str(OUT / "typeset" / "*" / "specs.json")):
+            s = _j.loads(Path(fp).read_text()); s = s if isinstance(s, list) else next((x for x in s.values() if isinstance(x, list)), [])
+            for x in s:
+                if isinstance(x, dict) and x.get("variant_id"): lay[x["variant_id"]] = x.get("template")
+        seen, pick = set(), []
+        for d, v in todo:
+            kind = "pair" if (v["files"].get("chest_png") or v["files"].get("dark_png")) else (lay.get(v["variant_id"]) or "picture")
+            if sum(1 for k in seen if k[0] == kind) < (2 if kind in ("pair", "picture") else 1):
+                seen.add((kind, v["variant_id"])); pick.append((d, v))
+        todo = pick[: args.sample]
+    elif not args.redo:
+        todo = [(d, v) for d, v in todo if not any("-front.jpg" in m for m in (v["files"].get("mockups") or []))]
+    w = DesignsWriter(QUEUE / "03-designs.json"); paths = []; made = 0
+    for d, v in todo:
+        dest_dir = (OUT / "mockups" / "views") if args.sample else OUT / Path(v["files"].get("print_png") or v["files"]["transparent_png"]).parent
+        stem = v["variant_id"][-28:] if args.sample else "mockup"
+        recs = view_mockups(v["files"], dest_dir, stem); paths += [OUT / r for r in recs]
+        if not args.sample:
+            files = dict(v["files"]); files["mockups"] = recs; w.patch(d["concept_id"], v["variant_id"], files=files)
+        made += 1; print(f"  {v['variant_id']}  {v.get('text') or ''}  -> {len(recs)} photo(s): {', '.join(Path(r).name for r in recs)}")
+    if args.sample:
+        th = 640; cols = 3; rows = -(-len(paths) // cols); sheet = Image.new("RGB", (cols * th, rows * th), "white")
+        for i, p in enumerate(paths):
+            im = Image.open(p); im.thumbnail((th - 10, th - 10)); sheet.paste(im, ((i % cols) * th + 5, (i // cols) * th + 5))
+        sp = OUT / "mockups" / "views" / "sheet.jpg"; sheet.save(sp, quality=88); print(f"{len(paths)} photo(s); sheet -> {sp}")
+    else:
+        print(f"done — {made} design(s), {w.flush().get('patched', 0)} card record(s) patched")
+
+
 def cmd_card(args):
     """card.jpg for approved designs with files; `files.card` is recorded on the design card (queue/03-designs.json, through the lock).
     HERALD reads the card from there and puts it first among the listing photos."""
@@ -723,10 +881,11 @@ def main():
     pr.add_argument("--seed", type=int, default=20261106); pr.add_argument("--redo", action="store_true")
     sc = sub.add_parser("scene"); sc.add_argument("--blank", required=True); sc.add_argument("--theme", default="all")
     pa = sub.add_parser("pair"); pa.add_argument("--variant", nargs="*", default=[]); pa.add_argument("--sample", type=int, default=0); pa.add_argument("--redo", action="store_true")
+    vw = sub.add_parser("views"); vw.add_argument("--variant", nargs="*", default=[]); vw.add_argument("--sample", type=int, default=0); vw.add_argument("--redo", action="store_true")   # rev4
     c = sub.add_parser("card"); c.add_argument("--variant", nargs="*", default=[]); c.add_argument("--all", action="store_true", help="(default) every approved design without a card")
     c.add_argument("--redo", action="store_true"); c.add_argument("--dry-run", action="store_true")   # --all is the default
     args = ap.parse_args()
-    {"samples": cmd_samples, "looks": cmd_looks, "grid": cmd_grid, "card": cmd_card, "flatlay": cmd_flatlay, "shirt": cmd_shirt, "parts": cmd_parts, "scene": cmd_scene, "pair": cmd_pair}[args.cmd](args)
+    {"samples": cmd_samples, "looks": cmd_looks, "grid": cmd_grid, "card": cmd_card, "flatlay": cmd_flatlay, "shirt": cmd_shirt, "parts": cmd_parts, "scene": cmd_scene, "pair": cmd_pair, "views": cmd_views}[args.cmd](args)
 
 
 if __name__ == "__main__":

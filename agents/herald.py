@@ -1,8 +1,18 @@
 #!/usr/bin/env python3
 """
-herald-rev24-2026-11-07.py
+herald-rev30-2026-11-09.py
 Elanel Agent Factory — HERALD (Agent 7: publish + watch)
 Created: 2026-10-22 03:05 PDT  (rev1)
+rev30 2026-11-09 PST — `states`: an API error (a 429 wrote "HTTP 429" as the state of all 102 records) no longer replaces the last known state; a rate limit stops the pass. Listing records save through queuefile rev3.
+rev29 2026-11-08 PST — bare-design photos carry the protective band (mockup.watermark); `herald.py band-photos [--variant id] [--redo] [--apply]` puts it on existing listings, those photos only. `tools/patch_watermark_band.py`.
+rev28 2026-11-08 PST — `herald.py live-photos [--variant id] [--apply]`: the standard photo set on ACTIVE listings, photos only (Hov's go). `tools/patch_herald_live_photos.py`.
+rev27 2026-11-08 PST — mock-up decks (MOCKDECK): alt text from files.mockup_alts. `tools/patch_herald_deck_alts.py`.
+rev26 2026-11-08 PST — a framed set (files.bundle kind set): a new draft uploads the design's zip and PNG plus the set's zip; `update --set-live` may update an ACTIVE set
+  (only kind set, only when every photo on Etsy is HERALD's own): copy, price, section, photos, adds the set's zip, deletes nothing. `tools/patch_frame_sets.py`.
+rev25b 2026-11-08 PST — update compares Etsy's text unescaped (&#39;) and replaces photos only on a listing with fewer than the standard set.
+rev25 2026-11-07 PST — `herald.py update [--variant id] [--apply]`: an existing DRAFT gets its rewritten copy (title, description, tags),
+  its shop section, the ladder price (updateListingInventory) and the standard photos (card first, overwrite by rank); dry run unless
+  --apply; before-values kept on the record. `tools/patch_herald_update.py`.
 rev24 2026-11-07 PST — the front + back crewneck mock-ups (files.mockups, MOCKUP rev3) are photos 2 and 3, taken from the design card.
 rev23 2026-11-07 PST — streetwear pairs (TYPESET rev4: a back print and a front chest print, each for light and dark shirts):
   three files (one zip with all eight, each named for what it is, and the two back-print PNGs loose); photos: card, the two-shirt panel,
@@ -121,10 +131,12 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlparse
 
+import html
 import httpx
 from PIL import Image
 
 import darkcheck                      # agents/darkcheck.py (rev18)
+import queuefile                      # rev3: the listing records' lock and save
 import listing_rules                  # agents/listing_rules.py (rev20)
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -481,28 +493,35 @@ IMG_PX = 2000
 def listing_images(files: dict, slug: str) -> list[tuple[str, Path]]:
     """Build the listing photos: the preview card first (rev22, when the design has one), then STUDIO's print PNG on white and on
     charcoal. Returns [(alt, path)]."""
+    import mockup                                                            # rev29: the protective band
     src = OUT / (files.get("print_png") or files.get("transparent_png"))
     art = Image.open(src).convert("RGBA")
     art.thumbnail((IMG_PX - 200, IMG_PX - 200), Image.LANCZOS)
+    b_ = files.get("bundle") or {}; collage = bool(b_) and b_.get("kind") != "set"   # a bundle's on-white and on-charcoal are its collage: left clean
     outdir = OUT / "listing-images" / slug; outdir.mkdir(parents=True, exist_ok=True)
     shots = []
     if files.get("card") and (OUT / files["card"]).exists():                 # rev22: agents/mockup.py card
         shots.append(("preview card", OUT / files["card"]))
-    for rel in files.get("mockups") or []:                                   # rev24: front + back on the black and the sand crewneck
+    alts = files.get("mockup_alts") or []                                    # rev27: a deck names its own photos
+    for i, rel in enumerate(files.get("mockups") or []):                     # rev24: front + back on the black and the sand crewneck
         if (OUT / rel).exists():
-            shots.append((f"mock-up, front and back, {'black' if 'black' in Path(rel).name else 'sand'} crewneck", OUT / rel))
+            shots.append((alts[i] if i < len(alts) else f"mock-up, front and back, {'black' if 'black' in Path(rel).name else 'sand'} crewneck", OUT / rel))
     dark = None
     if files.get("dark_png"):                                                # rev23: a pair shows both shirts, then its dark version on charcoal
         if files.get("preview") and (OUT / files["preview"]).exists():
-            shots.append(("light and dark shirt versions, front and back", OUT / files["preview"]))
+            p_ = outdir / "panel.jpg"; mockup.watermark(Image.open(OUT / files["preview"]), files).save(p_, quality=90)
+            shots.append(("light and dark shirt versions, front and back", p_))
         dark = Image.open(OUT / files["dark_png"]).convert("RGBA"); dark.thumbnail((IMG_PX - 200, IMG_PX - 200), Image.LANCZOS)
     for name, bg in (("on-white", (255, 255, 255)), ("on-charcoal", (38, 38, 42))):
         canvas = Image.new("RGB", (IMG_PX, IMG_PX), bg)
         a_ = dark if (dark is not None and name == "on-charcoal") else art
         canvas.paste(a_, ((IMG_PX - a_.width) // 2, (IMG_PX - a_.height) // 2), a_)
+        if not collage:
+            canvas = mockup.watermark(canvas, files)
         p = outdir / f"{name}.jpg"; canvas.save(p, quality=90); shots.append((name.replace("-", " "), p))
     for i, rel in enumerate(((files.get("bundle") or {}).get("previews") or [])[:8], start=1):   # rev17: a bundle also shows some of its designs
-        shots.append((f"design {i}", OUT / rel))
+        p_ = outdir / f"design-{i}.jpg"; mockup.watermark(Image.open(OUT / rel), files).save(p_, quality=90)
+        shots.append((f"design {i}", p_))
     return shots
 
 
@@ -590,7 +609,7 @@ def do_publish(limit: int | None, variant: str | None = None):
     p03 = QUEUE / "03-designs.json"                           # rev18: the dark-background check, on the card's files as they are now
     cards = {v.get("variant_id"): v.get("files") or {} for d in (json.loads(p03.read_text()).get("designs", []) if p03.exists() else []) for v in d.get("variants", [])}
     dark = {}; remade = set()
-    same = lambda f: {k: v for k, v in (f or {}).items() if k not in ("dark_check", "card", "mockups")}   # rev22: a card is not a remake; rev24: nor a mock-up
+    same = lambda f: {k: v for k, v in (f or {}).items() if k not in ("dark_check", "card", "mockups", "mockup_alts", "deck_at")}   # rev22: a card is not a remake; rev24: nor a mock-up
     for l in todo:
         if cards.get(l["variant_id"]) and same(cards[l["variant_id"]]) != same(l["files"]):   # rev19: the copy was written for other files
             remade.add(l["variant_id"])
@@ -622,7 +641,7 @@ def do_publish(limit: int | None, variant: str | None = None):
         sys.exit(str(err))
 
     def save():
-        pub["generated"] = datetime.now().isoformat(timespec="minutes"); pub_path.write_text(json.dumps(pub, indent=2))
+        pub["generated"] = datetime.now().isoformat(timespec="minutes"); queuefile.save_records(pub_path, pub)
 
     skipped = failed = late = 0
     with client() as c:
@@ -635,7 +654,7 @@ def do_publish(limit: int | None, variant: str | None = None):
             if (cards.get(L["variant_id"]) or {}).get("card"):                 # rev22: the card lives on the design card
                 files["card"] = cards[L["variant_id"]]["card"]
             if (cards.get(L["variant_id"]) or {}).get("mockups"):              # rev24: so do the mock-ups
-                files["mockups"] = cards[L["variant_id"]]["mockups"]
+                files["mockups"] = cards[L["variant_id"]]["mockups"]; files["mockup_alts"] = cards[L["variant_id"]].get("mockup_alts") or []   # rev27
             if L.get("digital") is not True:
                 print(f"  {L['variant_id']}\n    SKIP physical listing: digital only until the physical line starts"); skipped += 1; continue
             rec = by_variant.get(L["variant_id"])
@@ -709,12 +728,14 @@ def publish_one(c, shop_id, L, price, files, slug, rec, pub, by_variant, save):
             fname = file_slug(L["title"])
             if not L.get("digital", True):
                 uploads = []                                  # physical: no digital files on the listing
-            elif files.get("bundle"):                                             # rev17: a bundle is its zip file(s), nothing else
+            elif files.get("bundle") and files["bundle"].get("kind") != "set":    # rev17: a bundle is its zip file(s), nothing else; rev26: a set also ships the design
                 zs = files["bundle"]["zips"]
                 uploads = [(OUT / z, Path(z).name) for z in zs]                   # typeset names them for the buyer: christmas-bundle-21-designs.zip
             elif any(files.get(k) for k in ("svg", "cut_svg", "cut_1color_svg")):   # rev17: the SVG files travel in one zip
                 uploads.append((svg_zip(files, fname, L["variant_id"]), etsy_filename(fname, ".zip")))
-            if L.get("digital", True) and files.get("print_png") and not files.get("bundle"):
+            if (files.get("bundle") or {}).get("kind") == "set":                  # rev26: the set's zip of illustrations, after the design's own zip
+                uploads += [(OUT / z, Path(z).name) for z in files["bundle"]["zips"]]
+            if L.get("digital", True) and files.get("print_png") and (not files.get("bundle") or files["bundle"].get("kind") == "set"):
                 tail = "-back-light-shirts" if is_pair(files) else ""                 # rev23
                 uploads.append((OUT / files["print_png"], etsy_filename(fname, f"{tail}-{files.get('print_px')}px.png")))
             if L.get("digital", True) and files.get("dark_png") and not files.get("bundle"):   # rev23: the dark-shirt back print, loose too
@@ -801,7 +822,7 @@ def do_attributes(args: list[str]):
             except (httpx.HTTPError, RuntimeError, ValueError) as err:
                 p["attributes_error"] = str(err)[:300]
                 print(f"  listing {p['listing_id']}  FAILED  {str(err)[:300]}")
-            pub_path.write_text(json.dumps(pub, indent=2))
+            queuefile.save_records(pub_path, pub)
     print(f"{ok} of {len(todo)} draft(s) have their attributes.")
 
 
@@ -818,6 +839,216 @@ def do_attr_cache():
 
 
 # ---------------------------------------------------------------- stale
+def upload_image_at(c: httpx.Client, shop_id: str, listing_id: int, path: Path, rank: int, alt: str) -> dict:
+    """rev25: uploadListingImage with overwrite=true: replaces the image at this rank (or adds one when the rank is free)."""
+    with open(path, "rb") as f:
+        r = c.post(f"/shops/{shop_id}/listings/{listing_id}/images",
+                   files={"image": (path.name, f, "image/jpeg")}, data={"rank": str(rank), "overwrite": "true", "alt_text": alt[:500]})
+    if r.status_code not in (200, 201):
+        raise RuntimeError(f"image upload failed {r.status_code}: {r.text[:300]}")
+    return r.json()
+
+
+def do_update(args: list[str]):
+    """rev25: bring existing Etsy drafts in line with their (rewritten) copy: title, description, tags, section, ladder price, photos.
+    Dry run unless --apply. Only drafts; approved designs; copy that passes the listing rules."""
+    apply = "--apply" in args
+    set_live = "--set-live" in args                                             # rev26
+    variant = args[args.index("--variant") + 1] if "--variant" in args else None
+    e = env_read(); shop_id = e.get("ETSY_SHOP_ID") or sys.exit("run whoami first")
+    listings = {l.get("variant_id"): l for l in json.loads((QUEUE / "05-listings.json").read_text())["listings"] if l.get("variant_id")}
+    pub_path = QUEUE / "07-published.json"; pub = json.loads(pub_path.read_text())
+    recs = [p for p in pub["published"] if p.get("listing_id") and p.get("complete") and p.get("variant_id") in listings
+            and (variant is None or p["variant_id"] == variant)]
+    statuses = design_statuses()
+    p03 = QUEUE / "03-designs.json"
+    cards = {v.get("variant_id"): v.get("files") or {} for d in json.loads(p03.read_text()).get("designs", []) for v in d.get("variants", [])}
+    ctx = listing_rules.Context()
+    save = lambda: queuefile.save_records(pub_path, pub)
+    n_ok = n_held = n_same = 0
+    with client() as c:
+        for p in recs:
+            L = listings[p["variant_id"]]; lid = p["listing_id"]
+            r = c.get(f"/listings/{lid}")
+            if r.status_code != 200:
+                print(f"  {lid}: getListing {r.status_code}; skipped"); continue
+            cur = r.json()
+            is_set = ((L.get("files") or {}).get("bundle") or {}).get("kind") == "set"   # rev26
+            if cur.get("state") != "draft" and not (set_live and is_set and cur.get("state") == "active"):
+                if variant: print(f"  {lid}: state {cur.get('state')}, not a draft: HERALD only updates drafts (an active framed set needs --set-live)")
+                continue
+            why = ([f"design is {statuses.get(p['variant_id'])}"] if statuses.get(p["variant_id"]) not in APPROVED else []) + \
+                  ([] if L.get("status") == "ready" else [f"listing is {L.get('status')}"]) + ctx.validate(L)
+            if why:
+                n_held += 1; print(f"  {lid} {p['variant_id']}\n    HELD: " + "; ".join(why)); continue
+            price = listing_rules.ladder_price(listing_rules.design_count(L.get("files") or {}))
+            inv = c.get(f"/listings/{lid}/inventory"); inv.raise_for_status(); inv = inv.json()
+            cur_prices = sorted({o["price"]["amount"] / o["price"]["divisor"] for pr in inv["products"] for o in pr["offerings"]})
+            sid = section_id(c, shop_id, L)
+            files = {**(L.get("files") or {}), **{k: v for k, v in (cards.get(p["variant_id"]) or {}).items() if k in ("card", "mockups", "mockup_alts")}}
+            want = {"title": L["title"], "description": L["description"], "tags": list(L["tags"][:13]), "shop_section_id": sid}
+            un = lambda v: [html.unescape(x) for x in v] if isinstance(v, list) else (html.unescape(v) if isinstance(v, str) else v)   # rev25b: Etsy returns ' as &#39;
+            diff = [k for k in want if (sorted(un(cur.get(k) or [])) != sorted(want[k]) if k == "tags" else un(cur.get(k)) != want[k])]
+            price_diff = cur_prices != [round(float(price), 2)]
+            imgs = c.get(f"/listings/{lid}/images"); imgs.raise_for_status(); imgs = imgs.json().get("results", [])
+            if cur.get("state") == "active" and {i["listing_image_id"] for i in imgs} != {i["listing_image_id"] for i in p.get("images") or []}:   # rev26
+                n_held += 1; print(f"  {lid} {p['variant_id']}\n    HELD: photos on this active listing are not all HERALD's own"); continue
+            fl = c.get(f"/shops/{shop_id}/listings/{lid}/files"); fl.raise_for_status(); have_f = {x.get("filename") for x in fl.json().get("results", [])}   # rev26
+            add_zips = [z for z in ((L.get("files") or {}).get("bundle") or {}).get("zips", []) if is_set and Path(z).name not in have_f]
+            std = listing_images(files, p["variant_id"]) if files.get("card") else []        # rev25b: the standard photo set
+            has_card = bool(std) and len(imgs) < len(std)                                 # replace photos only when the listing has fewer
+            if not diff and not price_diff and not has_card and not add_zips:
+                n_same += 1; continue
+            print(f"  {lid} {p['variant_id']}")
+            for k in diff:
+                if k == "description":
+                    print(f"    description: {len(cur.get(k) or '')} -> {len(want[k])} characters")
+                else:
+                    print(f"    {k}: {cur.get(k)!r}\n      -> {want[k]!r}")
+            if price_diff: print(f"    price: {cur_prices} -> {price}")
+            shots = std if has_card else []
+            if shots: print(f"    photos: {len(imgs)} now -> {', '.join(a for a, _ in shots)} at ranks 1-{len(shots)}")
+            if add_zips: print(f"    files: add {', '.join(Path(z).name for z in add_zips)} (keeps {sorted(have_f)})")
+            if not apply:
+                n_ok += 1; continue
+            p["before_update"] = {"files": sorted(have_f), "at": datetime.now().isoformat(timespec="seconds"), "title": cur.get("title"), "description": cur.get("description"),
+                                  "tags": cur.get("tags"), "shop_section_id": cur.get("shop_section_id"), "prices": cur_prices,
+                                  "images": [{"listing_image_id": i["listing_image_id"], "rank": i["rank"]} for i in imgs]}
+            p["update_ok"] = False; save()                                  # the before-values are on disk BEFORE any write
+            if diff:
+                body = {"title": want["title"], "description": want["description"], "tags": ",".join(want["tags"])}
+                if sid: body["shop_section_id"] = sid
+                u = c.patch(f"/shops/{shop_id}/listings/{lid}", data=body)
+                if u.status_code != 200:
+                    print(f"    updateListing FAILED {u.status_code}: {u.text[:300]}"); continue
+            if price_diff:
+                prods = [{"sku": pr.get("sku") or "", "property_values": [{k: v for k, v in pv.items() if k in ("property_id", "property_name", "scale_id", "value_ids", "values")} for pv in pr.get("property_values") or []],
+                          "offerings": [{"price": round(float(price), 2), "quantity": o["quantity"], "is_enabled": o["is_enabled"], "readiness_state_id": o.get("readiness_state_id")}
+                                        for o in pr["offerings"] if not o.get("is_deleted")]} for pr in inv["products"] if not pr.get("is_deleted")]
+                body = {"products": prods, **{k: inv.get(k) or [] for k in ("price_on_property", "quantity_on_property", "sku_on_property", "readiness_state_on_property")}}
+                u = c.put(f"/listings/{lid}/inventory", json=body)
+                if u.status_code not in (200, 201):
+                    print(f"    updateListingInventory FAILED {u.status_code}: {u.text[:300]}"); continue
+            new_imgs = []
+            for rank, (alt, path) in enumerate(shots, start=1):
+                res = upload_image_at(c, shop_id, lid, path, rank, f"{L['title'][:80]} — {alt}")
+                new_imgs.append({"rank": rank, "listing_image_id": res.get("listing_image_id")})
+            for i, z in enumerate(add_zips):                                     # rev26: adds only; nothing is deleted
+                res = upload_file(c, shop_id, lid, OUT / z, Path(z).name, len(have_f) + 1 + i)
+                p.setdefault("files", []).append({"name": Path(z).name, "listing_file_id": res.get("listing_file_id"), "bytes": (OUT / z).stat().st_size})
+            if shots:
+                p["images"] = new_imgs; p["card_uploaded"] = True
+            p["update_ok"] = True; p["updated_at"] = datetime.now().isoformat(timespec="seconds"); save()
+            n_ok += 1; print("    updated")
+    print(f"done — {n_ok} draft(s) {'updated' if apply else 'would be updated (dry run; --apply sends)'}, {n_same} already match, {n_held} held. "
+          "HERALD only updates drafts and never activates a listing.")
+
+
+def do_live_photos(args: list[str]):
+    """rev28: the standard photo set on ACTIVE listings. Photos only; dry run unless --apply."""
+    apply = "--apply" in args
+    variant = args[args.index("--variant") + 1] if "--variant" in args else None
+    skip = set(args[args.index("--skip") + 1].split(",")) if "--skip" in args else set()      # designs Hov or Claude held back after looking at their photos
+    e = env_read(); shop_id = e.get("ETSY_SHOP_ID") or sys.exit("run whoami first")
+    pub_path = QUEUE / "07-published.json"; pub = json.loads(pub_path.read_text())
+    cards = {v.get("variant_id"): v.get("files") or {} for d in json.loads((QUEUE / "03-designs.json").read_text()).get("designs", []) for v in d.get("variants", [])}
+    statuses = design_statuses(); save = lambda: queuefile.save_records(pub_path, pub)
+    n_ok = n_held = n_same = n_fail = 0
+    with client() as c:
+        for p in pub["published"]:
+            lid = p.get("listing_id"); vid = p.get("variant_id")
+            if not lid or (variant and vid != variant) or vid in skip or p.get("etsy_state") != "active" or not (cards.get(vid) or {}).get("deck_at") or not (cards.get(vid) or {}).get("mockups"):
+                continue
+            cur = c.get(f"/listings/{lid}"); cur.raise_for_status(); cur = cur.json()
+            if cur.get("state") != "active":
+                print(f"  {lid}: state {cur.get('state')}, skipped"); continue
+            imgs = c.get(f"/listings/{lid}/images"); imgs.raise_for_status(); imgs = imgs.json().get("results", [])
+            why = ([f"design is {statuses.get(vid)}"] if statuses.get(vid) not in APPROVED else []) + \
+                  (["a photo on Etsy is not HERALD's own"] if {i["listing_image_id"] for i in imgs} - {i.get("listing_image_id") for i in p.get("images") or []} else [])
+            if why:
+                n_held += 1; print(f"  {lid} {vid}\n    HELD: " + "; ".join(why)); continue
+            shots = listing_images(cards[vid], vid)
+            if len(imgs) >= len(shots):
+                n_same += 1; continue
+            print(f"  {lid} {vid}\n    photos: {len(imgs)} now -> {len(shots)}: {', '.join(a for a, _ in shots)}", flush=True)
+            if not apply:
+                n_ok += 1; continue
+            p["before_photos"] = {"at": datetime.now().isoformat(timespec="seconds"), "images": [{"listing_image_id": i["listing_image_id"], "rank": i["rank"]} for i in imgs]}
+            p["live_photos_ok"] = False; save()                                 # the before-values are on disk BEFORE any write
+            title = html.unescape(cur.get("title") or "")
+            try:
+                for rank, (alt, path) in enumerate(shots, start=1):
+                    upload_image_at(c, shop_id, lid, path, rank, f"{title[:80]} — {alt}")
+                p["live_photos_ok"] = True; p["live_photos_at"] = datetime.now().isoformat(timespec="seconds"); n_ok += 1; print("    updated", flush=True)
+            except Exception as ex:
+                n_fail += 1; print(f"    FAILED: {type(ex).__name__}: {str(ex)[:200]}", flush=True)
+            now_imgs = c.get(f"/listings/{lid}/images"); now_imgs.raise_for_status()
+            p["images"] = [{"rank": i["rank"], "listing_image_id": i["listing_image_id"]} for i in now_imgs.json().get("results", [])]; p["card_uploaded"] = True; save()
+    print(f"done — {n_ok} active listing(s) {'updated' if apply else 'would be updated (dry run; --apply sends)'}, {n_same} already have them, {n_held} held, {n_fail} failed. Photos only.")
+
+
+BARE_PHOTO = re.compile(r"(?:— |\()(on white|on charcoal|design \d+|light and dark shirt versions, front and back)\)?\s*$")
+
+
+def do_band_photos(args: list[str]):
+    """rev29: put the protective band on the bare-design photos of existing listings. Only those photos change, each at its own rank. Dry run unless --apply."""
+    apply, redo = "--apply" in args, "--redo" in args
+    variant = args[args.index("--variant") + 1] if "--variant" in args else None
+    e = env_read(); shop_id = e.get("ETSY_SHOP_ID") or sys.exit("run whoami first")
+    pub_path = QUEUE / "07-published.json"; pub = json.loads(pub_path.read_text())
+    cards = {v.get("variant_id"): v.get("files") or {} for d in json.loads((QUEUE / "03-designs.json").read_text()).get("designs", []) for v in d.get("variants", [])}
+    save = lambda: queuefile.save_records(pub_path, pub)
+    n_ok = n_held = n_same = n_fail = n_photos = 0
+    with client() as c:
+        for p in pub["published"]:
+            lid, vid = p.get("listing_id"), p.get("variant_id")
+            if not lid or (variant and vid != variant) or p.get("etsy_state") not in ("active", "draft", "inactive"):
+                continue
+            f = cards.get(vid) or {}; b = f.get("bundle") or {}; is_set = b.get("kind") == "set"; collage = bool(b) and not is_set
+            if p.get("etsy_state") == "inactive" and not is_set:             # Hov's deactivated duplicates are not on view
+                continue
+            if p.get("band_ok") and not redo:
+                n_same += 1; continue
+            cur = c.get(f"/listings/{lid}"); cur.raise_for_status(); cur = cur.json()
+            if cur.get("state") not in ("active", "draft", "inactive"):
+                print(f"  {lid}: state {cur.get('state')}, skipped"); continue
+            imgs = c.get(f"/listings/{lid}/images"); imgs.raise_for_status(); imgs = sorted(imgs.json().get("results", []), key=lambda i: i["rank"])
+            why = ["a photo on Etsy is not HERALD's own"] if {i["listing_image_id"] for i in imgs} - {i.get("listing_image_id") for i in p.get("images") or []} else []
+            if not why:
+                try:
+                    shots = dict(listing_images(f, vid))
+                except Exception as ex:
+                    why = [f"photos could not be built: {type(ex).__name__}: {str(ex)[:120]}"]
+            todo = []
+            if not why:
+                for i in imgs:
+                    alt = html.unescape(i.get("alt_text") or ""); m = BARE_PHOTO.search(alt)
+                    if not m or (collage and m[1].startswith("on ")):
+                        continue
+                    if m[1] not in shots:
+                        why.append(f"no photo built for {m[1]!r}"); continue
+                    todo.append((i["rank"], m[1], shots[m[1]], alt))
+                if not todo and not why:
+                    why.append("no bare photo found by its alt text")
+            if why:
+                n_held += 1; print(f"  {lid} {vid}\n    HELD: " + "; ".join(why), flush=True); continue
+            print(f"  {lid} [{cur.get('state')}] {vid}\n    band on: " + ", ".join(f"{r}:{n}" for r, n, _, _ in todo), flush=True)
+            n_photos += len(todo)
+            if not apply:
+                n_ok += 1; continue
+            p["before_band"] = {"at": datetime.now().isoformat(timespec="seconds"), "images": [{"listing_image_id": i["listing_image_id"], "rank": i["rank"], "alt_text": i.get("alt_text")} for i in imgs]}
+            p["band_ok"] = False; save()                                     # the before-values are on disk BEFORE any write
+            try:
+                for rank, _, path, alt in todo:
+                    upload_image_at(c, shop_id, lid, path, rank, alt)
+                p["band_ok"] = True; p["band_at"] = datetime.now().isoformat(timespec="seconds"); n_ok += 1; print("    updated", flush=True)
+            except Exception as ex:
+                n_fail += 1; print(f"    FAILED: {type(ex).__name__}: {str(ex)[:200]}", flush=True)
+            now_imgs = c.get(f"/listings/{lid}/images"); now_imgs.raise_for_status()
+            p["images"] = [{"rank": i["rank"], "listing_image_id": i["listing_image_id"]} for i in now_imgs.json().get("results", [])]; save()
+    print(f"done — {n_ok} listing(s) {'updated' if apply else 'would be updated (dry run; --apply sends)'}, {n_photos} photo(s), {n_same} already banded, {n_held} held, {n_fail} failed. Photos only.")
+
+
 def do_states():
     """rev21: refresh etsy_state on every record that has a listing_id. One GET per listing; nothing is written to Etsy."""
     pub_path = QUEUE / "07-published.json"
@@ -827,10 +1058,15 @@ def do_states():
     with client() as c:
         for p in recs:
             r = c.get(f"/listings/{p['listing_id']}")
-            state = r.json().get("state") if r.status_code == 200 else ("gone" if r.status_code == 404 else f"HTTP {r.status_code}")
+            if r.status_code not in (200, 404):                                  # rev30: an error is not a listing state; the last known state stays
+                counts[f"HTTP {r.status_code}"] = counts.get(f"HTTP {r.status_code}", 0) + 1
+                if r.status_code == 429:
+                    print(f"Etsy rate limit reached ({r.headers.get('x-remaining-today')} calls left today, retry after {r.headers.get('retry-after')} s); stopping, known states kept.", flush=True); break
+                continue
+            state = r.json().get("state") if r.status_code == 200 else "gone"
             p["etsy_state"] = state; p["state_checked_at"] = datetime.now().isoformat(timespec="seconds")
             counts[state] = counts.get(state, 0) + 1
-    pub["generated"] = datetime.now().isoformat(timespec="minutes"); pub_path.write_text(json.dumps(pub, indent=2))
+    pub["generated"] = datetime.now().isoformat(timespec="minutes"); queuefile.save_records(pub_path, pub)
     print(f"{len(recs)} listing(s) checked on Etsy: {counts} -> {pub_path}")
 
 
@@ -873,6 +1109,8 @@ def do_stats():
 # ---------------------------------------------------------------- cli
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "help"
+    if cmd in ("publish", "test", "states") or (cmd in ("update", "attributes", "live-photos", "band-photos") and "--apply" in sys.argv):   # queuefile rev3
+        queuefile.hold_records(QUEUE, f"herald {cmd}")
     {"auth": do_auth, "sections": do_sections, "whoami": do_whoami, "test": lambda: do_publish(1), "taxonomy": lambda: do_taxonomy(sys.argv[2:]),
-     "publish": lambda: do_publish(None, sys.argv[sys.argv.index("--variant") + 1] if "--variant" in sys.argv else None), "stats": do_stats, "setup-physical": do_setup_physical, "partners": do_partners,
-     "properties": lambda: do_properties(sys.argv[2:]), "ship": lambda: do_ship(sys.argv[2:]), "carriers": do_carriers, "stale": do_stale, "states": do_states, "attributes": lambda: do_attributes(sys.argv[2:]), "attr-cache": do_attr_cache}.get(cmd, lambda: print(__doc__))()
+     "publish": lambda: do_publish(int(sys.argv[sys.argv.index("--max") + 1]) if "--max" in sys.argv else None, sys.argv[sys.argv.index("--variant") + 1] if "--variant" in sys.argv else None), "stats": do_stats, "setup-physical": do_setup_physical, "partners": do_partners,
+     "properties": lambda: do_properties(sys.argv[2:]), "ship": lambda: do_ship(sys.argv[2:]), "carriers": do_carriers, "stale": do_stale, "states": do_states, "band-photos": lambda: do_band_photos(sys.argv[2:]), "live-photos": lambda: do_live_photos(sys.argv[2:]), "update": lambda: do_update(sys.argv[2:]), "attributes": lambda: do_attributes(sys.argv[2:]), "attr-cache": do_attr_cache}.get(cmd, lambda: print(__doc__))()

@@ -1,0 +1,21 @@
+# catalog/blanks/mock_scenes.yaml rev1 - 2026-11-08 PST
+# Every mock-up scene and its placement, in the source image's own pixels. Measured by Claude on measuring grids, corrected by Hov over the placement tests of
+# 2026-11-08 (out/mockups/views/placement-test-3.jpg, variety-test-5.jpg). Used by agents/mockdeck.py. Mock-up sizes only: Hov prints a little larger.
+color_override: {crew: {Sand: [228, 223, 206]}}   # the PSD's Sand swatch is gray-green; this is Hov's sand sweatshirt photo
+backdrop: [245, 244, 241]
+scenes:
+  tee-folded: {kind: folded, family: tee, view: front, label: folded tee, dir: psd/1717 - Comfort Colors - Mockup - folded, pattern: "1717BohoFlatLay{color}.jpg",
+               rib: 870, hem: 2663, box: [1180, 1250], top_share: 0.40, body_axis: [1622.5, 0.1277], collar_axis: [1738, 0.135, 212], pull: 0.3, rotate: 7.5}
+  tee-flat-front: {kind: psd, family: tee, view: front, label: tee, base: tee1717-front, cx: 2030, seam: 670, body: 1992, box: [0.667, 0.625], down: 0.23, scale: 1.0, g_light: 0.70, g_dark: 0.85, lift: 40}
+  tee-flat-back: {kind: psd, family: tee, view: back, label: tee, base: tee1717-back, cx: 2045, seam: 510, body: 1950, box: [0.667, 0.625], down: 0.275, scale: 1.12, g_light: 0.70, g_dark: 0.85, lift: 40}
+  crew-a: {kind: psd, family: crew, view: front, label: crewneck, base: crew-a, cx: 2010, seam: 1108, body: 2045, box: [0.667, 0.625], down: 0.1247, scale: 1.0, g_light: 0.75, g_dark: 1.0, lift: 46}
+  crew-b: {kind: psd, family: crew, view: front, label: crewneck, base: crew-b, cx: 1865, seam: 1140, body: 1980, box: [0.667, 0.625], down: 0.2157, scale: 1.0, rotate: 1, g_light: 0.75, g_dark: 1.0, lift: 46}
+  model-black-front: {kind: photo, view: front, label: black crewneck on a model, file: bases/model-black-front/base.jpg, cx: 1370, top: 921, w: 1040}
+  model-black-back: {kind: photo, view: back, label: black crewneck on a model, file: bases/model-black-back/base.jpg, cx: 1150, top: 700, w: 860}
+  model-sand-front: {kind: photo, view: front, label: sand crewneck on a model, file: bases/model-sand-front/base.jpg, cx: 1015, top: 345, w: 560}
+  model-sand-back: {kind: photo, view: back, label: sand crewneck on a model, file: bases/model-sand-back/base.jpg, cx: 1040, top: 700, w: 690, max_h: 720}
+  hanger-black: {kind: photo, view: front, label: black crewneck on a hanger, file: bases/hanger-black/base.jpg, cx: 1275, top: 802, w: 755, box_h: 700}
+  live-white2: {kind: photo, view: front, label: white tee on a model, file: psd/drive-download-20261108T130940Z-1-001/White 2.jpg, cx: 2000, top: 1500, w: 1100}
+  live-natural: {kind: photo, view: front, label: natural tee on a model, file: psd/drive-download-20261108T130940Z-1-001/Natural.jpg, cx: 2130, top: 1370, w: 1490, nudge: {"2026-11-03-077-typeset-2026-11-06-1424-01": -70}}
+  live-navy: {kind: photo, view: front, label: navy tee on a model, file: psd/drive-download-20261108T130940Z-1-001/Navy.jpg, cx: 2126, top: 1345, w: 1450}
+  live-white-back: {kind: photo, view: back, label: white tee on a model, file: psd/drive-download-20261108T130940Z-1-001/White-Back.jpg, cx: 2190, top: 1150, w: 1490, rotate: 4}

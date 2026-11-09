@@ -1,0 +1,9 @@
+# foreman-alert.service — Elanel Agent Factory — rev1 — 2026-11-09 PST
+# Runs when foreman.service fails (OnFailure): tells Hov's phone a cycle died, unless FOREMAN already sent its own alert for this cycle.
+[Unit]
+Description=Elanel Agent Factory — phone alert when FOREMAN dies
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/elanel-factory
+ExecStart=%h/elanel-factory/.venv/bin/python %h/elanel-factory/agents/notify.py died

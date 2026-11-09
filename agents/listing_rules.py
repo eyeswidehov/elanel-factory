@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-listing_rules-rev3-2026-11-07.py
+listing_rules-rev4-2026-11-09.py
 Elanel Agent Factory — ETSY LISTING RULES (step 8b; shared helper, imported by SCRIBE, HERALD and FOREMAN)
 Created: 2026-11-06 21:00 PST (rev1)
 The rules Hov decided on 2026-11-06 after fixing the live shop by hand (CLAUDE.md "ETSY LISTING RULES"). Every rule is checked in code
@@ -10,7 +10,7 @@ Settings (price ladder, shop sections, credit, title limits) come from config/fa
 
 Rules (numbers as in CLAUDE.md):
   1  format word: "SVG" in the title only when an SVG ships (print or cut); cut-file words only when EVERY design has a cut file; "PNG" only with a PNG
-  2  title shape: at most 15 words, one comma, no pipes, no repeated word, no download filler; "Bundle" only for several designs
+  2  title shape: up to 140 characters, long-tail phrases chained with commas (rev4, Hov 2026-11-09), no pipes, a word at most 3 times, no download filler; "Bundle" only for several designs
   3  price: from the ladder by design count; a count the ladder does not cover holds the draft
   4  AI field: Etsy's Open API v3 has no field for "How is this digital content created?" (spec read 2026-11-06), so this is a note, not a check
   5  the one designer credit closes the description
@@ -32,10 +32,9 @@ ROOT = Path(__file__).resolve().parent.parent
 QUEUE = ROOT / "queue"
 CONFIG = ROOT / "config" / "factory.yaml"
 
-TITLE_RULE_TEXT = ("At most 15 words. Lead with the design's own phrase or subject, then the format word(s) that are included (SVG, PNG), "
-                   "then one short descriptor such as 'Retro Christmas Shirt Design'. One comma at most. No pipes (|). No word twice. "
-                   "No 'digital download' or 'instant download'. Say 'Bundle' only when the listing holds several designs. "
-                   "Buyer-search phrases belong in the tags, not the title.")
+TITLE_RULE_TEXT = ("Up to 140 characters. Lead with the design's own phrase or subject and the format word(s) that are included (SVG, PNG), "
+                   "then a chain of long-tail phrases a shopper would type, separated by commas, such as 'Retro Christmas Shirt Design, Funny Holiday Tee'. "
+                   "No pipes (|). A word may appear at most 3 times. No 'digital download' or 'instant download'. Say 'Bundle' only when the listing holds several designs.")
 STOP = {"a", "an", "and", "the", "for", "of", "to", "in", "on", "with", "or", "my", "your", "by", "at", "it", "is", "&"}
 _cfg = None
 
@@ -87,6 +86,8 @@ def title_shape_errors(title: str, files: dict, phrase: str = "") -> list[str]:
         errs.append(f"{len(ws)} words, at most {cfg['max_words']}")
     if title.count(",") > int(cfg["max_commas"]):
         errs.append(f"{title.count(',')} commas, at most {cfg['max_commas']}")
+    if len(title) > int(cfg["max_chars"]):
+        errs.append(f"{len(title)} characters, at most {cfg['max_chars']}")
     if "|" in title:
         errs.append("pipe-stacked (|)")
     low = title.lower()
@@ -94,14 +95,14 @@ def title_shape_errors(title: str, files: dict, phrase: str = "") -> list[str]:
         if f in low:
             errs.append(f"filler '{f}'")
     twice = {w for w in (norm_word(x) for x in phrase.split()) if [norm_word(y) for y in phrase.split()].count(w) > 1}   # rev3b: "Grace Upon Grace" may say Grace twice
-    seen = set()
+    uses, limit = {}, int(cfg["max_word_uses"])                               # rev4: long-tail chains repeat a word like Christmas; 3 is the ceiling
     for w in ws:
         n = norm_word(w)
         if len(n) < 3 or n in STOP:
             continue
-        if n in seen and n not in twice:
-            errs.append(f"'{w}' twice"); break
-        seen.add(n)
+        uses[n] = uses.get(n, 0) + 1
+        if uses[n] > limit and n not in twice:
+            errs.append(f"'{w}' more than {limit} times"); break
     many = design_count(files) > 1
     if re.search(r"\bbundles?\b", low) and not many:
         errs.append("says Bundle for one design")
@@ -112,7 +113,7 @@ def title_shape_errors(title: str, files: dict, phrase: str = "") -> list[str]:
 
 def fix_title_shape(title: str, files: dict, phrase: str = "") -> str:
     """Mechanical repair when the model will not: pipes become commas, segments are deduplicated, filler and repeated words dropped,
-    at most one comma and 15 words kept."""
+    the configured commas, words and characters kept."""
     cfg = config()["title"]
     t = title.replace("|", ",")
     for f in cfg.get("filler") or []:
@@ -123,19 +124,21 @@ def fix_title_shape(title: str, files: dict, phrase: str = "") -> str:
         if s and s.lower() not in {x.lower() for x in segs}:
             segs.append(s)
     twice = {w for w in (norm_word(x) for x in phrase.split()) if [norm_word(y) for y in phrase.split()].count(w) > 1}   # rev3b: "Grace Upon Grace" may say Grace twice
-    out, seen = [], set()
+    out, seen, limit = [], {}, int(cfg["max_word_uses"])
     for i, s in enumerate(segs[: int(cfg["max_commas"]) + 1]):
         kept = []
         for w in words_of(s):
             n = norm_word(w)
             if len(n) >= 3 and n not in STOP:
-                if n in seen and n not in twice: continue
-                seen.add(n)
+                if seen.get(n, 0) >= limit and n not in twice: continue
+                seen[n] = seen.get(n, 0) + 1
             kept.append(w)
         if kept: out.append(" ".join(kept))
     t = ", ".join(out)
     ws = words_of(t)[: int(cfg["max_words"])]
     t = " ".join(ws).strip(" ,")
+    while len(t) > int(cfg["max_chars"]):
+        t = t.rsplit(",", 1)[0].strip(" ,") if "," in t else t[: int(cfg["max_chars"])].rsplit(" ", 1)[0]
     if design_count(files) <= 1:
         t = re.sub(r"\s*\bbundles?\b", "", t, flags=re.I)
     return " ".join(t.split())
@@ -268,13 +271,13 @@ class Context:
                 and not self.on_etsy.get(l["variant_id"], {}).get("complete")]
 
 
-def held_count() -> int:
-    """For FOREMAN: how many pending listings the rules would hold."""
+def held_count():
+    """For FOREMAN: how many APPROVED pending listings the rules would hold (HERALD already refuses unapproved designs). A string means the check itself failed. rev4b"""
     try:
         ctx = Context()
-        return sum(1 for l in ctx.pending() if ctx.validate(l))
-    except Exception:
-        return 0
+        return sum(1 for l in ctx.pending() if ctx.card(l).get("status") in ("approved", "hov_star") and ctx.validate(l))
+    except Exception as e:
+        return f"{type(e).__name__}: {str(e)[:160]}"
 
 
 def main(argv: list[str]):

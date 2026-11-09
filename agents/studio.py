@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-studio-rev11-2026-11-06.py
+studio-rev12-2026-11-08.py
+rev12 2026-11-08 PST — print PNGs carry 300 DPI (Hov: "Yes, fix DPI").
 Elanel Agent Factory — STUDIO (Agent 6: print files, later mockups and video)
 Created: 2026-10-23 07:30 PDT  (rev1 — the "files" step only)
 rev11 2026-11-06 PST — the dark-background check (agents/darkcheck.py). Every file made here is measured for light specks and for a
@@ -267,9 +268,9 @@ def raster_print_files(rgba: Image.Image, dest: Path, stem: str, log) -> dict:
     for old in dest.glob("design-upscaled-*px.png"):   # rev4/rev5 model-upscaled files: superseded, remove
         old.unlink()
     big = rgba.resize((rgba.width * 2, rgba.height * 2), Image.LANCZOS)
-    big.save(dest / f"design-press-{big.width}px.png")
+    big.save(dest / f"design-press-{big.width}px.png", dpi=(300, 300))
     small = big.copy(); small.thumbnail((PRINT_PX, PRINT_PX), Image.LANCZOS)
-    small.save(dest / f"design-{PRINT_PX}.png")
+    small.save(dest / f"design-{PRINT_PX}.png", dpi=(300, 300))
     log(f"    raster: lanczos_2x -> {big.size} ({big.width/300:.1f} in at 300 DPI) in {time.time()-t0:.1f}s; etsy copy {small.size}")
     return {"print_png": rel(dest / f"design-{PRINT_PX}.png"), "print_px": small.width,
             "press_png": rel(dest / f"design-press-{big.width}px.png"), "press_px": big.width, "upscale": "lanczos_2x"}
@@ -295,7 +296,7 @@ def make_files(src: Path, dest: Path, finish: str, log) -> dict:
     dest.mkdir(parents=True, exist_ok=True)
     img = Image.open(src)
     rgba = trim(remove_paper(img))                                   # rev10
-    rgba.save(dest / "design-transparent.png")
+    rgba.save(dest / "design-transparent.png", dpi=(300, 300))
     out = {"finish": finish, "source": rel(src), "transparent_png": rel(dest / "design-transparent.png"),
            "size_px": list(rgba.size)}
     out["dark_check"] = darkcheck.check(rgba, dest / "on-dark.jpg")  # rev11

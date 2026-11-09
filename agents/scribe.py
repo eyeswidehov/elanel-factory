@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """
-scribe-rev15-2026-11-07.py
+scribe-rev18-2026-11-09.py
 Elanel Agent Factory — SCRIBE (Agent 5: listing copy)
+rev18 2026-11-09 PST — digital listings get their title from agents/titlerules.py: phrase + formats from the record, long-tail buyer phrases from the model, what the files are for. The model's own title stays only if that build breaks a listing rule. Hov 2026-11-09.
+rev17 2026-11-08 PST — digital listings get their 13 tags from agents/tagrules.py (format and print-method tags from the file record, the design's own phrase, buyer phrases from
+  config/tag-phrases.yaml chosen by the model). The model's own tags fill empty slots only, and stay as they are for a niche with no phrase list. Hov 2026-11-08: "some of these tags seem terrible".
+rev16 2026-11-08 PST — a framed set (files.bundle kind set): the model is told it is one framed design plus its 5 illustrations.
 rev15 2026-11-07 PST — streetwear pairs (a back print and a front chest print, each for light and dark shirts): the files block names the
   zip's eight files and the two loose back-print PNGs with measured sizes; the model is told it may say front and back, light and dark shirts.
 rev14 2026-11-06 PST — step 8b, the Etsy listing rules (agents/listing_rules.py, config/factory.yaml): the designer credit and the price
@@ -78,6 +82,9 @@ import httpx
 from PIL import Image
 
 import listing_rules                  # agents/listing_rules.py (rev14)
+import tagrules                       # agents/tagrules.py (rev17)
+import titlerules                     # agents/titlerules.py (rev18)
+import queuefile                      # rev3: the listing records' lock and save
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -324,7 +331,7 @@ def build_user_prompt(c: dict, clean_tags: list[str], v: dict | None = None) -> 
             "subject": design_subject(v), "style": v.get("style"), "angle": v.get("name"), "text_on_design": v.get("text") or "",
             "finish": v.get("finish"), "colors": files.get("colors") or [],
             "formats": [f.split()[0] for f in formats_of(files)],
-            "RULE": ("This design comes as a back print plus a matching front chest print, each in a version for light shirts and one for dark shirts: you may say front and back, and light and dark shirts. " if is_pair(files) else "")   # rev15
+            "RULE": ("This listing is a SET: one framed design plus its 5 illustrations as separate PNG files, 6 pieces in all. Say so plainly. " if (files.get("bundle") or {}).get("kind") == "set" else "") + ("This design comes as a back print plus a matching front chest print, each in a version for light shirts and one for dark shirts: you may say front and back, and light and dark shirts. " if is_pair(files) else "")   # rev15
                     + ("The SVG is a full-color print file, never a cut file: never write cut file, cricut, silhouette, cutting or vinyl. " if is_print_svg(files) else "") + "Name ONLY these formats in the title and tags. If SVG is not listed, the words svg, vector, cut file, cricut, silhouette must not appear anywhere. " + (f"This is a BUNDLE of {files['bundle']['count']} designs: the title must say bundle and give the number of designs; never describe it as one design." if is_bundle(files) else "This is ONE design: no bundle, pack, set or collection."),
         }
     return json.dumps(body, indent=2)
@@ -572,6 +579,21 @@ def write_listing(c: dict, reasoning_budget, log, entries, v: dict | None = None
             added = add_keyword_tags(L, c["keyword"], files_)                 # rev9
             if added:
                 log(f"    keyword tags added: {added}")
+            if c.get("digital", True):                                        # rev17
+                new_tags, why = tagrules.build(c.get("niche"), f"{L.title} {c.get('keyword')}", L.title, L.description, v,
+                                               lambda s_, u_: extract_json(call_llm(s_, u_, reasoning_budget, log)),
+                                               lambda t: any(h["phrase"] not in allowed for h in check_text(t, entries)), fallback=L.tags)
+                if new_tags and len(new_tags) == TAG_COUNT:
+                    L.tags = new_tags; log(f"    tags from the tag rules{' (' + why + ')' if why else ''}")
+                else:
+                    log(f"    tag rules not used ({why or 'short of 13'}); the model's tags stay")
+                new_title, title_errs, title_note = titlerules.build(L.title, v, {"niche": c.get("niche"), "description": L.description, "tags": L.tags},   # rev18
+                                                                     lambda s_, u_: extract_json(call_llm(s_, u_, reasoning_budget, log)),
+                                                                     lambda t: any(h["phrase"] not in allowed for h in check_text(t, entries)), from_phrase=True)
+                if title_errs:
+                    log(f"    title builder not used ({title_errs}); the model's title stays")
+                else:
+                    L.title = new_title; log(f"    title built: {new_title}")
             bad_words = missing_format_words(files_)
             if mentions(L.title, bad_words) or (PACK_RE.search(L.title) and not is_bundle(files_)):
                 L.title = (sanitize_copy(L.title, files_) if is_bundle(files_) else drop_pack_words(sanitize_copy(L.title, files_)))[:TITLE_MAX]; log(f"    title sanitized -> {L.title}")
@@ -688,7 +710,7 @@ def fill_attributes(concepts: dict, designs: list, args, log):
             continue
         l["attributes"] = design_attributes({**concepts.get(l["concept_id"], {}), "digital": l.get("digital", True)}, variants[vid], log)
         log(f"  {vid}  {l['attributes']}")
-        lpath.write_text(json.dumps(data, indent=2)); n += 1
+        queuefile.save_records(lpath, data); n += 1
     log(f"done: attributes on {n} record(s) -> {lpath}")
 
 
@@ -713,6 +735,7 @@ def main():
     except Exception as e:
         sys.exit(f"llama-server not reachable at {LLM_BASE_URL}: {e}")
 
+    queuefile.hold_records(QUEUE, "scribe")                               # queuefile rev3: before 05 is read
     concepts = {c["concept_id"]: c for c in json.loads((QUEUE / "01-concepts.json").read_text())["queue"]}
     designs = json.loads((QUEUE / "03-designs.json").read_text())["designs"] if (QUEUE / "03-designs.json").exists() else []
     if args.attributes:
@@ -758,7 +781,7 @@ def main():
             log(f"    PARKED needs_copy")
         existing["listings"] = [l for l in existing["listings"] if l.get("variant_id") != v["variant_id"]] + [rec]
         existing["generated"] = datetime.now().isoformat(timespec="minutes")
-        lpath.write_text(json.dumps(existing, indent=2))
+        queuefile.save_records(lpath, existing)
 
     log(f"done: {ok} ready, {fail} parked -> {lpath}")
 

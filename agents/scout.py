@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-scout-rev7-2026-11-03.py
+scout-rev8-2026-11-09.py
 Elanel Agent Factory — SCOUT (Agent 1: Demand)
 Created: 2026-10-19 08:00 PDT (rev1)  ·  rev2 2026-10-21 23:10 PDT  ·  rev3 02:20 PDT  ·  rev4 2026-10-24 02:50 PDT
 rev7 2026-11-03 PST — a merge keeps a concept's card `phrases`.
@@ -309,6 +309,9 @@ def main():
     ap.add_argument("--min-supply", type=int, default=20, help="skip keywords with fewer live listings than this")
     ap.add_argument("--dry-run", action="store_true", help="score and print only; do not write the queue")
     args = ap.parse_args()
+
+    if not (_yaml.safe_load((Path(__file__).resolve().parent.parent / "config/factory.yaml").read_text()).get("scout") or {}).get("enabled"):   # rev8
+        print("SCOUT is held: config scout.enabled is false (Hov 2026-11-09, waiting on Etsy's written answer about the API terms). Nothing was sent to Etsy."); return
 
     key = load_key()
     s = session(key)

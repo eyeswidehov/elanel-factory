@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-queuefile-rev2-2026-11-01.py
+queuefile-rev3-2026-11-09.py
 Elanel Agent Factory — shared, race-safe writes to the queue files
 Created: 2026-10-31 05:30 PDT  (rev1)
+rev3 2026-11-09 PST — hold_records() and save_records(): the listing records 05 and 07 get one lock for a whole command and a crash-safe save (pipeline audit Critical 1).
 rev2 2026-11-01 16:55 PST — update_json(): the same lock + fresh read + atomic write for any queue file. 01-concepts.json
   (BENCH decide, SCOUT merge, WARDEN) and 02-briefs.json (FORGE brief) were still rewritten unlocked from stale copies.
 
@@ -25,6 +26,10 @@ Owned fields, by convention (BENCH owns status / reasons / note / decided_at on 
 
 import fcntl
 import json
+import os
+import shutil
+import sys
+import time
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
@@ -41,6 +46,47 @@ def locked(path: Path):
             yield
         finally:
             fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+
+
+# ---- rev3: the listing records (05-listings.json, 07-published.json) -----------------------------------------------------------
+_records_lock = None
+
+
+def hold_records(queue_dir: Path, who: str, wait: float | None = None):
+    """Exclusive lock on the listing records, held until this process ends (the system frees it even after a crash). Call it BEFORE loading 05 or 07.
+    A second writer waits, then stops with exit code 3 and says who has the lock. The wait is RECORDS_LOCK_WAIT seconds, 900 by default."""
+    global _records_lock
+    if _records_lock is not None:
+        return
+    wait = float(os.environ.get("RECORDS_LOCK_WAIT", 900)) if wait is None else wait
+    fh = open(Path(queue_dir) / ".records.lock", "a+"); t0 = time.time(); told = False
+    while True:
+        try:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB); break
+        except BlockingIOError:
+            fh.seek(0); holder = fh.read().strip() or "another job"
+            if time.time() - t0 >= wait:
+                print(f"BUSY: the listing records are in use by {holder}. Nothing was changed; run this again when that finishes.", flush=True); sys.exit(3)
+            if not told:
+                print(f"waiting for the listing records (in use by {holder}) ...", flush=True); told = True
+            time.sleep(min(1.0, max(wait / 10, 0.05)))
+    fh.seek(0); fh.truncate(); fh.write(f"{who} (pid {os.getpid()}, since {datetime.now():%H:%M:%S})"); fh.flush()
+    _records_lock = fh
+
+
+def save_records(path: Path, data):
+    """Write 05 or 07 so that a crash leaves the old file or the new one, never half of one. The last version stays beside it as <name>.prev. Refuses without hold_records."""
+    if _records_lock is None:
+        raise RuntimeError(f"save_records({Path(path).name}) without hold_records: the listing records must be locked before they are loaded")
+    path = Path(path); tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    with open(tmp, "w") as f:
+        f.write(json.dumps(data, indent=2)); f.flush(); os.fsync(f.fileno())
+    if path.exists():
+        shutil.copy2(path, path.with_name(path.name + ".prev"))
+    os.replace(tmp, path)
+    d = os.open(path.parent, os.O_RDONLY)
+    try: os.fsync(d)
+    finally: os.close(d)
 
 
 def read_json(p: Path, default):
