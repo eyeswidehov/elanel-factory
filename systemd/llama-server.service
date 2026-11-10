@@ -11,7 +11,8 @@ After=network.target
 ExecStart=/usr/bin/distrobox enter strix-llama -- llama-server -m %h/models/Qwen3.6-35B-A3B-Q8_0.gguf -ngl 99 -fa on -c 32768 -np 4 --host 127.0.0.1 --port 8080 --alias qwen3.6-35b-a3b --reasoning off
 ExecStop=/bin/sh -c 'pkill -TERM -x llama-server || exit 0; i=0; while [ $i -lt 30 ]; do pgrep -x llama-server >/dev/null || exit 0; sleep 1; i=$((i+1)); done; echo "llama-server ignored TERM for 30 s: KILL"; pkill -KILL -x llama-server; sleep 1; exit 0'
 TimeoutStopSec=60
-SuccessExitStatus=137 143          # the wrapper's exit after the server was TERMed/KILLed by ExecStop: a stop, not a failure
+# 137/143: the wrapper's exit after ExecStop TERMed or KILLed the server; a stop, not a failure
+SuccessExitStatus=137 143
 Restart=on-failure
 RestartSec=5
 

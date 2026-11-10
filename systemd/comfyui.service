@@ -1,4 +1,7 @@
-# comfyui.service — Elanel Agent Factory — rev3 — 2026-10-24 13:30 PDT
+# comfyui.service — Elanel Agent Factory — rev4 — 2026-11-10 PST
+# rev4 (Hov: "Yes, fix ComfyUI"; same as llama-server.service rev2): the real server (`/opt/venv/bin/python main.py --port 8188`) runs in the
+#   strix-comfy container's own cgroup; systemd owns only the distrobox/podman wrappers. ExecStop ends the server itself first: TERM, up to
+#   30 s, then KILL, logged. It matches that exact command line, so keep the pattern in step with ExecStart if the flags' start changes.
 # rev3: --extra-model-paths-config removed again (model upscaler dropped; STUDIO rev6 uses 2x Lanczos of a 2048 render)
 [Unit]
 Description=ComfyUI (strix-comfy distrobox) on port 8188
@@ -6,6 +9,10 @@ After=network.target
 
 [Service]
 ExecStart=/usr/bin/distrobox enter strix-comfy -- bash -c 'cd /opt/ComfyUI && exec env HSA_TOOLS_DISABLE_REGISTER=1 TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1 TORCH_BLAS_PREFER_HIPBLASLT=1 /opt/venv/bin/python main.py --port 8188 --output-directory %h/comfy-outputs --disable-mmap --gpu-only --bf16-vae --disable-dynamic-vram --cache-classic'
+ExecStop=/bin/sh -c 'P="^/opt/venv/bin/python main.py --port 8188"; pkill -TERM -f "$P" || exit 0; i=0; while [ $i -lt 30 ]; do pgrep -f "$P" >/dev/null || exit 0; sleep 1; i=$((i+1)); done; echo "ComfyUI ignored TERM for 30 s: KILL"; pkill -KILL -f "$P"; sleep 1; exit 0'
+TimeoutStopSec=60
+# 137/143: the wrapper's exit after ExecStop TERMed or KILLed the server; a stop, not a failure
+SuccessExitStatus=137 143
 Restart=on-failure
 RestartSec=10
 
