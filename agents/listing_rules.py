@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-listing_rules-rev4-2026-11-09.py
+listing_rules-rev5-2026-11-10.py
+rev5 2026-11-10 00:15 PST — `Context.add_live(L)`: HERALD adds each new draft to the duplicate rule as it is made (audit Medium 6). tests/test_rules.py.
 Elanel Agent Factory — ETSY LISTING RULES (step 8b; shared helper, imported by SCRIBE, HERALD and FOREMAN)
 Created: 2026-11-06 21:00 PST (rev1)
 The rules Hov decided on 2026-11-06 after fixing the live shop by hand (CLAUDE.md "ETSY LISTING RULES"). Every rule is checked in code
@@ -168,6 +169,12 @@ class Context:
         for vid in self.live:
             k = self.dup_key(self.listings.get(vid) or {"variant_id": vid})
             if k: self._keys.setdefault(k, []).append(vid)
+
+    def add_live(self, L: dict):
+        """rev5: a draft made during this run counts for R7 at once, so two listings with one phrase, niche and layout can't both go out tonight."""
+        vid = L.get("variant_id"); k = self.dup_key(L)
+        if vid and k and vid not in self._keys.get(k, []):
+            self._keys.setdefault(k, []).append(vid)
 
     # ---- facts from the record
     def card(self, L: dict) -> dict:

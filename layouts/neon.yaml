@@ -1,0 +1,14 @@
+# layouts/neon.yaml rev2, 2026-11-09 PST: Hov's fonts swapped in (Hov: "Yes, swap them in").
+name: neon
+brief: "part1 one short word (up to 8 letters) in huge slanted capitals with a sunset gradient; part2 in script across its bottom; bottom a small line; top is not printed"
+sells_as: "retro 80s sunset lettering"
+words: parts
+niches: [1980s]
+pictures: icons
+height: "b.y + 160"
+steps:
+  - {kind: icon, name: hero_icon, cx: cx, top: 120, height: 560, max_w: 700}
+  - {kind: snowflakes, fill: pop, at: [[-900, 360, 70], [880, 300, 55], [-1300, 900, 45], [1320, 1000, 60]]}
+  - {kind: text, id: h, text: part1, case: upper, face: brasham, fill: chrome, outline: {fill: outline, width: 46}, max_w: 3000, size: 760, top: 1010, skew: -2}
+  - {kind: text, id: s, text: part2, face: alire, max_w: 2400, size: 520, y: "h.y + 0.45 * size", fill: pop, outline: {fill: outline, width: 30}, rotate: -6}
+  - {kind: text, id: b, text: bottom, case: upper, face: context, max_w: 2200, size: 120, spacing: 0.42, y: "s.y + 300", fill: ink}

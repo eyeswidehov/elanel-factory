@@ -1,0 +1,13 @@
+# layouts/bubble.yaml rev2, 2026-11-09 PST: Hov's fonts swapped in (Hov: "Yes, swap them in").
+name: bubble
+brief: "part1 and part2 in big puffy bubble letters stacked, part2 a little smaller; bottom small under them"
+sells_as: "Y2K bubble lettering"
+words: parts
+niches: [1980s]
+pictures: icons
+height: "b.y + 160"
+steps:
+  - {kind: snowflakes, fill: ink, at: [[-1250, 260, 90], [1300, 380, 70], [-1420, 1500, 60], [1380, 1650, 95]]}
+  - {kind: text, id: h, text: part1, case: upper, face: bumblebee, max_w: 3100, size: 1000, top: 200, fill: pop, outline: {fill: ink, width: 60}, rotate: -3}
+  - {kind: text, id: s, text: part2, case: upper, face: bumblebee, max_w: 2900, size: 820, y: "h.y + 0.92 * size", fill: paper, outline: {fill: ink, width: 60}, rotate: -3}
+  - {kind: text, id: b, text: bottom, case: upper, face: columbia, max_w: 2400, size: 130, spacing: 0.40, y: "s.y + 300", fill: ink}

@@ -11,6 +11,7 @@ and draws a design by running the file's `steps` in order. Adding a layout = add
 - `sells_as`: the style name on the BENCH card and in the listing copy.
 - `words`: `parts` (top, part1, part2, bottom) or `lines` (four rows; the stack layout).
 - `pictures`: `icons` (flat two-color icons from out/icons; cut files possible) or `art` (full-color illustrations from out/art; PNG only).
+- `niches`: optional list of niches the layout may be used in (e.g. `[1980s]`); without it, any niche. `brief` refuses a layout outside its niches (2026-11-09).
 - `on_request`: true when the layout is only made with `brief --layout <name>` (frame, stack).
 - `prints_est`: true when the page already prints "EST. 2026", so a small line starting "Est." or "Since" is refused.
 - `finish`: `worn` gives the design the antique finish.

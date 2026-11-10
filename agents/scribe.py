@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """
-scribe-rev18-2026-11-09.py
+scribe-rev20-2026-11-09.py
+rev20 2026-11-09 23:55 PST — pipeline audit: a model error (timeout, refused connection) skips that listing, saves nothing for it and goes on; 3 in a row stop the run; the done line counts them as failed (Low 5). "Transparent background" only when darkcheck.transparent_background() says so, not when one pixel is clear (Low 3).
+rev19 2026-11-09 PST — a model title over 140 characters or a repeated tag no longer parks a listing (3 of 70 in the first run).
 Elanel Agent Factory — SCRIBE (Agent 5: listing copy)
 rev18 2026-11-09 PST — digital listings get their title from agents/titlerules.py: phrase + formats from the record, long-tail buyer phrases from the model, what the files are for. The model's own title stays only if that build breaks a listing rule. Hov 2026-11-09.
 rev17 2026-11-08 PST — digital listings get their 13 tags from agents/tagrules.py (format and print-method tags from the file record, the design's own phrase, buyer phrases from
@@ -85,6 +87,7 @@ import listing_rules                  # agents/listing_rules.py (rev14)
 import tagrules                       # agents/tagrules.py (rev17)
 import titlerules                     # agents/titlerules.py (rev18)
 import queuefile                      # rev3: the listing records' lock and save
+import darkcheck                      # rev20: the transparent-background test
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -296,7 +299,7 @@ def file_lines(files: dict) -> list[str]:
             continue
         with Image.open(OUT / files[key]) as im:
             w, h = im.size
-            clear = im.mode == "RGBA" and im.getchannel("A").getextrema()[0] == 0
+            clear = darkcheck.transparent_background(im)                  # rev20: a share-of-canvas test, not one clear pixel (audit Low 3)
         lines.append(f"PNG{', transparent background' if clear else ''}, {w} x {h} px (about {w / PRINT_DPI:.1f} x {h / PRINT_DPI:.1f} in at {PRINT_DPI} DPI)")
     return lines
 
@@ -551,11 +554,13 @@ def write_listing(c: dict, reasoning_budget, log, entries, v: dict | None = None
         try:
             obj = extract_json(raw)
             if isinstance(obj, dict) and isinstance(obj.get("tags"), list):   # rev15: a tag over Etsy's 20 characters is dropped and refilled from the buyer tags
-                keep = [x.strip() for x in obj["tags"] if isinstance(x, str) and 0 < len(x.strip()) <= TAG_MAX_LEN]
+                keep = list(dict.fromkeys(x.strip() for x in obj["tags"] if isinstance(x, str) and 0 < len(x.strip()) <= TAG_MAX_LEN))   # rev19: duplicates dropped, like over-long tags
                 for x in clean_tags:
                     if len(keep) >= TAG_COUNT: break
                     if len(x) <= TAG_MAX_LEN and x not in keep: keep.append(x)
                 obj["tags"] = keep[:TAG_COUNT]
+            if isinstance(obj, dict) and isinstance(obj.get("title"), str) and len(obj["title"]) > TITLE_MAX:   # rev19: the title builder replaces it anyway; an over-long draft must not park the listing
+                obj["title"] = obj["title"][:TITLE_MAX].rsplit(" ", 1)[0]
             L = Listing(**obj)
         except (ValidationError, json.JSONDecodeError, TypeError) as e:
             last_err = str(e)[:600]
@@ -763,10 +768,18 @@ def main():
         log("nothing to do (approve designs in BENCH /designs and run studio.py files first, or use --redo)")
         return
 
-    ok = fail = 0
+    ok = fail = model_fail = in_a_row = 0
     for c, d, v in todo:
         log(f"  {v['variant_id']}  {c['keyword']}  [{v.get('name')}: {v.get('style')}]  files={formats_of(v.get('files') or {})}")
-        listing, err, stripped = write_listing(c, args.reasoning, log, entries, v)
+        try:                                                                  # rev20 (audit Low 5): one model timeout no longer ends the night
+            listing, err, stripped = write_listing(c, args.reasoning, log, entries, v)
+        except httpx.HTTPError as e:
+            model_fail += 1; in_a_row += 1
+            log(f"    MODEL ERROR, nothing saved, retried next run: {type(e).__name__}: {str(e)[:160]}")
+            if in_a_row >= 3:
+                log("    3 model errors in a row: the text model looks down; stopping here"); break
+            continue
+        in_a_row = 0
         rec = {"variant_id": v["variant_id"], "concept_id": c["concept_id"], "keyword": c["keyword"], "niche": c.get("niche", "default"),
                "digital": c.get("digital", True), "price_target": c.get("price_target"), "files": v.get("files"),
                "price": listing_rules.ladder_price(listing_rules.design_count(v.get("files") or {})) if c.get("digital", True) else None,   # rev14: the ladder (digital only); None = held
@@ -783,7 +796,7 @@ def main():
         existing["generated"] = datetime.now().isoformat(timespec="minutes")
         queuefile.save_records(lpath, existing)
 
-    log(f"done: {ok} ready, {fail} parked -> {lpath}")
+    log(f"done: {ok} ready, {fail} parked, {model_fail} failed (model error; retried next run) -> {lpath}")
 
 
 if __name__ == "__main__":

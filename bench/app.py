@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-bench/app.py — BENCH v2.12 (2026-11-02 23:15 PST) — Floor: log tail is the newest log by time; 04-files and 07-published are counted. v2.9 (rev9, 2026-10-24 05:30 PDT) — concept reasons (steer SCOUT) separate from design reasons (steer FORGE/LENS); score scale served to the page
+bench/app.py — BENCH v2.13 (2026-11-10 00:15 PST: Approve refused on a purged design, 409, audit Medium 2; the Floor counts 07 by its last Etsy state, Low 2). v2.12 (2026-11-02 23:15 PST) — Floor: log tail is the newest log by time; 04-files and 07-published are counted. v2.9 (rev9, 2026-10-24 05:30 PDT) — concept reasons (steer SCOUT) separate from design reasons (steer FORGE/LENS); score scale served to the page
 Elanel Agent Factory — the screen you work at.
 
 Serves the queue files as JSON and accepts your decisions. Agents never depend
@@ -211,6 +211,9 @@ def design_decide(d: DesignDecision):
                 continue
             for v in c.get("variants", []):
                 if v.get("variant_id") == d.variant_id:
+                    if v.get("purged_at") and d.status == "approved":   # 2026-11-09 (audit Medium 2): only a 512 px thumbnail is left
+                        raise HTTPException(409, "this design's full render was purged (tools/purge.py); only a 512 px thumbnail is left, "
+                                                 "so it can't be approved. Mark it Fix to have it rendered again")
                     v["status"] = d.status
                     v["reasons"] = d.reasons
                     v["note"] = d.note.strip()[:300]
@@ -246,7 +249,7 @@ def floor():
             items = [v for c in data["designs"] for v in c.get("variants", [])]
         counts = {}
         for it in items:
-            st = it.get("status") or it.get("state") or "?"   # v2.12: published records carry a state
+            st = it.get("etsy_state") or it.get("status") or it.get("state") or "?"   # v2.12: published records carry a state; v2.13: the last state read from Etsy first (audit Low 2)
             counts[st] = counts.get(st, 0) + 1
         queues[f.name] = {"total": len(items), "by_status": counts, "generated": data.get("generated")}
 

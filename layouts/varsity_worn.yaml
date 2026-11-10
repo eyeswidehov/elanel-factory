@@ -1,0 +1,17 @@
+# layouts/varsity_worn.yaml rev1, 2026-11-09 PST: the varsity arch in Burton Slab Rough with the worn finish (Hov kept it from the font samples).
+finish: worn
+name: varsity_worn
+brief: "part1 arched in rough slab capitals, part2 straight under it, both with a drop shadow; printed with the antique worn finish; bottom a small line"
+sells_as: "worn western slab arch lettering"
+words: parts
+pictures: icons
+height: "b.y + 160"
+steps:
+  - {kind: set, R: 2100, cy: 2500}
+  - {kind: arc, id: a0, text: part1, case: upper, face: burton, max_w: "R * 1.45", size: 640, spacing: 0.04, cx: "cx + 34", cy: "cy + 34", r: R, fill: ink, top: true}
+  - {kind: arc, id: a, text: part1, case: upper, face: burton, max_w: "R * 1.45", size: 640, spacing: 0.04, cx: cx, cy: cy, r: R, fill: pop, top: true}
+  - {kind: icon, name: hero_icon, cx: cx, top: 1000, height: 520, max_w: 640}
+  - {kind: text, id: h0, text: part2, case: upper, face: burton, max_w: 2900, size: 900, spacing: 0.03, cx: "cx + 40", top: 1600, fill: ink}
+  - {kind: text, id: h, text: part2, case: upper, face: burton, max_w: 2900, size: 900, spacing: 0.03, top: 1560, fill: pop, outline: {fill: ink, width: 26}}
+  - {kind: text, id: b, text: bottom, case: upper, face: columbia, max_w: 2200, size: 140, spacing: 0.30, y: "h.y + 260", fill: ink}
+  - {kind: rules_beside, ref: b, gap: 70, reach: 1350, width: 10, star_r: 40, star_gap: 70, fill: ink} 

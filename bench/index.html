@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BENCH</title>
-<!-- BENCH v2.11 — rev16 — 2026-10-30 20:40 PDT — product badge from catalog (SCOUT rev5 products[]); not-mine cards hidden by default, chip toggles. rev15 — 2026-10-24 14:30 PDT — default view is "to decide" on both pages: decided, superseded and failed cards are hidden until you pick another status chip; a card you are deciding stays until its panel closes. rev14 05:30 PDT — concept reasons of their own; score scale on the Approve page; band labels on cards. rev13 05:20 PDT — Floor shows FOREMAN's latest report. rev12 03:30 PDT — LENS score + flags on design cards; variants sorted by score within a concept. rev11 02:50 PDT — opportunity + demand on concept cards, sort chips. rev10 02:30 PDT — niche + status filters on Approve and Designs. rev9 00:15 PDT — 'png only' note on cards; needs_svg chip. rev8 07:50 PDT — shows STUDIO files (svg / print png) on approved design cards. rev7 06:10 PDT — Reject saves at once (reasons optional); only Fix waits for a reason. rev6 06:20 PDT — Elanel Agent Factory — decision model: Approve / Fix / Reject + reason chips + note; Star removed; rubric on the page -->
+<!-- BENCH v2.13 — rev17 — 2026-11-09 23:25 PST — pipeline audit: reason prompts no longer claim to steer SCOUT or teach LENS (nothing reads the logs); Fix hidden on typeset cards (FORGE can't act on it); Approve hidden on purged cards (the server refuses it too); Floor counts listings by their last Etsy state; the queue poll pauses while the tab is hidden. rev16 — 2026-10-30 20:40 PDT — product badge from catalog (SCOUT rev5 products[]); not-mine cards hidden by default, chip toggles. rev15 — 2026-10-24 14:30 PDT — default view is "to decide" on both pages: decided, superseded and failed cards are hidden until you pick another status chip; a card you are deciding stays until its panel closes. rev14 05:30 PDT — concept reasons of their own; score scale on the Approve page; band labels on cards. rev13 05:20 PDT — Floor shows FOREMAN's latest report. rev12 03:30 PDT — LENS score + flags on design cards; variants sorted by score within a concept. rev11 02:50 PDT — opportunity + demand on concept cards, sort chips. rev10 02:30 PDT — niche + status filters on Approve and Designs. rev9 00:15 PDT — 'png only' note on cards; needs_svg chip. rev8 07:50 PDT — shows STUDIO files (svg / print png) on approved design cards. rev7 06:10 PDT — Reject saves at once (reasons optional); only Fix waits for a reason. rev6 06:20 PDT — Elanel Agent Factory — decision model: Approve / Fix / Reject + reason chips + note; Star removed; rubric on the page -->
 <style>
   :root{
     --bg:#0f0b16; --panel:#19122a; --line:#2b2140; --ink:#efeaf7; --quiet:#a79cc0;
@@ -165,7 +165,7 @@ function renderApprove(){
   if(!allItems.length){ main.innerHTML = '<div class="empty">queue/01-concepts.json is empty. Run SCOUT.</div>'; return; }
   main.innerHTML = `<p class="help"><span class="kbd">←</span><span class="kbd">→</span>move
     <span class="kbd">A</span>approve <span class="kbd">R</span>reject
-    <span class="kbd">U</span>undo to pending · reasons are optional here; they steer SCOUT</p>` +
+    <span class="kbd">U</span>undo to pending · reasons are optional here; they are saved with your decision (no agent reads them yet)</p>` +
     scaleHtml() + filterBar(allItems, c=>c.niche||'default', cstatus, 'setFilter') + `<div class="grid" id="grid"></div>`;
   if(!items.length){ document.getElementById('grid').innerHTML = `<div class="empty">${fStatus==='todo' ? 'nothing left to decide — pick another status chip to see decided concepts' : 'nothing matches this filter'}</div>`; return; }
   const g = document.getElementById('grid');
@@ -280,8 +280,8 @@ function designCard(g, v, i){
       ${reasonsLine(v)}
       ${v.files ? `<div class="files">files ready: ${v.files.svg ? `<a href="/files/${esc(v.files.svg)}" download>svg</a> · ` : ''}<a href="/files/${esc(v.files.print_png)}" download>png ${v.files.print_px}px</a>${v.files.colors ? ` · ${v.files.colors.length} colors` : ''}${v.files.png_only ? `<div style="color:var(--quiet);margin-top:2px">${esc(v.files.svg_note)}</div>` : ''}${v.files.dark_check && !v.files.dark_check.ok ? (v.files.dark_check.ok_by ? `<div style="color:var(--quiet);margin-top:2px">dark-background check: released by ${esc(v.files.dark_check.ok_by)}</div>` : `<div style="color:var(--red);margin-top:2px">HELD from Etsy: ${esc(v.files.dark_check.why)}${v.files.dark_check.preview ? ` · <a style="color:var(--red)" href="/files/${esc(v.files.dark_check.preview)}" target="_blank">see it on dark</a>` : ''}</div>`) : ''}</div>` : (v.status==='approved' ? `<div class="files" style="color:var(--quiet)">approved · run studio.py files</div>` : '')}
       ${failed || v.status==='superseded' ? '' : `<div class="btns">
-        <button class="${v.status==='approved'?'on':''}" onclick="ddecide(${i},'approved')">Approve</button>
-        <button class="fixb ${v.status==='fix'?'on':''}" onclick="ddecide(${i},'fix')">Fix</button>
+        ${v.purged_at ? `<span style="color:var(--quiet)">render purged: only a thumbnail is left</span>` : `<button class="${v.status==='approved'?'on':''}" onclick="ddecide(${i},'approved')">Approve</button>`}
+        ${v.made_by==='typeset' ? '' : `<button class="fixb ${v.status==='fix'?'on':''}" onclick="ddecide(${i},'fix')">Fix</button>`}
         <button class="rejb ${v.status==='hov_rejected'?'on':''}" onclick="ddecide(${i},'hov_rejected')">Reject</button></div>
       ${panelHtml('d', i, v)}`}
     </div></div>`;
@@ -302,9 +302,8 @@ function chipsFor(status, kind){
 function panelHtml(kind, i, o){
   if(!o._panel) return '';
   const status = o._panel, chips = chipsFor(status, kind), on = new Set(o._reasons || []);
-  const title = kind==='c' ? (status==='approved' ? 'Why (optional) — steers SCOUT toward more like this' : 'Why (optional) — steers SCOUT away from this') :
-                status==='approved' ? 'Why (optional) — teaches LENS what you like' :
-                status==='fix' ? 'What to fix (pick at least one) — FORGE acts on these' : 'Why (optional) — teaches LENS what to avoid';
+  const title = kind==='c' ? 'Why (optional) — saved with your decision; no agent reads it yet' :      // 2026-11-09 audit Medium 7: nothing reads these logs
+                status==='fix' ? 'What to fix (pick at least one) — FORGE acts on these' : 'Why (optional) — saved with your decision; no agent reads it yet';
   return `<div class="panel" onclick="event.stopPropagation()">
     <div class="ptitle">${title}</div>
     <div class="chips">${chips.map(([k,[g,label]],n)=>`<span class="chip ${on.has(k)?'on':''}" onclick="toggleReason('${kind}',${i},'${k}')"><span class="n">${n+1}</span>${esc(label)}</span>`).join('')}</div>
@@ -337,7 +336,7 @@ function toggleReason(kind, i, k){
   const o = objFor(kind, i); const set = new Set(o._reasons||[]); set.has(k) ? set.delete(k) : set.add(k);
   o._reasons = [...set]; saveDecision(kind, i).then(()=>rerender(kind));
 }
-function setNote(kind, i, v){ const o = objFor(kind, i); o._note = v; clearTimeout(o._t); o._t = setTimeout(()=>saveDecision(kind,i), 500); }
+function setNote(kind, i, v){ const o = objFor(kind, i); o._note = v; clearTimeout(o._t); o._t = setTimeout(()=>saveDecision(kind,i), 2000); }   // rev17: 2 s pause before a note saves (fewer repeat rows in the log)
 function closePanel(kind, i){
   const o = objFor(kind, i); saveDecision(kind, i).then(()=>{
     o._panel = null;
@@ -400,8 +399,8 @@ document.addEventListener('keydown', e=>{
   const k = e.key.toLowerCase();
   if(k==='arrowright' || k==='arrowdown'){ dsel=Math.min(dsel+1,dflat.length-1); renderDesigns(); e.preventDefault(); }
   else if(k==='arrowleft' || k==='arrowup'){ dsel=Math.max(dsel-1,0); renderDesigns(); e.preventDefault(); }
-  else if(k==='a') ddecide(dsel,'approved');
-  else if(k==='f') ddecide(dsel,'fix');
+  else if(k==='a' && !(dflat[dsel] && dflat[dsel].v.purged_at)) ddecide(dsel,'approved');
+  else if(k==='f' && !(dflat[dsel] && dflat[dsel].v.made_by==='typeset')) ddecide(dsel,'fix');   // 2026-11-09: Fix does nothing on typeset cards
   else if(k==='r') ddecide(dsel,'hov_rejected');
   else if(k==='u') ddecide(dsel,'pending_lens');
   else if(k==='z'){ const im = main.querySelector('.dcard.sel img'); if(im) zoom(im.src); }
@@ -450,7 +449,7 @@ function esc(s){ return String(s ?? '').replace(/[&<>"']/g, m=>({'&':'&amp;','<'
 
 if(page==='approve'){ loadConcepts(); }
 else if(page==='designs'){ loadDesigns(); }
-else { loadFloor(); setInterval(loadFloor, 3000); }
+else { loadFloor(); setInterval(()=>{ if(!document.hidden) loadFloor(); }, 10000); }   // rev17: every 10 s, and not while the tab is hidden
 </script>
 </body>
 </html>

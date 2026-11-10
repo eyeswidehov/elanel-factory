@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """
-backup-rev1-2026-11-07.py
+backup-rev2-2026-11-09.py
+rev2 2026-11-09 23:50 PST — pipeline audit Low 4: a path in a set that no longer exists makes the set FAILED (it was skipped and counted ok);
+  `run --auto` runs `restic check` (read-only) every config backup.check_every_days (7) and records it in out/status/backup.json "check".
 Elanel factory backup (Hov 2026-11-07: "we should backup the out folder and any other folder that needs to be backed up").
 Created: 2026-11-07 22:25 PST (rev1)
 
@@ -109,7 +111,7 @@ def backup_set(c: dict, name: str, dry: bool) -> dict:
             summary = m
     errs = [json.loads(l).get("error", {}).get("message", l) for l in r.stdout.splitlines() if '"message_type":"error"' in l][:5]
     out = {"factory": "elanel-etsy", "set": name, "when": datetime.now().isoformat(timespec="seconds"), "dry_run": dry,
-           "ok": r.returncode == 0, "exit": r.returncode, "seconds": round(time.time() - t0, 1), "paths": paths, "missing_paths": missing,
+           "ok": r.returncode == 0 and not missing, "exit": r.returncode, "seconds": round(time.time() - t0, 1), "paths": paths, "missing_paths": missing,   # rev2: a gone path fails the set
            "snapshot": summary.get("snapshot_id"), "files_new": summary.get("files_new"), "files_changed": summary.get("files_changed"),
            "files_total": summary.get("total_files_processed"), "bytes_total": summary.get("total_bytes_processed"),
            "bytes_added": summary.get("data_added"), "errors": errs or ([r.stderr.strip()[-300:]] if r.returncode and r.stderr.strip() else [])}
@@ -147,6 +149,14 @@ def cmd_run(a):
         print(f"  {name}: {'ok' if res['ok'] else 'FAILED (exit %s)' % res['exit']}, {res['seconds']} s, snapshot {res['snapshot']}, "
               f"{res['files_total']} files / {gb(res['bytes_total'])} seen, {res['files_new']} new, {res['files_changed']} changed, {gb(res['bytes_added'])} added"
               + (f"; missing: {res['missing_paths']}" if res["missing_paths"] else "") + (f"; errors: {res['errors']}" if res["errors"] else ""))
+    if a.auto and not a.dry_run and not failed:                   # rev2 (audit Low 4): restic check (read-only) every check_every_days
+        last = (st.get("check") or {}).get("when")
+        if not last or (datetime.now() - datetime.fromisoformat(last)).days >= c.get("check_every_days", 7):
+            t0 = time.time(); r = subprocess.run(["restic", "check"], capture_output=True, text=True, env=env(c))
+            st["check"] = {"when": datetime.now().isoformat(timespec="seconds"), "ok": r.returncode == 0, "seconds": round(time.time() - t0, 1),
+                           "tail": (r.stdout + r.stderr).strip()[-300:]}
+            failed |= r.returncode != 0
+            print(f"  restic check: {'no errors' if r.returncode == 0 else 'FAILED'} ({st['check']['seconds']} s)")
     st["last_attempt"] = {"when": datetime.now().isoformat(timespec="seconds"), "ok": not failed, "why": why}
     if not a.dry_run:
         save_status(st)

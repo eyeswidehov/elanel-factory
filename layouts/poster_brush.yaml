@@ -1,0 +1,19 @@
+# layouts/poster_brush.yaml rev1, 2026-11-09 PST: the poster layout in Brawls Rough + Carmela (Hov: "Yes, swap them in"). poster.yaml is unchanged, so re-cut old designs still match their print files.
+name: poster_brush
+from: "typeset's own: icons on top, a small line between rules, very large capitals, script over them, a pill line, a row of icons"
+brief: "part1 in very large bold capitals, part2 in script over it; top is a small line above; bottom sits in an outlined pill"
+sells_as: "rough hand-cut lettering with small icons"
+words: parts
+pictures: icons
+height: "row.y + row.height + 90"
+steps:
+  - {kind: icon, name: "small_icons[0]", cx: "cx - 760", top: 420, height: 380, max_w: 400}
+  - {kind: icon, name: hero_icon, cx: cx, top: 150, height: 660, max_w: 760}
+  - {kind: icon, name: "small_icons[1]", cx: "cx + 760", top: 420, height: 380, max_w: 400}
+  - {kind: snowflakes, fill: ink, at: [[-420, 300, 44], [420, 300, 44], [-1120, 560, 38], [1120, 560, 38]]}
+  - {kind: text, id: t, text: top, case: upper, face: context, max_w: 2100, size: 150, spacing: 0.30, y: 1060, fill: ink}
+  - {kind: rules_beside, ref: t, gap: 90, reach: 1500, width: 10, star_r: 48, star_gap: 80, fill: ink}
+  - {kind: text, id: h, text: part1, case: upper, face: brawls, max_w: 3100, size: 880, spacing: 0.02, top: 1200, fill: pop}
+  - {kind: text, id: s, text: part2, face: carmela, max_w: 2400, size: 470, y: "h.y + 0.70 * size", fill: ink, over: true}
+  - {kind: text, id: b, text: bottom, case: upper, face: columbia, max_w: 2400, size: 118, spacing: 0.28, y: "s.y + 360", fill: ink, pill: {pad: 110, height: 2.1, width: 10}}
+  - {kind: icon_row, id: row, names: small_icons, start: 2, count: 4, step: 520, y: "b.y + b.pill_h / 2 + 60", height: 240, max_w: 300}

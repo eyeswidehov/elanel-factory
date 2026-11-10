@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-printdeck-rev1-2026-11-09.py
+printdeck-rev3-2026-11-10.py
+rev3 2026-11-10 00:15 PST: the deck is saved as `files_update` (mockups, mockup_alts, deck_at only), not a whole `files` copy (audit Medium 3).
 Created 2026-11-09 PST (Hov: bundles shown "on tumblers, stickers, other printed materials"; samples approved: "roll them out").
 The mock-up set for framed sets and bundles: tumbler, mug, tote, framed print, sticker sheet. Blank photos in catalog/blanks/printed/ (rendered by the image model).
   deck [--variant ID ...] [--redo]   records files.mockups, files.mockup_alts and files.deck_at on the card; nothing goes to Etsy (herald.py live-photos does that)
@@ -103,6 +104,9 @@ def pick(pool, rgb, used, key):
 
 def parts(v, cards):
     f = v["files"]; b = f["bundle"]
+    if b.get("kind") == "clipart":                                            # rev2: separate pictures, no design
+        pool = [{"path": OUT / p, "kind": "illustration", "im": art(OUT / p, 1100)} for p in b["pieces"]]
+        return pool, None, f"{b['count']} clip art pieces", False
     if b.get("kind") == "set":
         d0 = OUT / f["print_png"]; ills = sorted(d0.parent.glob("illustrations/*.png"))
         pool = [{"path": p, "kind": "illustration"} for p in ills]
@@ -140,7 +144,7 @@ def cmd_deck(a):
             rec = build(v, cards)
         except Exception as ex:                                                # one bad design must not cost the night's others
             bad += 1; print(f"  {v['variant_id']}  FAILED: {type(ex).__name__}: {str(ex)[:160]}", flush=True); continue
-        w.patch(d["concept_id"], v["variant_id"], files={**v["files"], "mockups": [r for r, _ in rec], "mockup_alts": [x for _, x in rec], "deck_at": datetime.now().isoformat(timespec="seconds")})
+        w.patch(d["concept_id"], v["variant_id"], files_update={"mockups": [r for r, _ in rec], "mockup_alts": [x for _, x in rec], "deck_at": datetime.now().isoformat(timespec="seconds")})   # rev3: keys only (audit Medium 3)
         print(f"  {v['variant_id']}  {v.get('text') or ''}  {len(rec)} photo(s)", flush=True)
     print(f"done — {len(todo) - bad} ready, {w.flush().get('patched', 0)} card record(s) patched, {bad} failed")
 

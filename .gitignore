@@ -1,4 +1,6 @@
 .env
+.env.lock
+.env.*.tmp
 .venv/
 out/
 queue/
@@ -14,3 +16,10 @@ queue/*.lock
 
 # reference images Hov saves by hand (other sellers' designs: never pushed)
 refs/
+
+# 2026-11-10: Hov's font upload (7,600 loose files, 2 GB) stays out of git; the fonts the code uses are in fonts/<name>/ and are tracked
+/fonts/*.*
+# Hov's mock-up source files and reference copies (kept out of commits since 2026-11-08)
+catalog/blanks/psd/
+catalog/blanks/bases/
+_ref/

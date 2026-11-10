@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """
-typeset-rev4e-2026-11-09.py
+typeset-rev4k-2026-11-10.py
+rev4k 2026-11-10 00:15 PST — `sets` saves only files.bundle (`files_update`, audit Medium 3).
+rev4j 2026-11-09 20:25 PST — clear_holes(): enclosed paper in pictures is cleared (cup handle, sled runners, wreath centre; Hov); also in `sets`.
 Elanel Agent Factory — TYPESET (layout designs: words set in real fonts by code, icons from the icon library)
 Created: 2026-11-06 06:20 PST  (rev1 — a batch tool)
 rev4c 2026-11-08 PST — `sets`: a framed design + its 5 illustrations as separate transparent PNGs, one zip, files.bundle kind set (`tools/patch_frame_sets.py`).
@@ -87,6 +89,18 @@ FACES = {
     "street_block":  ("archivo/Archivo[wdth,wght].ttf", {"wght": 900, "wdth": 62}),   # Hov 2026-11-07: streetwear block letters, Archivo Extra Condensed Black
     "street_scrawl": ("rocksalt/RockSalt-Regular.ttf", None),          # Hov 2026-11-07: the scrawled word and the subline
     "street_script": ("mrdafoe/MrDafoe-Regular.ttf", None),            # Hov 2026-11-07: the script across the overlap block
+    "bubble":        ("rubikbubbles/RubikBubbles-Regular.ttf", None),  # 2026-11-09: bubble layout (Hov asked for the font)
+    # 2026-11-09: Hov's fonts (his upload, Claude's picks, Hov: "Yes, swap them in"); copies in their own folders under fonts/
+    "brasham":       ("brasham/Brasham Italic Demo.otf", None),        # tall slanted retro capitals (sunset)
+    "bumblebee":     ("bumblebee/Bumblebee.ttf", None),                # smooth puffy bubble letters
+    "coaster":       ("coasterposter/COASTERP.TTF", None),             # athletic block capitals (varsity)
+    "alire":         ("alire/alire.ttf", None),                        # bold retro sign script
+    "carmela":       ("carmela/Carmela-Script.otf", None),             # chunky retro script
+    "league":        ("leaguegothic/LeagueGothic-Regular.otf", None),  # tall condensed capitals (echo)
+    "brawls":        ("brawlsrough/BRAWLS Typeface Rough.otf", None),  # rough hand-cut display (poster_brush)
+    "burton":        ("burtonslabrough/Burton Slab Rough.otf", None),  # rough western slab (varsity_worn)
+    "context":       ("contextreprise/CONTRBLE.TTF", None),            # wide black sans, small lines
+    "columbia":      ("columbiastamp/Columbia Stamp.TTF", None),       # condensed stamp serif, small lines
 }
 # ink = dark lines and script; pop = headline and icon fill; paper = the light details inside icons
 PALETTES = {
@@ -125,6 +139,16 @@ PALETTES.update({
                      "chrome": [[0, "#FFFFFF"], [0.40, "#C3C9D1"], [0.5, "#4A5058"], [0.56, "#9AA1AA"], [1, "#F4F6F8"]]},
 })
 INK_PAIRS["chrome_light"] = "chrome_dark"
+PALETTES.update({                                                      # 2026-11-09: the new looks (Hov kept sunset, varsity, echo, bubble)
+    "sunset":      {"ink": "#1B1446", "pop": "#16B8CC", "paper": "#FFF6E9", "outline": "#1B1446",
+                    "chrome": [[0, "#FFE45C"], [0.40, "#FF9A3D"], [0.72, "#FF3D7F"], [1, "#9B3DFF"]]},   # `fill: chrome` = the sunset gradient
+    "sunset_dark": {"ink": "#FFF1D6", "pop": "#2FD8EA", "paper": "#1B1446", "outline": "#120C33",
+                    "chrome": [[0, "#FFE45C"], [0.40, "#FF9A3D"], [0.72, "#FF3D7F"], [1, "#B45CFF"]]},
+    "varsity":     {"ink": "#1D2A4D", "pop": "#C8232B", "paper": "#FBF1DF"},
+    "faded":       {"ink": "#33405E", "pop": "#D0603F", "paper": "#F3E6CF"},
+    "bubblegum":   {"ink": "#2B1B5E", "pop": "#FF5FA2", "paper": "#BFF3FF"},
+})
+INK_PAIRS["sunset"] = "sunset_dark"
 LAYOUT_DIR = ROOT / "layouts"                                        # rev3: one file per layout; read at start (LAYOUTS, below)
 ART_DIR = ROOT / "out" / "art"                                        # full-color illustrations for the frame layout: out/art/<palette>/<slug>.png
 # 2026-11-06: the first wording said "storybook illustration" and "like a Christmas card"; 9 of 20 renders came out as a literal book or framed picture.
@@ -314,6 +338,37 @@ def icon(name, pal):
     return out
 
 
+def clear_holes(src, rgba, big=0.0025, near_big=0.0005, tol=24, rim=40):
+    """rev4j: paper the edge flood can't reach (a cup handle's hole, between sled runners, a wreath's centre) is background too."""
+    import numpy as np
+    from PIL import Image
+    from scipy import ndimage
+    A = np.asarray(src.convert("RGB")).astype(int)
+    ring = np.concatenate([A[:12].reshape(-1, 3), A[-12:].reshape(-1, 3), A[:, :12].reshape(-1, 3), A[:, -12:].reshape(-1, 3)])
+    paper = np.median(ring, 0); a = np.asarray(rgba).copy(); diff = np.abs(a[..., :3].astype(int) - paper).max(-1); solid = a[..., 3] > 0
+    near = (diff <= tol) & solid; lab, n = ndimage.label(near)
+    if not n: return rgba, 0
+    sizes = ndimage.sum(near, lab, range(1, n + 1)); N = near.size
+    md = ndimage.mean(diff, lab, range(1, n + 1))                        # a real hole is ringed by the drawing's outline (ring brightness 41-128
+    out = ndimage.binary_dilation(~solid, iterations=3)                  # measured); a glossy highlight fades into light color (197) and a
+    edge = ndimage.sum(out & near, lab, range(1, n + 1))                 # sticker border touches the cleared outside (217): both stay
+    lum = a[..., :3].astype(float).mean(-1)
+    def ring(i):
+        m = lab == i + 1; r = ndimage.binary_dilation(m, iterations=5) & ~m & solid
+        return float(lum[r].mean()) if r.any() else 255.0
+    ok = lambda i, sz: md[i] <= 16 and edge[i] <= 0.02 * sz and ring(i) < 165
+    holes = np.isin(lab, [i + 1 for i, sz in enumerate(sizes) if sz > big * N and ok(i, sz)])
+    if not holes.any(): return rgba, 0
+    grown = ndimage.binary_dilation(holes, iterations=6)
+    mid = [i + 1 for i, sz in enumerate(sizes) if near_big * N < sz <= big * N and ok(i, sz) and grown[lab == i + 1].any()]
+    holes |= np.isin(lab, mid)
+    soft = (diff <= rim) & solid; sl, _ = ndimage.label(soft)
+    keep = np.unique(sl[holes]); keep = keep[keep > 0]
+    holes |= np.isin(sl, keep) & ndimage.binary_dilation(holes, iterations=4)
+    a[holes, 3] = 0
+    return Image.fromarray(a, "RGBA"), int(holes.sum())
+
+
 _art = {}
 def art(name, palette):
     """(svg paths, w, h) for a full-color illustration: background removed, traced in up to 32 colors. None if missing or unusable."""
@@ -325,7 +380,10 @@ def art(name, palette):
     out = None
     if f.exists():
         full = Image.open(f).size
-        rgba = studio.trim(studio.remove_background(Image.open(f), tol=40), pad=6)
+        rgba = studio.remove_background(Image.open(f), tol=40)
+        if not palette.startswith("chrome/"):                            # rev4j: enclosed paper is background (Hov 2026-11-09)
+            rgba, _ = clear_holes(Image.open(f), rgba)
+        rgba = studio.trim(rgba, pad=6)
         if palette.startswith("chrome/"):                                # rev4b: a chrome emblem's enclosed white holes (a padlock's shackle) are
             from scipy import ndimage                                    # background, not metal; small white highlights stay
             a_ = np.asarray(rgba).copy(); light = (a_[..., :3].min(-1) > 238) & (a_[..., 3] > 0)
@@ -1085,7 +1143,10 @@ def cmd_brief(args):
     if args.themes:                                                      # only these themes' small lines and icons are offered
         keep = {t.strip().lower() for t in args.themes.split(",")}
         support = {k: v for k, v in support.items() if k in keep}; icons = {k: v for k, v in icons.items() if k in keep}; hero_lists = {k: v for k, v in hero_lists.items() if k in keep}
-    tnames, pnames = ([args.layout] if args.layout else [t for t in LAYOUTS if not LAYOUTS[t].get("on_request")]), list(PALETTES)   # rev3
+    fits_niche = lambda t: not LAYOUTS[t].get("niches") or args.niche in LAYOUTS[t]["niches"]   # 2026-11-09: a layout's `niches` keeps it to those niches
+    if args.layout and not fits_niche(args.layout):
+        sys.exit(f"layout {args.layout} is only for niches {LAYOUTS[args.layout]['niches']}, not {args.niche}")
+    tnames, pnames = ([args.layout] if args.layout else [t for t in LAYOUTS if not LAYOUTS[t].get("on_request") and fits_niche(t)]), list(PALETTES)   # rev3
     rows = any(is_lines(t) for t in tnames)
     subj = any(LAYOUTS[t].get("subject") for t in tnames)                 # a layout whose hero is a full subject, not an icon
     system = SYSTEM_HEAD + (SYSTEM_THEMED if support else SYSTEM_PLAIN) + (SYSTEM_STACK if rows else "") + SYSTEM_ICONS + (SYSTEM_SUBJECT if subj else "") + (SYSTEM_LISTS if icons else "")
@@ -1523,6 +1584,9 @@ def cmd_bundle(args):
     for x in singles: by.setdefault((x[1].get("typeset") or {}).get("theme") or "", []).append(x)
     groups.update({th: xs for th, xs in by.items() if th and len(xs) >= args.min})
     if args.theme: groups = {k: v for k, v in groups.items() if k == args.theme}
+    if args.layouts:                                                         # rev4g: a bundle by style across themes (Hov 2026-11-09: text designs, Y2K designs)
+        want = set(args.layouts.split(",")); picked = [x for x in singles if (x[1].get("typeset") or {}).get("template") in want]
+        groups = {args.group or args.layouts: picked} if picked else {}
     log(f"[{datetime.now():%Y-%m-%d %H:%M}] TYPESET bundle: niche {args.niche}, {len(singles)} approved design(s), {len(groups)} group(s) large enough{' (DRY RUN)' if args.dry_run else ''}")
     fp = queue / "04-files.json"; files = json.loads(fp.read_text()) if fp.exists() else {"generated": None, "files": []}
     w = DesignsWriter(queue / "03-designs.json"); ok = held = same = 0; new_files = []
@@ -1532,7 +1596,7 @@ def cmd_bundle(args):
         if last and n < last + args.grow:
             same += 1; log(f"  {group}: {n} designs, already bundled at {last} (a new bundle at {last + args.grow})"); continue
         k = sum(1 for _, v in xs if v["files"].get("cut_svg"))
-        c = bundle_concept(args.niche, bool(k), concepts)
+        c = next((x for x in concepts if x.get("keyword") == args.keyword and x.get("niche") == args.niche and x.get("status") in ("approved", "hov_star") and x.get("digital") is True), None) if args.keyword else bundle_concept(args.niche, bool(k), concepts)   # rev4f
         if not c:
             held += 1; log(f"  {group}: HELD, niche {args.niche} has no approved digital bundle keyword"); continue
         cid = c["concept_id"]; bid = f"{slug(args.niche)}-{slug(group)}-{n}-designs-{datetime.now():%Y-%m-%d}"; vid = f"{cid}-typeset-bundle-{bid}"
@@ -1609,6 +1673,125 @@ def cmd_bundle(args):
     log(f"done: {ok} ready, 0 failed, {held} held, {same} already bundled -> BENCH /designs")
 
 
+def clipart_groups(niche):
+    """(theme -> [(name)]): the flat icons drawn for approved designs of a niche, by theme. Full-color illustrations stay out: one look per bundle."""
+    specs = {}
+    for f in sorted((ROOT / "out" / "typeset").glob("*/specs.json")):
+        for s in json.loads(f.read_text()).get("designs", []): specs[s.get("variant_id")] = s
+    groups = {}
+    for d in json.loads((ROOT / "queue" / "03-designs.json").read_text())["designs"]:
+        if d.get("niche") != niche: continue
+        for v in d.get("variants", []):
+            s = specs.get(v.get("variant_id"))
+            if s and v.get("status") in ("approved", "hov_star") and s.get("theme"):
+                for kind, _, name in needed([s]):
+                    if kind == "icon": groups.setdefault(s["theme"], {})[slug(name)] = name
+    return {k: sorted(v.values()) for k, v in groups.items()}
+
+
+def clipart_piece(name):
+    """The library icon as drawn, cut out; None if it is not a clean single object."""
+    import studio
+    from PIL import Image
+    f = ICON_DIR / f"{slug(name)}.png"
+    if not f.exists() or not icon(name, PALETTES["gingerbread"]): return None
+    import numpy as np
+    from scipy import ndimage
+    rgba = studio.trim(studio.remove_background(Image.open(f), tol=70), pad=4)
+    a_ = np.asarray(rgba).copy(); light = (a_[..., :3].min(-1) > 238) & (a_[..., 3] > 0)   # the paper left inside a wreath, a lasso or a necklace is background too
+    lab, n = ndimage.label(light)
+    if n:
+        sizes = ndimage.sum(light, lab, range(1, n + 1)); big = np.isin(lab, [i + 1 for i, sz in enumerate(sizes) if sz > 0.006 * light.size])
+        a_[ndimage.binary_dilation(big, iterations=3), 3] = 0; rgba = Image.fromarray(a_, "RGBA")
+    return rgba
+
+
+def cmd_clipart(args):
+    """rev4h: clip art bundles of the icons drawn for the designs, one bundle per theme. Each is a BENCH card; nothing goes to Etsy from here."""
+    import shutil, zipfile
+    from PIL import Image, ImageDraw, ImageFont
+    from queuefile import DesignsWriter, write_json_atomic
+    log = logger(); queue, out = ROOT / "queue", ROOT / "out"; skip = {slug(x) for x in (args.skip or "").split(",") if x}
+    concepts = json.loads((queue / "01-concepts.json").read_text())["queue"]
+    c = next((x for x in concepts if x.get("keyword") == args.keyword and x.get("niche") == args.niche and x.get("status") in ("approved", "hov_star") and x.get("digital") is True), None)
+    if not c: sys.exit(f"{args.keyword!r} is not an approved digital keyword of {args.niche}")
+    groups = clipart_groups(args.niche); plan = {}
+    for th, names in sorted(groups.items()):
+        if args.theme and th != args.theme: continue
+        ps = [(n, p) for n, p in ((n, clipart_piece(n)) for n in names if slug(n) not in skip) if p is not None]
+        if len(ps) >= args.min: plan[th] = ps
+        else: log(f"  {th}: {len(ps)} piece(s), under {args.min}: no bundle")
+    if args.mega:                                                            # rev4i: one bundle of every piece, each once; the other niches' themes count too
+        extra = {}
+        for other in [x for x in args.also.split(",") if x]:
+            for th_, names_ in clipart_groups(other).items():
+                ps_ = [(n, p) for n, p in ((n, clipart_piece(n)) for n in names_ if slug(n) not in skip) if p is not None]
+                if len(ps_) >= args.min: extra[f"{other} {th_}"] = ps_
+        seen = {}
+        for ps_ in list(plan.values()) + list(extra.values()):
+            for n, p in ps_: seen.setdefault(slug(n), (n, p))
+        plan = {"mega": [seen[k] for k in sorted(seen)]}
+    if args.dry_run:
+        th, rows = 200, sum((len(p) + 13) // 14 for p in plan.values()); sh = Image.new("RGB", (14 * th, rows * th + 40 * len(plan)), (250, 248, 243)); dr = ImageDraw.Draw(sh); y = 0
+        f = ImageFont.truetype(str(FONT_DIR / "zillaslab/ZillaSlab-Medium.ttf"), 30)
+        for t, ps in plan.items():
+            dr.text((8, y + 2), f"{args.niche} / {t}: {len(ps)}", font=f, fill=(150, 40, 40)); y += 40
+            for i, (n, p) in enumerate(ps):
+                q = p.copy(); q.thumbnail((th - 12, th - 12)); sh.paste(q, (i % 14 * th + 6, y + i // 14 * th + 6), q)
+            y += (len(ps) + 13) // 14 * th
+        dest = out / "mockups" / "printed-test" / f"clipart-review-{args.niche}.jpg"; sh.save(dest, quality=86); log(f"  review sheet: {dest}")
+        for t, ps in plan.items(): log(f"  {t}: {len(ps)} pieces")
+        return
+    fp = queue / "04-files.json"; files = json.loads(fp.read_text()) if fp.exists() else {"generated": None, "files": []}
+    w = DesignsWriter(queue / "03-designs.json"); new_files = []; cid = c["concept_id"]; old = {v.get("variant_id") for d in json.loads((queue / "03-designs.json").read_text())["designs"] for v in d.get("variants", [])}
+    pretty = args.niche.replace("-", " ").title()
+    for th, ps in plan.items():
+        n = len(ps); label = "Mega" if args.mega else th.title() if args.niche in th else f"{pretty} {th.title()}"; bid = f"{slug(args.niche)}-{slug(th)}-{n}-clipart-{datetime.now():%Y-%m-%d}"; vid = f"{cid}-typeset-clipart-{bid}"
+        if vid in old: log(f"  {th}: already made today"); continue
+        ddir, fdir = out / "designs" / cid, out / "files" / cid / vid; pdir = fdir / "pieces"; pdir.mkdir(parents=True, exist_ok=True); ddir.mkdir(parents=True, exist_ok=True)
+        pieces, previews = [], []
+        for i, (name, p) in enumerate(ps, 1):
+            q = pdir / f"{i:02d}-{slug(name)}.png"; p.save(q, dpi=(300, 300)); pieces.append(q)
+            white = Image.new("RGB", (2000, 2000), "white"); s_ = min(1700 / p.width, 1700 / p.height); b = p.resize((round(p.width * s_), round(p.height * s_)), Image.LANCZOS); white.paste(b, ((2000 - b.width) // 2, (2000 - b.height) // 2), b)
+            pj = pdir / f"{i:02d}-{slug(name)}-preview.jpg"; white.save(pj, quality=90); previews.append(pj)
+        zname = (f"mega-clip-art-{n}-png" if args.mega else f"{slug(args.niche)}-{slug(th)}-clip-art-{n}-png"); packs, cur, size = [], [], 0
+        for q in pieces:                                                      # rev4i: Etsy takes 5 files of 20 MB
+            if cur and size + q.stat().st_size > BUNDLE_ZIP_MAX: packs.append(cur); cur, size = [], 0
+            cur.append(q); size += q.stat().st_size
+        if cur: packs.append(cur)
+        zips = []
+        for i_, pack in enumerate(packs, 1):
+            z = fdir / (f"{zname}.zip" if len(packs) == 1 else f"{zname}-part-{i_}-of-{len(packs)}.zip"); zips.append(z)
+            with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
+                for q in pack: zf.write(q, f"{zname}/{q.name}")
+        if len(zips) > BUNDLE_ZIPS_MAX or any(z.stat().st_size > 20 * 1024 * 1024 for z in zips): log(f"  {th}: HELD, {len(zips)} zip(s), over Etsy's 5 files of 20 MB"); continue
+        S_, band = 3000, 560; col = PALETTES["classic"] if args.niche == "christmas" else PALETTES["gingerbread"]; canvas = Image.new("RGBA", (S_, S_), (0, 0, 0, 0)); dr = ImageDraw.Draw(canvas)
+        dr.rectangle((0, 0, S_, band), fill=(*rgb(col["pop"]), 255)); head = f"{n} {label.upper()} CLIP ART"; size_ = 250
+        while size_ > 90 and dr.textlength(head, font=ImageFont.truetype(str(FONT_DIR / "alfaslabone/AlfaSlabOne-Regular.ttf"), size_)) > S_ - 240: size_ -= 10
+        f1 = ImageFont.truetype(str(FONT_DIR / "alfaslabone/AlfaSlabOne-Regular.ttf"), size_); f2 = ImageFont.truetype(str(FONT_DIR / "zillaslab/ZillaSlab-Medium.ttf"), 110)
+        dr.text((S_ / 2, 215), head, font=f1, fill=(*rgb(col["paper"]), 255), anchor="mm"); dr.text((S_ / 2, 430), "PNG  ·  TRANSPARENT  ·  BUNDLE", font=f2, fill=(*rgb(col["paper"]), 255), anchor="mm")
+        cols = math.ceil(math.sqrt(n)); rows = math.ceil(n / cols); cw, ch = (S_ - 80) / cols, (S_ - band - 80) / rows
+        for i, (_, p) in enumerate(ps):
+            q = p.copy(); q.thumbnail((int(cw - 50), int(ch - 50)), Image.LANCZOS); canvas.alpha_composite(q, (int(40 + (i % cols) * cw + (cw - q.width) / 2), int(band + 40 + (i // cols) * ch + (ch - q.height) / 2)))
+        canvas.save(fdir / "bundle-3000.png", dpi=(300, 300)); white = Image.new("RGB", (S_, S_), "white"); white.paste(canvas, mask=canvas.split()[3]); white.thumbnail((1400, 1400)); white.save(fdir / "preview.jpg", quality=90)
+        card = ddir / f"typeset-clipart-{bid}.jpg"; shutil.copy2(fdir / "preview.jpg", card); rel = lambda q: str(q.relative_to(out)); now = datetime.now().isoformat(timespec="seconds")
+        mw = max(p.width for _, p in ps); mh = max(p.height for _, p in ps)
+        vfiles = {"bundle": {"kind": "clipart", "count": n, "zips": [rel(q) for q in zips], "members": [f"clipart:{slug(a)}" for a, _ in ps], "pieces": [rel(q) for q in pieces], "svg": False, "cut": False,
+                             "lines": [f"{len(zips)} ZIP file{'s' if len(zips) > 1 else ''} with {n} separate clip art PNG files", f"Every piece on a transparent background, up to {mw} x {mh} px (about {mw / 300:.1f} x {mh / 300:.1f} in at 300 DPI)"],
+                             "formats": ["PNG transparent background, 300 DPI"], "previews": [rel(q) for q in previews][:8]},
+                  "print_png": rel(fdir / "bundle-3000.png"), "print_px": S_, "preview": rel(fdir / "preview.jpg")}
+        names = [a for a, _ in ps]
+        variant = {"variant_id": vid, "name": "typeset-bundle", "style": f"clip art bundle of {n} icons", "style_id": "typeset_clipart", "text_source": "typeset", "text": f"{label} Clip Art bundle, {n} designs", "lines": names, "finish": "typeset",
+                   "brief_prompt": f"A bundle of {n} separate {pretty.lower()} {th} clip art pictures: " + ", ".join(names) + ". Pictures only, no words.", "aspect": "square", "width": S_, "height": S_, "file": str(card.relative_to(out)), "rendered_at": now,
+                   "status": "pending_lens", "made_by": "typeset", "typeset": {"bundle": True, "group": f"clipart {th}", "template": "bundle", "palette": "", "theme": th}, "lens": {"score": 100, "gates": {"text": "pass", "print": "pass"}, "flags": [], "ocr": [], "by": "typeset: clip art from the icon library", "checked_at": now}, "files": vfiles}
+        w.append(cid, variant, meta={"keyword": c["keyword"], "niche": c.get("niche", args.niche), "digital": c.get("digital")})
+        new_files.append({**vfiles, "finish": "typeset", "status": "ready", "made_at": now, "made_by": "typeset", "concept_id": cid, "variant_id": vid, "keyword": c["keyword"], "niche": c.get("niche", args.niche), "digital": c.get("digital")})
+        log(f"  {th}: {n} pieces, {len(zips)} zip(s), " + ", ".join(f"{q.stat().st_size / 1048576:.1f} MB" for q in zips))
+    if new_files:
+        st = w.flush(); files["files"] += new_files; files["generated"] = datetime.now().isoformat(timespec="minutes"); write_json_atomic(fp, files); log(f"  {st['appended']} card(s) added")
+    log(f"done: {len(new_files)} ready, 0 failed -> BENCH /designs")
+
+
 def cmd_sets(args):
     """rev4c: a framed design as a real set: the design plus its 5 placed illustrations as separate transparent PNGs in one zip (files.bundle, kind set)."""
     import glob, zipfile, studio
@@ -1634,7 +1817,9 @@ def cmd_sets(args):
             for i, n in enumerate(names, start=1):
                 src = ART_DIR / art_key(d) / f"{slug(n)}.png"
                 if not src.exists(): bad.append(n); continue
-                rgba = studio.trim(studio.remove_background(Image.open(src), tol=40), pad=6)
+                rgba = studio.remove_background(Image.open(src), tol=40)
+                if not art_key(d).startswith("chrome/"): rgba, _ = clear_holes(Image.open(src), rgba)    # rev4j: enclosed paper is background
+                rgba = studio.trim(rgba, pad=6)
                 sizes.append(rgba.size); pngs.append((f"{i:02d}-{slug(n)}.png", rgba))
             if bad or len(pngs) != 5:
                 log(f"  {v['variant_id']}: illustrations missing: {bad}; skipped"); continue
@@ -1659,7 +1844,7 @@ def cmd_sets(args):
             files = dict(v["files"])
             files["bundle"] = {"kind": "set", "count": 6, "members": [], "zips": [str(z.relative_to(out))], "lines": lines, "svg": True, "cut": False,
                                "formats": ["SVG vector print file", "PNG transparent background, 300 DPI print size"], "previews": prev}
-            w.patch(c["concept_id"], v["variant_id"], files=files); made[v["variant_id"]] = files
+            w.patch(c["concept_id"], v["variant_id"], files_update={"bundle": files["bundle"]}); made[v["variant_id"]] = files   # audit Medium 3: keys only
     if args.dry_run or not made:
         log(f"done — {len(made)} set(s) recorded" + (" (dry run)" if args.dry_run else "")); return
     st = w.flush()
@@ -1682,13 +1867,14 @@ def main():
         sub.add_parser(name).add_argument("--batch", default="", help="this batch folder under out/typeset (default: the newest)")   # rev3c
     q = sub.add_parser("queue"); q.add_argument("--batch", default="", help="this batch folder under out/typeset (default: the newest)"); q.add_argument("--all", action="store_true", help="every batch, not only the newest"); q.add_argument("--dry-run", action="store_true")
     st_ = sub.add_parser("sets"); st_.add_argument("--variant", nargs="*", default=[]); st_.add_argument("--redo", action="store_true"); st_.add_argument("--dry-run", action="store_true")   # rev4c
-    u = sub.add_parser("bundle"); u.add_argument("--niche", default="christmas"); u.add_argument("--theme", default="", help="only this group (a theme, or all)")
+    ca = sub.add_parser("clipart"); ca.add_argument("--niche", required=True); ca.add_argument("--keyword", required=True, help="an approved digital keyword of the niche"); ca.add_argument("--theme", default=""); ca.add_argument("--min", type=int, default=6); ca.add_argument("--skip", default="", help="icons to leave out, comma separated"); ca.add_argument("--dry-run", action="store_true"); ca.add_argument("--mega", action="store_true", help="one bundle of every piece"); ca.add_argument("--also", default="", help="with --mega: other niches, comma separated")
+    u = sub.add_parser("bundle"); u.add_argument("--niche", default="christmas"); u.add_argument("--keyword", default="", help="file the bundle under this approved digital keyword of the niche"); u.add_argument("--layouts", default="", help="only designs in these layouts, comma separated, as one bundle"); u.add_argument("--group", default="", help="that bundle's name"); u.add_argument("--theme", default="", help="only this group (a theme, or all)")
     u.add_argument("--min", type=int, default=4, help="approved designs a theme needs for a bundle"); u.add_argument("--min-all", type=int, default=8, help="approved flat designs the niche needs for its whole bundle")
     u.add_argument("--grow", type=int, default=5, help="new designs a group needs before it gets another bundle"); u.add_argument("--dry-run", action="store_true")
     c = sub.add_parser("check"); c.add_argument("--niche", default="christmas")
     args = ap.parse_args()
     global _batch; _batch = getattr(args, "batch", "") or ""             # rev3c
-    {"brief": cmd_brief, "icons": cmd_icons, "build": cmd_build, "check": cmd_check, "cut": cmd_cut, "queue": cmd_queue, "bundle": cmd_bundle, "sets": cmd_sets}[args.cmd](args)
+    {"brief": cmd_brief, "icons": cmd_icons, "build": cmd_build, "check": cmd_check, "cut": cmd_cut, "queue": cmd_queue, "bundle": cmd_bundle, "sets": cmd_sets, "clipart": cmd_clipart}[args.cmd](args)
 
 
 if __name__ == "__main__":

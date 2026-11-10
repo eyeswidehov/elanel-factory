@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """
-queuefile-rev3-2026-11-09.py
+queuefile-rev4-2026-11-10.py
+rev4 2026-11-10 00:15 PST — a patch may carry `files_update={...}`: those keys are merged into the variant's `files` as the file is NOW, under the lock,
+  so a long run no longer writes back a whole `files` copy from when it started (audit Medium 3). tests/test_files_merge.py.
 Elanel Agent Factory — shared, race-safe writes to the queue files
 Created: 2026-10-31 05:30 PDT  (rev1)
 rev3 2026-11-09 PST — hold_records() and save_records(): the listing records 05 and 07 get one lock for a whole command and a crash-safe save (pipeline audit Critical 1).
@@ -50,6 +52,24 @@ def locked(path: Path):
 
 # ---- rev3: the listing records (05-listings.json, 07-published.json) -----------------------------------------------------------
 _records_lock = None
+_backup_after = False
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _backup_on_exit():
+    """rev4 (audit High 6): a command that changed the real listing records starts one factory backup as it exits, in the background.
+    Off with config backup.after_record_writes: false; skipped inside a FOREMAN cycle (it backs up at the end) and for scratch copies."""
+    try:
+        import subprocess, yaml
+        if not ((yaml.safe_load((ROOT / "config" / "factory.yaml").read_text()) or {}).get("backup") or {}).get("after_record_writes", True):
+            return
+        log = ROOT / "out" / "status" / "backup-after-writes.log"; log.parent.mkdir(parents=True, exist_ok=True)
+        with open(log, "a") as f:
+            f.write(f"\n[{datetime.now():%Y-%m-%d %H:%M:%S}] after {' '.join(sys.argv)[:200]}\n"); f.flush()
+            subprocess.Popen([sys.executable, str(ROOT / "tools" / "backup.py"), "run", "--set", "factory"], cwd=ROOT,
+                             stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+    except Exception:
+        pass                                                         # a backup that can't start must never fail the command
 
 
 def hold_records(queue_dir: Path, who: str, wait: float | None = None):
@@ -87,6 +107,9 @@ def save_records(path: Path, data):
     d = os.open(path.parent, os.O_RDONLY)
     try: os.fsync(d)
     finally: os.close(d)
+    global _backup_after
+    if not _backup_after and path.resolve().parent == (ROOT / "queue").resolve() and not os.environ.get("ELANEL_IN_CYCLE"):
+        import atexit; atexit.register(_backup_on_exit); _backup_after = True   # rev4: once per command, at exit
 
 
 def read_json(p: Path, default):
@@ -139,6 +162,9 @@ def merge_designs(path: Path, patches: dict | None = None, appends: dict | None 
             fields = dict(fields); cond = fields.pop("__if__", None)
             if cond and any(hit.get(k) != val for k, val in cond.items()):
                 stats["skipped_condition"] = stats.get("skipped_condition", 0) + 1; continue   # BENCH changed it meanwhile; BENCH wins
+            fu = fields.pop("files_update", None)                     # rev4 (audit Medium 3): only these keys of `files`, on the file as it is now
+            if fu:
+                hit["files"] = {**(hit.get("files") or {}), **fu}
             hit.update(fields); stats["patched"] += 1
         data["generated"] = datetime.now().isoformat(timespec="minutes")
         write_json_atomic(path, data)

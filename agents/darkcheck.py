@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-darkcheck-rev1-2026-11-06.py
+darkcheck-rev2-2026-11-09.py
+rev2 2026-11-09 23:45 PST — transparent_background(): the one test for the words "transparent background" (SCRIBE, MOCKUP), audit Low 3.
 Elanel Agent Factory — the dark-background check (shared helper; STUDIO, HERALD and FOREMAN use it)
 Created: 2026-11-06 12:21 PST  (rev1, Hov 2026-11-06: "Yes, add the check")
 A transparent design file is sold to be printed on any shirt color. Paper the background removal left behind does not show on BENCH's
@@ -25,6 +26,21 @@ SPECKS_MAX = 0.003       # 0.30% of the canvas in light specks (clean files: 0.2
 BACKDROP_MAX = 0.15      # 15% of the design's outer edge opaque and light (clean files: 9.9% at most; a left backdrop: 20.8% and up)
 LIGHT = 170              # a pixel is light when its darkest channel is above this
 DARK = (38, 38, 42)      # the background the preview is shown on
+
+
+CLEAR_SHARE_MIN = 0.05  # rev2: at least 5% of the canvas fully clear ...
+CLEAR_CORNERS_MIN = 2    # ... and at least 2 of the 4 corners (4 x 4 px) clear; a bundle collage's banner covers the other 2
+
+
+def transparent_background(img: Image.Image) -> bool:
+    """rev2 (pipeline audit Low 3): may the listing say "transparent background"? Before this, one clear pixel was enough. Measured
+    2026-11-09 on the 197 approved designs with a print PNG: all pass (clear share 6.4% and up; single designs 4 corners, collages 2);
+    a design on a whole paper or color rectangle has 0 clear corners and fails."""
+    if img.mode != "RGBA":
+        return False
+    a = np.asarray(img.getchannel("A"))
+    k = 4; corners = [a[:k, :k], a[:k, -k:], a[-k:, :k], a[-k:, -k:]]
+    return float((a == 0).mean()) >= CLEAR_SHARE_MIN and sum((c < 8).mean() >= 0.9 for c in corners) >= CLEAR_CORNERS_MIN
 
 
 def measure(img: Image.Image) -> dict:

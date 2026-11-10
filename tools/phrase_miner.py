@@ -16,6 +16,8 @@ import requests
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "agents"))
+import etsyreads                                                   # 2026-11-09: held unless config etsy_reads.competitor_search is on
+etsyreads.require("competitor_search", "phrase_miner")
 from warden import BLOCKLIST, check_text, load_blocklist          # same blocklist WARDEN uses
 
 def load_env():

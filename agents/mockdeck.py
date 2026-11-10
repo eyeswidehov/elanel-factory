@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-mockdeck-rev3-2026-11-08.py
+mockdeck-rev4-2026-11-10.py
+rev4 2026-11-10 00:15 PST: the deck is saved as `files_update` (mockups, mockup_alts, deck_at only), not a whole `files` copy (audit Medium 3).
 rev3: a thin outline on an icon no longer counts as a word on bare shirt (`outline_free_max`; Merry Cowboy and Chief Elf). tools/patch_mockdeck_outlines.py.
 rev2: a failed design no longer stops the run; color use carries across runs (variety score); nightly step in FOREMAN rev18.
 Elanel Agent Factory — MOCKDECK: a listing's set of mock-up photos, dealt from Hov's mock-up files (Hov 2026-11-08: "I want variety").
@@ -290,7 +291,7 @@ def cmd_deck(a):
         print(f"  {v['variant_id']}  {v.get('text') or ''}  [{d.get('niche')}]  {len(recs)} photo(s): {', '.join(notes)}", flush=True)
         if w is not None:
             from datetime import datetime
-            w.patch(d["concept_id"], v["variant_id"], files={**v["files"], "mockups": recs, "mockup_alts": alts, "deck_at": datetime.now().isoformat(timespec="seconds")})
+            w.patch(d["concept_id"], v["variant_id"], files_update={"mockups": recs, "mockup_alts": alts, "deck_at": datetime.now().isoformat(timespec="seconds")})   # rev4: keys only (audit Medium 3)
     if a.sample:
         th, cols = 500, 6; rows = -(-len(paths) // cols); sh = Image.new("RGB", (cols * th, rows * th), "white")
         for i, (p, _) in enumerate(paths):

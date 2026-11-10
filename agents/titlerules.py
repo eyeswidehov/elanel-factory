@@ -6,7 +6,7 @@
 import json, re
 import listing_rules, tagrules
 MAX = 140
-TECH = re.compile(r"\b(arched|overlap\w*|stacked|typography|typeface|lettering|font|crest|emblem|linocut|poster|crosshatch|engraved|icon|graphic|illustration|cream|teal|indigo|charcoal|mocha|caramel|rust|sage|digital|download|instant|best|perfect|premium|unique|cute)\b", re.I)
+TECH = re.compile(r"\b(arched|overlap\w*|stacked|typography|typeface|lettering|font|crest|emblem|linocut|poster|crosshatch|engraved|icon|graphics?|illustration|cream|teal|indigo|charcoal|mocha|caramel|rust|sage|pastel|art|digital|download|instant|best|perfect|premium|unique|cute)\b", re.I)
 FORMAT = re.compile(r"\b(svg|png|dtf|htv|cricut|silhouette|sublimation|file|files|vector|clipart|clip art|bundle)\b", re.I)
 PH = re.compile(r"[A-Za-z0-9' \-&]+")
 SYSTEM = """You write the keyword part of an Etsy title for one digital design that buyers print on shirts. Return ONLY JSON: {"phrases": [...]}.
@@ -25,15 +25,15 @@ def head_of(title, v, kind, svg, from_phrase=False):
     if from_phrase and ph:
         if kind == "set": return f"{tc(ph)} Bundle {fmt}"
         m = re.match(r"(.+?) bundle, (\d+) designs", ph, re.I)
-        if kind == "bundle" and m: return f"{tc(m[1])} {fmt} Bundle, {m[2]} Designs"
-        if kind != "bundle": return f"{ph} {fmt}"
+        if kind in ("bundle", "clipart") and m: return f"{tc(m[1])} {fmt} Bundle, {m[2]} Designs"
+        if kind not in ("bundle", "clipart"): return f"{ph} {fmt}"
     if kind == "bundle" and len(segs) > 1: return f"{segs[0]}, {re.sub(r'(?i)\s*(png|svg|cut files?)\b', '', segs[1]).strip()}"
     if kind == "set" or len(segs) > 1: return segs[0]
     return f"{ph} {fmt}" if ph else t
 
 
 def tail_of(cut, kind):
-    return "Cut File for Cricut" if cut else ("Print Files for DTF and Sublimation" if kind == "bundle" else "Shirt Design for DTF and Sublimation")
+    return "Cut File for Cricut" if cut else ("Print Files for DTF and Sublimation" if kind in ("bundle", "clipart") else "Shirt Design for DTF and Sublimation")
 
 
 def clean(xs, head, blocked=lambda t: False):

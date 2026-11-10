@@ -1,8 +1,17 @@
 #!/usr/bin/env python3
 """
-herald-rev30-2026-11-09.py
+herald-rev32-2026-11-10.py
 Elanel Agent Factory — HERALD (Agent 7: publish + watch)
 Created: 2026-10-22 03:05 PDT  (rev1)
+rev32 2026-11-10 PST — .env (Hov: "yes write the access code into .env"; audit Medium 5): written whole through a 0600 temp file, fsync and
+  rename under a lock (.env.lock), never emptied and refilled; a refresh re-reads .env under the lock and reuses a token another program just
+  got; EtsyClient refreshes before the hour runs out mid-run and, on a 401, refreshes once and repeats the request (bodies that can be re-sent).
+  tests/test_env_token.py on a fake .env; `whoami` ran through it 2026-11-10 (token refreshed, .env 0600, same size).
+rev31 2026-11-10 00:15 PST — pipeline audit, the rest: a draft is recorded as "creating" before createDraftListing, and a retry looks for that draft among the
+  shop's own drafts (same title, created since) before making another (Medium 6); each draft made in a run counts for R7 at once and every
+  listing is re-validated just before its create (Medium 6); `when_made` from the saved spec's list (Medium 10); a set's illustrations are
+  dark-checked (Low 3); a listing that would need more than Etsy's 5 files is refused before anything is created (Low 6); `stats` obeys
+  config etsy_reads.own_shop_stats (Medium 11); the `if True:` leftovers removed (Medium 14). tests/test_publish_dupes.py.
 rev30 2026-11-09 PST — `states`: an API error (a 429 wrote "HTTP 429" as the state of all 102 records) no longer replaces the last known state; a rate limit stops the pass. Listing records save through queuefile rev3.
 rev29 2026-11-08 PST — bare-design photos carry the protective band (mockup.watermark); `herald.py band-photos [--variant id] [--redo] [--apply]` puts it on existing listings, those photos only. `tools/patch_watermark_band.py`.
 rev28 2026-11-08 PST — `herald.py live-photos [--variant id] [--apply]`: the standard photo set on ACTIVE listings, photos only (Hov's go). `tools/patch_herald_live_photos.py`.
@@ -162,17 +171,42 @@ def env_read() -> dict:
     return d
 
 
+ENV_LOCK = ROOT / ".env.lock"                                                   # rev32: holds no secret; only a lock
+
+
+def _env_locked():
+    """rev32 (pipeline audit Medium 5): one writer of .env at a time, across programs. The system frees the lock if the holder dies."""
+    import fcntl
+    fh = open(ENV_LOCK, "a+"); fcntl.flock(fh.fileno(), fcntl.LOCK_EX); return fh
+
+
+def _env_write(lines: list[str]):
+    """rev32: .env is replaced whole, never emptied and refilled: a temp file made 0600 from the start, fsync, rename, fsync the folder.
+    No .prev copy is kept (it would be a second copy of the keys, and the backup would pick it up)."""
+    tmp = ENV.with_name(f".env.{os.getpid()}.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write("\n".join(lines) + "\n"); f.flush(); os.fsync(f.fileno())
+        os.replace(tmp, ENV)
+    finally:
+        if tmp.exists(): tmp.unlink()
+    d = os.open(ENV.parent, os.O_RDONLY)
+    try: os.fsync(d)
+    finally: os.close(d)
+
+
 def env_set(**kv):
-    lines = ENV.read_text().splitlines() if ENV.exists() else []
-    for k, v in kv.items():
-        pat = re.compile(rf"^{re.escape(k)}=")
-        hit = [i for i, l in enumerate(lines) if pat.match(l)]
-        if hit:
-            lines[hit[0]] = f"{k}={v}"
-        else:
-            lines.append(f"{k}={v}")
-    ENV.write_text("\n".join(lines) + "\n")
-    os.chmod(ENV, 0o600)
+    with _env_locked():                                                         # rev32: re-read under the lock, change only these keys
+        lines = ENV.read_text().splitlines() if ENV.exists() else []
+        for k, v in kv.items():
+            pat = re.compile(rf"^{re.escape(k)}=")
+            hit = [i for i, l in enumerate(lines) if pat.match(l)]
+            if hit:
+                lines[hit[0]] = f"{k}={v}"
+            else:
+                lines.append(f"{k}={v}")
+        _env_write(lines)
 
 
 # ---------------------------------------------------------------- auth
@@ -220,26 +254,58 @@ def do_auth():
     print(f"\nOK — tokens saved to .env. user_id={uid}  scope={t.get('scope')}")
 
 
-def access_token(e: dict) -> str:
+def access_token(e: dict, force: bool = False) -> str:
+    """rev32 (audit Medium 5): the refresh happens under the .env lock, after a fresh read, so two programs refreshing at once don't each
+    spend the refresh token (the second finds the first's new token and uses it). `force` refreshes even before the expiry (after a 401)."""
     tok, exp = e.get("ETSY_ACCESS_TOKEN"), int(e.get("ETSY_TOKEN_EXPIRES", "0") or 0)
     if not tok:
         sys.exit("no token — run: python3 agents/herald.py auth")
-    if time.time() < exp - 120:
+    if not force and time.time() < exp - 120:
         return tok
-    r = httpx.post(TOKEN_URL, data={"grant_type": "refresh_token", "client_id": e["ETSY_KEYSTRING"],
-                                    "refresh_token": e["ETSY_REFRESH_TOKEN"]}, timeout=30)
-    if r.status_code != 200:
-        sys.exit(f"refresh failed {r.status_code}: {r.text[:300]} — run auth again")
-    t = r.json()
-    env_set(ETSY_ACCESS_TOKEN=t["access_token"], ETSY_REFRESH_TOKEN=t["refresh_token"],
-            ETSY_TOKEN_EXPIRES=str(int(time.time()) + int(t.get("expires_in", 3600))))
+    with _env_locked():
+        e2 = env_read()
+        if e2.get("ETSY_ACCESS_TOKEN") and e2.get("ETSY_ACCESS_TOKEN") != tok and time.time() < int(e2.get("ETSY_TOKEN_EXPIRES", "0") or 0) - 120:
+            return e2["ETSY_ACCESS_TOKEN"]                                      # another program refreshed it meanwhile
+        r = httpx.post(TOKEN_URL, data={"grant_type": "refresh_token", "client_id": e2["ETSY_KEYSTRING"],
+                                        "refresh_token": e2["ETSY_REFRESH_TOKEN"]}, timeout=30)
+        if r.status_code != 200:
+            sys.exit(f"refresh failed {r.status_code}: {r.text[:300]} — run auth again")
+        t = r.json()
+        lines = ENV.read_text().splitlines()
+        new = {"ETSY_ACCESS_TOKEN": t["access_token"], "ETSY_REFRESH_TOKEN": t["refresh_token"],
+               "ETSY_TOKEN_EXPIRES": str(int(time.time()) + int(t.get("expires_in", 3600)))}
+        for k, v in new.items():
+            hit = [i for i, l in enumerate(lines) if l.startswith(k + "=")]
+            if hit: lines[hit[0]] = f"{k}={v}"
+            else: lines.append(f"{k}={v}")
+        _env_write(lines)
     return t["access_token"]
 
 
+class EtsyClient(httpx.Client):
+    """rev32 (audit Medium 5): a run longer than the token's hour refreshes it before it expires, and a 401 refreshes once and repeats the
+    request. A multipart upload is repeated only if its body can be read again; otherwise the 401 is returned as before."""
+    def __init__(self, e: dict, **kw):
+        self._e = e; tok = access_token(e)
+        super().__init__(headers={"x-api-key": api_key_header(e), "Authorization": f"Bearer {tok}"}, **kw)
+
+    def _renew(self, force: bool):
+        self._e = env_read(); tok = access_token(self._e, force=force)
+        self.headers["Authorization"] = f"Bearer {tok}"; return tok
+
+    def send(self, request, **kw):
+        if time.time() >= int(self._e.get("ETSY_TOKEN_EXPIRES", "0") or 0) - 120:
+            request.headers["Authorization"] = f"Bearer {self._renew(False)}"
+        r = super().send(request, **kw)
+        if r.status_code == 401 and isinstance(request.stream, httpx.ByteStream):
+            r.close()
+            request.headers["Authorization"] = f"Bearer {self._renew(True)}"
+            r = super().send(request, **kw)
+        return r
+
+
 def client() -> httpx.Client:
-    e = env_read()
-    return httpx.Client(base_url=API, timeout=60, headers={
-        "x-api-key": api_key_header(e), "Authorization": f"Bearer {access_token(e)}"})
+    return EtsyClient(env_read(), base_url=API, timeout=60)
 
 
 # ---------------------------------------------------------------- whoami
@@ -447,6 +513,28 @@ def do_sections():
     print("config/factory.yaml names sections Etsy does not have: " + (", ".join(missing) if missing else "none"))
 
 
+SPEC = ROOT / "out" / "spec" / "etsy-oas.json"
+
+
+def when_made_values() -> list[str]:
+    """rev31 (pipeline audit Medium 10): createDraftListing's allowed `when_made` values, from the saved Open API spec."""
+    try:
+        s = json.loads(SPEC.read_text())
+        body = s["paths"]["/v3/application/shops/{shop_id}/listings"]["post"]["requestBody"]["content"]["application/x-www-form-urlencoded"]["schema"]
+        return list(body["properties"]["when_made"]["enum"])
+    except (OSError, KeyError, ValueError):
+        return []
+
+
+def when_made(L: dict) -> str:
+    """The record's value when the spec allows it, else the spec's newest year range (2020_2026 today). SCRIBE writes 2020_2026 on every record."""
+    vals = when_made_values(); v = L.get("when_made") or "2020_2026"
+    if not vals or v in vals:
+        return v
+    ranges = [x for x in vals if re.fullmatch(r"\d{4}_\d{4}", x)]
+    return max(ranges, key=lambda x: int(x[-4:])) if ranges else v
+
+
 def create_draft(c: httpx.Client, shop_id: str, L: dict, price: float) -> dict:
     digital = bool(L.get("digital", True))      # decided upstream by SCOUT; never re-inferred from materials
     body = {
@@ -455,7 +543,7 @@ def create_draft(c: httpx.Client, shop_id: str, L: dict, price: float) -> dict:
         "description": L["description"],
         "price": round(float(price), 2),
         "who_made": L.get("who_made", "i_did"),
-        "when_made": L.get("when_made", "2020_2026"),
+        "when_made": when_made(L),                                             # rev31
         "taxonomy_id": taxonomy_id_for(digital, L),
         "tags": ",".join(L["tags"][:13]),
         "materials": ",".join(L["materials"][:13]),
@@ -480,7 +568,8 @@ def create_draft(c: httpx.Client, shop_id: str, L: dict, price: float) -> dict:
             body["production_partner_ids"] = [match[0]["production_partner_id"]]
     r = c.post(f"/shops/{shop_id}/listings", data=body)
     if r.status_code not in (200, 201):
-        raise RuntimeError(f"create failed {r.status_code}: {r.text[:400]}")
+        hint = " (Etsy may have changed its when_made list for the new year: save Etsy's current Open API spec over out/spec/etsy-oas.json)" if "when_made" in r.text else ""
+        raise RuntimeError(f"create failed {r.status_code}: {r.text[:400]}{hint}")
     return r.json()
 
 
@@ -579,6 +668,12 @@ def stale_drafts(published: list[dict], statuses: dict) -> list[dict]:
 def dark_reason(files: dict) -> str:
     """rev18: why this design's file is held by the dark-background check, or "". Taken from the card as STUDIO wrote it; a file with no
     check on record (made before STUDIO rev11, or by typeset) is measured here. A bundle is not measured: its designs are."""
+    b = files.get("bundle") or {}
+    if b.get("kind") == "set" and files.get("print_png"):                        # rev31 (audit Low 3): a set's illustrations are sold too
+        for p in sorted((OUT / files["print_png"]).parent.glob("illustrations/[0-9]*.png")):
+            if not p.name.endswith("-preview.png"):
+                why = darkcheck.held({"dark_check": darkcheck.check(p)})
+                if why: return f"illustration {p.name}: {why}"
     if files.get("bundle") or files.get("dark_check"):
         return darkcheck.held(files)
     src = files.get("transparent_png") or files.get("print_png")
@@ -643,7 +738,7 @@ def do_publish(limit: int | None, variant: str | None = None):
     def save():
         pub["generated"] = datetime.now().isoformat(timespec="minutes"); queuefile.save_records(pub_path, pub)
 
-    skipped = failed = late = 0
+    skipped = failed = late = late_ruled = 0
     with client() as c:
         for L in todo:
             now = design_statuses().get(L["variant_id"])      # BENCH may have decided since the run started
@@ -657,19 +752,25 @@ def do_publish(limit: int | None, variant: str | None = None):
                 files["mockups"] = cards[L["variant_id"]]["mockups"]; files["mockup_alts"] = cards[L["variant_id"]].get("mockup_alts") or []   # rev27
             if L.get("digital") is not True:
                 print(f"  {L['variant_id']}\n    SKIP physical listing: digital only until the physical line starts"); skipped += 1; continue
+            broken = ctx.validate(L)                                          # rev31: again, now that tonight's earlier drafts count for R7
+            if broken:
+                ruled[L["variant_id"]] = broken; late_ruled += 1
+                print(f"  {L['variant_id']}\n    HELD by the listing rules: " + "; ".join(broken)); continue
             rec = by_variant.get(L["variant_id"])
             if rec and rec.get("failed"):
                 rec.pop("failed", None); rec.pop("error", None)   # retry
             try:
                 publish_one(c, shop_id, L, price, files, slug, rec, pub, by_variant, save)
+                ctx.add_live(L)
             except Exception as e:
+                if (by_variant.get(L["variant_id"]) or {}).get("listing_id"): ctx.add_live(L)
                 failed += 1
                 rec = by_variant.get(L["variant_id"]) or {"variant_id": L["variant_id"], "concept_id": L["concept_id"], "marketplaces": ["etsy"], "complete": False}
                 rec["failed"] = True; rec["error"] = f"{type(e).__name__}: {str(e)[:300]}"; rec["failed_at"] = datetime.now().isoformat(timespec="seconds")
                 if rec not in pub["published"]: pub["published"].append(rec)
                 by_variant[L["variant_id"]] = rec; save()
                 print(f"    FAILED (will retry next run): {rec['error'][:200]}")
-    made = len(todo) - skipped - failed - late
+    made = len(todo) - skipped - failed - late - late_ruled
     print(f"done — {made} draft(s) complete, {skipped} skipped (physical), {len(held) + late} held (design not approved), {len(dark)} held (white on dark), {len(remade)} held (files newer than the copy), {len(ruled)} held (listing rules), {failed} failed. Shop Manager > Listings > Drafts. Nothing was activated.{stale_note}")
     if made:
         print(f"NEEDS YOU: on each of the {made} new draft(s), set \"How is this digital content created?\" = With an AI generator in the Etsy editor before publishing (the API has no field for it).")
@@ -700,68 +801,106 @@ def svg_zip(files: dict, fname: str, variant_id: str) -> Path:
     return z
 
 
+def find_lost_draft(c, shop_id, title, since_iso, pages=5):
+    """rev31: a draft with this exact title created at or after `since_iso` (minus a minute), from the shop's own drafts; None if none."""
+    since = datetime.fromisoformat(since_iso).timestamp() - 60
+    want = html.unescape(title).strip()
+    for page in range(pages):
+        r = c.get(f"/shops/{shop_id}/listings", params={"state": "draft", "limit": 100, "offset": 100 * page}); r.raise_for_status()
+        res = r.json().get("results", [])
+        for l in res:
+            if html.unescape(l.get("title") or "").strip() == want and (l.get("created_timestamp") or l.get("creation_timestamp") or 0) >= since:
+                return l
+        if len(res) < 100: break
+    return None
+
+
+def planned_uploads(L: dict, files: dict, fname: str) -> list:
+    """rev31: the (path, buyer name) files this listing uploads, worked out before the draft is made (Etsy allows 5)."""
+    uploads = []
+    if not L.get("digital", True):
+        uploads = []                                  # physical: no digital files on the listing
+    elif files.get("bundle") and files["bundle"].get("kind") != "set":    # rev17: a bundle is its zip file(s), nothing else; rev26: a set also ships the design
+        zs = files["bundle"]["zips"]
+        uploads = [(OUT / z, Path(z).name) for z in zs]                   # typeset names them for the buyer: christmas-bundle-21-designs.zip
+    elif any(files.get(k) for k in ("svg", "cut_svg", "cut_1color_svg")):   # rev17: the SVG files travel in one zip
+        uploads.append((svg_zip(files, fname, L["variant_id"]), etsy_filename(fname, ".zip")))
+    if (files.get("bundle") or {}).get("kind") == "set":                  # rev26: the set's zip of illustrations, after the design's own zip
+        uploads += [(OUT / z, Path(z).name) for z in files["bundle"]["zips"]]
+    if L.get("digital", True) and files.get("print_png") and (not files.get("bundle") or files["bundle"].get("kind") == "set"):
+        tail = "-back-light-shirts" if is_pair(files) else ""                 # rev23
+        uploads.append((OUT / files["print_png"], etsy_filename(fname, f"{tail}-{files.get('print_px')}px.png")))
+    if L.get("digital", True) and files.get("dark_png") and not files.get("bundle"):   # rev23: the dark-shirt back print, loose too
+        uploads.append((OUT / files["dark_png"], etsy_filename(fname, f"-back-dark-shirts-{files.get('print_px')}px.png")))
+    if L.get("digital", True) and files.get("transparent_png") and not files.get("bundle"):
+        uploads.append((OUT / files["transparent_png"], etsy_filename(fname, "-transparent.png")))
+    return uploads
+
+
+MAX_LISTING_FILES = 5                                                          # Etsy: 5 digital files per listing (help article 115015628347)
+
+
 def publish_one(c, shop_id, L, price, files, slug, rec, pub, by_variant, save):
-    if True:
-        if True:
-            if rec and rec.get("listing_id"):
-                print(f"  {L['variant_id']}\n    resuming draft {rec['listing_id']} ({len(rec.get('images', []))} images, {len(rec.get('files', []))} files already up)")
-            else:
-                print(f"  {L['variant_id']}\n    draft: {L['title'][:80]}")
-                res = create_draft(c, shop_id, L, price)
-                rec = {"variant_id": L["variant_id"], "concept_id": L["concept_id"], "listing_id": res["listing_id"], "state": res.get("state"),
-                       "url": res.get("url"), "published_at": datetime.now().isoformat(timespec="seconds"),
-                       "marketplaces": ["etsy"], "images": [], "files": [], "skipped_files": [], "complete": False}
-                pub["published"].append(rec); by_variant[L["variant_id"]] = rec; save()   # recorded BEFORE any upload
-                print(f"    listing_id={rec['listing_id']}  state={res.get('state')}")
-            lid = rec["listing_id"]
-            if not L.get("digital", True) and L.get("variations") and not rec.get("inventory"):
-                inv = put_inventory(c, lid, taxonomy_id_for(False, L), L["variations"], int(env_read()["ETSY_READINESS_STATE_ID"]))
-                rec["inventory"] = {"products": len(inv.get("products", [])), "at": datetime.now().isoformat(timespec="seconds")}; save()
-                print(f"    variations: {rec['inventory']['products']} products ({' x '.join(L['variations']['axes'])})")
-            have_img = {i["rank"] for i in rec.get("images", [])}
-            for rank, (alt, path) in enumerate(listing_images(files, slug), start=1):
-                if rank in have_img: continue
-                im = upload_image(c, shop_id, lid, path, rank, f"{L['title'][:400]} ({alt})")
-                rec["images"].append({"rank": rank, "listing_image_id": im.get("listing_image_id")}); save()
-                print(f"    image {rank}: {path.name} -> {im.get('listing_image_id')}")
-            uploads = []
-            fname = file_slug(L["title"])
-            if not L.get("digital", True):
-                uploads = []                                  # physical: no digital files on the listing
-            elif files.get("bundle") and files["bundle"].get("kind") != "set":    # rev17: a bundle is its zip file(s), nothing else; rev26: a set also ships the design
-                zs = files["bundle"]["zips"]
-                uploads = [(OUT / z, Path(z).name) for z in zs]                   # typeset names them for the buyer: christmas-bundle-21-designs.zip
-            elif any(files.get(k) for k in ("svg", "cut_svg", "cut_1color_svg")):   # rev17: the SVG files travel in one zip
-                uploads.append((svg_zip(files, fname, L["variant_id"]), etsy_filename(fname, ".zip")))
-            if (files.get("bundle") or {}).get("kind") == "set":                  # rev26: the set's zip of illustrations, after the design's own zip
-                uploads += [(OUT / z, Path(z).name) for z in files["bundle"]["zips"]]
-            if L.get("digital", True) and files.get("print_png") and (not files.get("bundle") or files["bundle"].get("kind") == "set"):
-                tail = "-back-light-shirts" if is_pair(files) else ""                 # rev23
-                uploads.append((OUT / files["print_png"], etsy_filename(fname, f"{tail}-{files.get('print_px')}px.png")))
-            if L.get("digital", True) and files.get("dark_png") and not files.get("bundle"):   # rev23: the dark-shirt back print, loose too
-                uploads.append((OUT / files["dark_png"], etsy_filename(fname, f"-back-dark-shirts-{files.get('print_px')}px.png")))
-            if L.get("digital", True) and files.get("transparent_png") and not files.get("bundle"):
-                uploads.append((OUT / files["transparent_png"], etsy_filename(fname, "-transparent.png")))
-            have_files = {f["name"] for f in rec.get("files", [])}
-            rank = len(rec.get("files", [])) + 1
-            for path, name in uploads:
-                if name in have_files: continue
-                size = path.stat().st_size
-                if size > MAX_FILE_BYTES:
-                    rec["skipped_files"].append({"name": name, "bytes": size, "why": "over 20 MB Etsy limit"}); save()
-                    print(f"    SKIP {name}: {size/1048576:.1f} MB over the 20 MB limit"); continue
-                fr = upload_file(c, shop_id, lid, path, name, rank)
-                rec["files"].append({"rank": rank, "name": name, "listing_file_id": fr.get("listing_file_id"), "bytes": size}); save()
-                print(f"    file {rank}: {name} ({size/1048576:.1f} MB) -> {fr.get('listing_file_id')}"); rank += 1
-            if L.get("attributes") and "attributes" not in rec:
-                try:
-                    rec["attributes"] = set_attributes(c, shop_id, lid, L["attributes"]); rec.pop("attributes_error", None); save()
-                    print(f"    attributes: {list(rec['attributes'])}")
-                except (httpx.HTTPError, RuntimeError, ValueError) as err:      # the draft and its files are still good
-                    rec["attributes_error"] = str(err)[:300]; save()
-                    print(f"    attributes FAILED (herald.py attributes retries): {str(err)[:200]}")
-            rec["complete"] = True; save()
-            print(f"    {rec.get('url')}")
+    if L.get("digital", True):                                                   # rev31 (audit Low 6): before anything is made on Etsy
+        n = len(planned_uploads(L, files, file_slug(L["title"])))
+        if n > MAX_LISTING_FILES:
+            raise RuntimeError(f"this listing would need {n} files; Etsy allows {MAX_LISTING_FILES}. Nothing was created")
+    found = None
+    if rec and not rec.get("listing_id") and rec.get("creating_at"):       # rev31: a create whose answer was lost: look on Etsy before making another
+        found = find_lost_draft(c, shop_id, L["title"], rec["creating_at"])
+        if found:
+            print(f"  {L['variant_id']}\n    found the draft a lost answer left behind: {found['listing_id']}")
+    if rec and rec.get("listing_id"):
+        print(f"  {L['variant_id']}\n    resuming draft {rec['listing_id']} ({len(rec.get('images', []))} images, {len(rec.get('files', []))} files already up)")
+    else:
+        if not found:
+            print(f"  {L['variant_id']}\n    draft: {L['title'][:80]}")
+            if rec is None:
+                rec = {"variant_id": L["variant_id"], "concept_id": L["concept_id"], "marketplaces": ["etsy"], "complete": False}
+                pub["published"].append(rec); by_variant[L["variant_id"]] = rec
+            rec["creating_at"] = datetime.now().astimezone().isoformat(timespec="seconds"); save()   # rev31: recorded BEFORE the create call
+            res = create_draft(c, shop_id, L, price)
+        else:
+            res = found
+        rec.update({"listing_id": res["listing_id"], "state": res.get("state"), "url": res.get("url"),
+                    "published_at": datetime.now().isoformat(timespec="seconds"), "marketplaces": ["etsy"],
+                    "images": rec.get("images") or [], "files": rec.get("files") or [], "skipped_files": rec.get("skipped_files") or [], "complete": False})
+        rec.pop("creating_at", None)
+        if rec not in pub["published"]: pub["published"].append(rec)
+        by_variant[L["variant_id"]] = rec; save()                                   # recorded BEFORE any upload
+        print(f"    listing_id={rec['listing_id']}  state={res.get('state')}")
+    lid = rec["listing_id"]
+    if not L.get("digital", True) and L.get("variations") and not rec.get("inventory"):
+        inv = put_inventory(c, lid, taxonomy_id_for(False, L), L["variations"], int(env_read()["ETSY_READINESS_STATE_ID"]))
+        rec["inventory"] = {"products": len(inv.get("products", [])), "at": datetime.now().isoformat(timespec="seconds")}; save()
+        print(f"    variations: {rec['inventory']['products']} products ({' x '.join(L['variations']['axes'])})")
+    have_img = {i["rank"] for i in rec.get("images", [])}
+    for rank, (alt, path) in enumerate(listing_images(files, slug), start=1):
+        if rank in have_img: continue
+        im = upload_image(c, shop_id, lid, path, rank, f"{L['title'][:400]} ({alt})")
+        rec["images"].append({"rank": rank, "listing_image_id": im.get("listing_image_id")}); save()
+        print(f"    image {rank}: {path.name} -> {im.get('listing_image_id')}")
+    uploads = planned_uploads(L, files, file_slug(L["title"]))
+    have_files = {f["name"] for f in rec.get("files", [])}
+    rank = len(rec.get("files", [])) + 1
+    for path, name in uploads:
+        if name in have_files: continue
+        size = path.stat().st_size
+        if size > MAX_FILE_BYTES:
+            rec["skipped_files"].append({"name": name, "bytes": size, "why": "over 20 MB Etsy limit"}); save()
+            print(f"    SKIP {name}: {size/1048576:.1f} MB over the 20 MB limit"); continue
+        fr = upload_file(c, shop_id, lid, path, name, rank)
+        rec["files"].append({"rank": rank, "name": name, "listing_file_id": fr.get("listing_file_id"), "bytes": size}); save()
+        print(f"    file {rank}: {name} ({size/1048576:.1f} MB) -> {fr.get('listing_file_id')}"); rank += 1
+    if L.get("attributes") and "attributes" not in rec:
+        try:
+            rec["attributes"] = set_attributes(c, shop_id, lid, L["attributes"]); rec.pop("attributes_error", None); save()
+            print(f"    attributes: {list(rec['attributes'])}")
+        except (httpx.HTTPError, RuntimeError, ValueError) as err:      # the draft and its files are still good
+            rec["attributes_error"] = str(err)[:300]; save()
+            print(f"    attributes FAILED (herald.py attributes retries): {str(err)[:200]}")
+    rec["complete"] = True; save()
+    print(f"    {rec.get('url')}")
 
 
 # ---------------------------------------------------------------- attributes
@@ -1084,6 +1223,8 @@ def do_stale():
 
 # ---------------------------------------------------------------- stats
 def do_stats():
+    import etsyreads                                                            # rev31: config etsy_reads.own_shop_stats
+    etsyreads.require("own_shop_stats", "herald stats")
     e = env_read()
     shop_id = e.get("ETSY_SHOP_ID") or sys.exit("run whoami first")
     rows, offset = [], 0

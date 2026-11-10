@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """
-studio-rev12-2026-11-08.py
+studio-rev13-2026-11-10.py
+rev13 2026-11-10 00:15 PST — pipeline audit: a purged design (only a 512 px thumbnail left) is skipped, never made into print files (Medium 2); dark-check and
+  dark-ok write only `files.dark_check` (Medium 3).
 rev12 2026-11-08 PST — print PNGs carry 300 DPI (Hov: "Yes, fix DPI").
 Elanel Agent Factory — STUDIO (Agent 6: print files, later mockups and video)
 Created: 2026-10-23 07:30 PDT  (rev1 — the "files" step only)
@@ -359,6 +361,8 @@ def cmd_files(args):
                 continue
             if args.variant and v["variant_id"] != args.variant:
                 continue
+            if v.get("purged_at"):                                    # rev13 (audit Medium 2): `file` is a 512 px thumbnail now
+                log(f"  {v['variant_id']}: SKIP, its render was purged (only a thumbnail is left); re-render it before making files"); continue
             if v["variant_id"] in have and not args.redo:
                 continue
             todo.append((c, v))
@@ -409,7 +413,7 @@ def cmd_dark_check(args):
             if not dc["ok"]:
                 print(f"  {'ok by ' + dc['ok_by'] if dc.get('ok_by') else 'HELD':10} specks {dc['specks']:.2%}  backdrop {dc['backdrop']:.0%}  {v['variant_id']}  {(v.get('text') or v.get('name') or '')[:40]}")
             if write:
-                w.patch(c["concept_id"], v["variant_id"], files={**vf, "dark_check": dc}); wrote += 1
+                w.patch(c["concept_id"], v["variant_id"], files_update={"dark_check": dc}); wrote += 1   # rev13: keys only (audit Medium 3)
                 if v["variant_id"] in recs: recs[v["variant_id"]]["dark_check"] = dc
     if wrote:
         w.flush(); write_json(fp, files)
@@ -428,7 +432,7 @@ def cmd_dark_ok(args):
         dc.pop("ok_by", None); dc.pop("ok_at", None)
     else:
         dc["ok_by"] = "hov"; dc["ok_at"] = datetime.now().isoformat(timespec="seconds")
-    w = DesignsWriter(dp); w.patch(c["concept_id"], v["variant_id"], files={**vf, "dark_check": dc}); w.flush()
+    w = DesignsWriter(dp); w.patch(c["concept_id"], v["variant_id"], files_update={"dark_check": dc}); w.flush()
     fp = QUEUE / "04-files.json"; files = read_json(fp, {"generated": None, "files": []})
     for f in files["files"]:
         if f.get("variant_id") == args.variant_id: f["dark_check"] = dc

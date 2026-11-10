@@ -2,7 +2,11 @@
 # color_probe.py rev3 - 2026-10-30 00:55 PDT - counts color words in live Etsy listing titles per blank style.
 # Read-only: GET /listings/active, 100 per query, writes out/color-probe-<date>.csv. Nothing touches queue/.
 # Delivered as a file because long heredoc pastes were being truncated in the terminal.
-import os, re, csv, time, collections, requests
+import os, re, csv, time, collections, requests, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "agents"))
+import etsyreads                                                   # 2026-11-09: held unless config etsy_reads.competitor_search is on
+etsyreads.require("competitor_search", "color_probe")
 from dotenv import load_dotenv
 
 load_dotenv()

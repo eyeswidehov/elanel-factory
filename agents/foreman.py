@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """
-foreman-rev24-2026-11-09.py
+foreman-rev26-2026-11-09.py
+rev26 2026-11-09 23:40 PST — pipeline audit, the rest: Etsy refusing the token at selfcheck skips only the Etsy steps (one FAILED "etsy steps" line under Needs you; Medium 9); the Sunday `herald stats` obeys config etsy_reads.own_shop_stats (Medium 11); the typeset niche is chosen once per cycle, so the bundle step works on the niche just briefed (Low 1).
+rev25 2026-11-09 PST — config nightly.typeset_niches_off: niches the nightly typeset step skips.
 Elanel Agent Factory — FOREMAN (the supervisor)
 Created: 2026-10-24 05:10 PDT  (rev1)
 rev24 2026-11-09 PST — every step has a time limit (config nightly.step_limit_minutes): over it, the step and its children are stopped, it reports FAILED and the night goes on. `tools/patch_step_limits.py`.
@@ -290,7 +292,12 @@ class Cycle:
     def image_window(self):
         if self.dry: return True
         if llama_up() or llama_alive():
+            t_stop = datetime.now()
             self.log("  stopping llama-server (image window)"); systemctl("stop", "llama-server"); time.sleep(3)
+            j = subprocess.run(["journalctl", "--user", "-u", "llama-server", "--since", f"{t_stop:%Y-%m-%d %H:%M:%S}", "-o", "cat", "--no-pager"],
+                               capture_output=True, text=True).stdout
+            if "ignored TERM" in j:                                              # rev26: the unit's own ExecStop had to KILL it (unit rev2)
+                self.log("  !! llama-server ignored TERM; its unit KILLed it after 30 s"); self.forced_stops += 1
         if llama_alive():                                                        # rev8: stopped on paper, still holding its memory
             self.log("  !! llama-server is still running after the stop: force-stopping it")
             subprocess.run(["pkill", "-9", "-x", "llama-server"]); self.forced_stops += 1
@@ -318,7 +325,8 @@ class Cycle:
 def typeset_niche():
     """rev11: the niche typeset works tonight: of the niches with a word file, the one whose newest typeset batch is oldest (never
     briefed first, then by name), so they take turns. "" when there is no word file."""
-    niches = sorted(p.stem for p in (ROOT / "seeds" / "typeset").glob("*.txt"))
+    off = set(nightly("typeset_niches_off", []) or [])                         # rev25: Hov 2026-11-09, full on Christmas typeset designs
+    niches = sorted(p.stem for p in (ROOT / "seeds" / "typeset").glob("*.txt") if p.stem not in off)
     if not niches: return ""
     last = {}
     for f in sorted((ROOT / "out" / "typeset").glob("*/specs.json")):
@@ -420,6 +428,11 @@ def backup_lines() -> list[str]:
             L.append(f"- **Last good backup is {age:.0f} days old** ({fac['when'][:16]}). Plug in the ElanelBackups SSD")
     elif not fac.get("ok"):
         L.append("- **No good factory backup on record.** `python3 tools/backup.py status`")
+    if fac.get("missing_paths"):                                                 # rev26 (audit Low 4)
+        L.append(f"- **The backup set names paths that are gone:** {', '.join(fac['missing_paths'])}. Fix config/factory.yaml `backup.sets`")
+    ck = st.get("check") or {}
+    if ck and not ck.get("ok"):
+        L.append(f"- **`restic check` found errors in the backup repository** ({ck.get('when', '?')[:16]}): {ck.get('tail', '')[-160:]}. `python3 tools/backup.py check`")
     return L
 
 
@@ -448,6 +461,12 @@ def stop_group(p):
         except subprocess.TimeoutExpired:
             continue
     return "", ""
+
+
+def etsy_reads_ok(kind="own_shop_stats"):
+    """rev26: config etsy_reads (agents/etsyreads.py); the Sunday stats step is skipped when it is off."""
+    import etsyreads
+    return etsyreads.allowed(kind)
 
 
 def nightly(key, default=False):
@@ -497,6 +516,11 @@ def preflight(cy):
     cy.agent("selfcheck")
     if cy.steps[-1][1] not in ("ok", "dry"):
         raise SelfcheckFailed(cy.steps[-1][3])
+    try:                                                                         # rev26: Etsy down stops the Etsy steps only
+        s = json.loads((OUT / "status" / "selfcheck.json").read_text())
+        cy.etsy_down = None if cy.dry or s.get("etsy_ok", True) else next((c["detail"] for c in s["checks"] if c["name"] == "etsy token"), "Etsy check failed")
+    except (OSError, ValueError):
+        cy.etsy_down = None
 
 
 def cmd_run(args):
@@ -506,16 +530,21 @@ def cmd_run(args):
             sys.exit(f"another FOREMAN cycle is running (pid {pid}, lock {LOCK}, {int((time.time()-LOCK.stat().st_mtime)/60)} min old).")
         print(f"stale lock from pid {pid} ({int((time.time()-LOCK.stat().st_mtime)/3600)} h old, process gone) — replacing it")
     LOCK.write_text(str(os.getpid()))
+    os.environ["ELANEL_IN_CYCLE"] = "1"            # rev26: the steps' record writes don't each start a backup; the cycle backs up at its end
     signal.signal(signal.SIGTERM, _on_signal)      # rev2: systemd stop/timeout -> clean exit through `finally`
     signal.signal(signal.SIGINT, _on_signal)       #       Ctrl-C the same way
     cy = Cycle(args.dry_run)
     log = cy.log
-    before = pending_counts()
+    try:                                                                         # rev26 (audit Critical 1, the report gap): a damaged queue file
+        before = pending_counts()                                                # must not cost the report
+    except Exception as e:
+        before = __import__("collections").defaultdict(int); print(f"  !! could not read the queue counts at start: {type(e).__name__}: {str(e)[:160]}")
     log(f"[{cy.started:%Y-%m-%d %H:%M}] FOREMAN cycle start {'(DRY RUN) ' if args.dry_run else ''}scout={args.scout} render={not args.no_render} publish={not args.no_publish}")
     log(f"  before: {json.dumps(before)}")
     interrupted = None
     try:
         preflight(cy)
+        tniche = typeset_niche() if args.typeset else ""                         # rev26 (audit Low 1): asked once; the brief moves the rotation on
         # ---- text window
         if cy.text_window():
             due, why = scout_due()
@@ -531,8 +560,8 @@ def cmd_run(args):
                 cy.agent("forge", "brief", needs="llama", summary_tail=2)
             else:
                 cy.steps.append(("forge brief", "skipped", 0, "picture line off in config"))
-            if args.typeset and typeset_niche():                                 # rev7
-                cy.agent("typeset", "brief", "--n", str(args.typeset), "--niche", typeset_niche(), needs="llama")
+            if args.typeset and tniche:                                          # rev7; rev26: the niche is chosen once per cycle
+                cy.agent("typeset", "brief", "--n", str(args.typeset), "--niche", tniche, needs="llama")
         else:
             cy.steps.append(("text window", "FAILED", 0, "llama-server never came up"))
         # ---- image window
@@ -556,9 +585,9 @@ def cmd_run(args):
             cy.agent("studio", "files")
         else:
             cy.steps.append(("studio files", "skipped", 0, "picture line off in config"))
-        if args.typeset and typeset_niche():                                     # rev7: CPU only; `queue` hands the designs to BENCH
+        if args.typeset and tniche:                                              # rev7: CPU only; `queue` hands the designs to BENCH
             cy.agent("typeset", "build"); cy.agent("typeset", "cut"); cy.agent("typeset", "queue")
-            cy.agent("typeset", "bundle", "--niche", typeset_niche())             # rev9
+            cy.agent("typeset", "bundle", "--niche", tniche)                      # rev9; rev26: the brief's niche, not the rotation's next one (audit Low 1)
         cy.agent("mockup", "card")                                            # rev14: preview cards for approved designs without one (CPU)
         cy.agent("mockdeck", "deck")                                          # rev18: mock-up sets for approved designs without one (CPU; replaces `mockup pair`, rev15)
         cy.agent("printdeck", "deck")                                         # rev19: tumbler, mug, tote, frame and sticker photos for sets and bundles without one (CPU)
@@ -568,13 +597,15 @@ def cmd_run(args):
             cy.agent("scribe", needs="llama")
         if args.no_publish:
             log("\n  publish skipped (--no-publish)")
+        elif getattr(cy, "etsy_down", None):                                     # rev26
+            cy.steps.append(("etsy steps", "FAILED", 0, f"Etsy refused the token check at selfcheck ({str(cy.etsy_down)[:160]}); herald states, publish and stats not run. Everything else ran"))
         else:
             cy.agent("herald", "states", summary_tail=1)                     # rev13: live Etsy states onto the record, for the duplicate rule
             if nightly("auto_draft"):                                            # rev21
                 cy.agent("herald", "publish", "--max", str(int(nightly("max_new_drafts_per_night", 5))), summary_tail=1)
             else:
                 cy.steps.append(("herald publish", "skipped", 0, "automatic drafting off in config; by hand: herald.py publish --max N"))
-        if datetime.now().weekday() == 6:
+        if datetime.now().weekday() == 6 and not getattr(cy, "etsy_down", None) and etsy_reads_ok():   # rev26: no Etsy, or reads switched off
             cy.agent("herald", "stats")
     except SelfcheckFailed as e:
         interrupted = f"selfcheck failed: {e}"
@@ -595,10 +626,16 @@ def cmd_run(args):
                 log(f"  !! backup step crashed: {e}")
         LOCK.unlink(missing_ok=True)
         try:
-            after = pending_counts()
+            try:
+                after = pending_counts()
+            except Exception as e:                                               # rev26: say so in the report instead of writing none
+                after = __import__("collections").defaultdict(int); interrupted = interrupted or f"queue counts unreadable at the end: {type(e).__name__}: {str(e)[:160]}"
             cy.report(before, after, args, interrupted)    # rev2: a report is written even when the cycle did not finish
         except Exception as e:
             log(f"  !! could not write the report: {e}")
+            if not cy.dry:                                                       # rev26: and the phone hears about it
+                try: notify.send("Elanel: nightly run NEEDS A LOOK", f"The report could not be written: {type(e).__name__}"[:200], 4, "warning")
+                except Exception: pass
     if interrupted:
         sys.exit(1)
 
@@ -626,7 +663,7 @@ def _report(self, before, after, args, interrupted=None):
     L.append("")
     if interrupted:
         L.append(f"## CYCLE DID NOT FINISH — {interrupted}")
-        L.append(f"Stopped after step {len(self.steps)} of the plan. Steps below are what completed; the pipeline counts are real.")
+        L.append(f"Stopped after step {len(self.steps)} of the plan. Steps below are what completed" + ("; the pipeline counts are real." if after else "; the pipeline counts could not be read (shown as 0)."))
         L.append("")
     sc = OUT / "status" / "selfcheck.json"
     if sc.exists():
@@ -646,6 +683,8 @@ def _report(self, before, after, args, interrupted=None):
             rc = {"alarms": [f"render check failed: {type(e).__name__}: {str(e)[:160]}"]}
     L.append("## Needs you")
     n_needs = len(L)                                                            # rev22
+    if interrupted:                                                              # rev26: a cycle that did not finish is never "nothing"
+        L.append(f"- **The cycle did not finish:** {str(interrupted)[:200]}")
     for name, status, secs, tail in self.steps:
         if status in ("FAILED", "PARTIAL"):
             L.append(f"- **STEP {status}: `{name}`**" + (f": {tail}" if tail else ""))
@@ -703,11 +742,11 @@ def _report(self, before, after, args, interrupted=None):
     keys = [("concepts_approved", "approved concepts"), ("briefs_unrendered", "briefs waiting to render"), ("designs_fix", "fixes pending"),
             ("designs_approved_no_files", "approved designs without files"), ("listings_waiting", "listings ready to draft (approved, not on Etsy)")]
     for k, label in keys:
-        L.append(f"- {label}: {before[k]} → {after[k]}")
+        L.append(f"- {label}: {before.get(k, '?')} → {after.get(k, '?')}")
     L.append(backup_footer())                                                    # rev17
     text = "\n".join(L)
     p = REPORTS / (f"dry-{self.started:%Y-%m-%d-%H%M}.md" if self.dry else f"foreman-{self.started:%Y-%m-%d-%H%M}.md")   # rev22: a dry run never replaces the real report
-    p.write_text(text + f"\n\n_generated {datetime.now():%Y-%m-%d %H:%M} PST by FOREMAN rev24_\n")
+    p.write_text(text + f"\n\n_generated {datetime.now():%Y-%m-%d %H:%M} PST by FOREMAN rev26_\n")
     if not self.dry:
         (REPORTS / "latest.md").write_text(p.read_text())
         title, body, prio, tags = phone_alert(self.steps, after, interrupted, int(took.total_seconds() // 60), bool(backup_lines()))   # rev23

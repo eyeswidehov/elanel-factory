@@ -18,6 +18,7 @@ listing_rules:                      # step 8b, decided by Hov 2026-11-06 (CLAUDE
     - {min: 4,  max: 6,  price: 8.00}    # Hov 2026-11-06
     - {min: 7,  max: 12, price: 11.00}   # Claude's recommendation, taken by Hov 2026-11-06
     - {min: 13, max: 25, price: 15.00}   # Hov 2026-11-06 ("21 designs 15.00"), widened to a range
+    - {min: 26, max: 150, price: 25.00}  # Claude's recommendation, Hov delegated it 2026-11-09 (the mega icon bundle)
   sections:                         # niche -> Etsy shop section, by name as Shop Manager shows it (ids are read from Etsy and cached by herald.py sections)
     christmas: Christmas
     western: Western Glam
@@ -38,10 +39,12 @@ backup:                             # rev1c 2026-11-07 (tools/backup.py): restic
   repository: /run/media/ewhov/ElanelBackups/restic-elanel-factory
   password_file: ~/.config/restic/elanel-factory.pass   # made by Hov, mode 600; the script never opens it; keep a copy in a password manager
   models_every_days: 7
+  check_every_days: 7
+  after_record_writes: true         # 2026-11-10 (audit High 6): a command that changed 05/07 (an --apply run, a publish) starts a factory backup as it exits               # 2026-11-09 (audit Low 4): `restic check` (read-only) after an automatic backup this often
   sets:
     factory:
       paths: [~/elanel-factory, ~/.config/systemd/user, ~/.claude/projects/-home-ewhov-elanel-factory/memory]
-      exclude: [~/elanel-factory/.env, ~/elanel-factory/.venv, "__pycache__"]
+      exclude: [~/elanel-factory/.env, "~/elanel-factory/.env.*.tmp", ~/elanel-factory/.venv, "__pycache__"]   # .env.*.tmp: HERALD rev32's write in progress
     models:
       paths: [~/models, ~/comfy-models]   # ~/comfy-outputs left out: ComfyUI's copies, cleared by tools/purge.py
       exclude: []
@@ -92,9 +95,17 @@ mockups:                            # rev1g 2026-11-08 (agents/mockdeck.py): how
 scout:
   enabled: false                    # Hov 2026-11-09: held until Etsy answers in writing about the API terms (analytics clause). True lets SCOUT run again; a seed-file change then triggers a real run.
 
+comfyui:                            # 2026-11-09 (audit Low 6): the version render times, model loads and the idle-spin fix were measured on
+  expected_version: "0.31.0"        # selfcheck notes any other version; re-measure, then change this
+
+etsy_reads:                         # 2026-11-09 (pipeline audit Medium 11; agents/etsyreads.py): Etsy reads beyond what a listing needs
+  competitor_search: false          # other sellers' listings (tools/color_probe.py, tools/phrase_miner.py): the same kind of read as SCOUT, held with it
+  own_shop_stats: true              # views/favorites of the shop's own listings (herald.py stats on Sundays, leadtest.py read). Hov to decide after Etsy answers
+
 nightly:                            # switches for the nightly cycle; read when each step is reached
   picture_line: false               # FORGE brief and render, STUDIO files. Off: Hov scrapped render-and-judge 2026-11-06; the 63 approved picture designs without files stay as they are
   auto_draft: false                 # HERALD creating new Etsy drafts in the cycle. Off until Hov says; by hand: herald.py publish --max N
+  typeset_niches_off: [christmas]   # Hov 2026-11-09: "at our fill with christmas typeset designs"
   max_new_drafts_per_night: 5       # used when auto_draft is on (Claude's default)
   step_limit_minutes:               # how long one step may run before it is stopped and the night goes on (Claude's defaults, a few times the longest run seen)
     default: 60

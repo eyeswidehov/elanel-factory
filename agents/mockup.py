@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-mockup-rev6-2026-11-08.py
+mockup-rev7-2026-11-10.py
+rev7 2026-11-10 00:15 PST: "transparent" from darkcheck.transparent_background() (audit Low 3); card, pair and views saved as `files_update` (Medium 3).
 Elanel Agent Factory — MOCKUP (listing images: the preview card; shirt composites and the video come later)
 rev6 2026-11-08 PST: `watermark`: the band's pills across the middle of a bare-design photo (Hov). `tools/patch_watermark_band.py`.
 rev5 2026-11-08 PST: a framed set's card and band say + 5 ILLUSTRATIONS and give the design's own sizes; `views` takes sets.
@@ -25,6 +26,8 @@ import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import darkcheck                      # audit Low 3: the transparent-background test
 
 ROOT = Path(__file__).resolve().parent.parent
 QUEUE = ROOT / "queue"
@@ -76,7 +79,7 @@ def facts(files: dict) -> dict:
     src = OUT / (files.get("print_png") or files.get("transparent_png"))
     with Image.open(src) as im:
         w, h = im.size
-        clear = im.mode == "RGBA" and im.getchannel("A").getextrema()[0] == 0
+        clear = darkcheck.transparent_background(im)                      # audit Low 3: a share-of-canvas test, not one clear pixel
     f = {"src": src, "w": w, "h": h, "transparent": clear, "count": int(b.get("count") or 1) if b else 1}
     fmts = []
     if b:
@@ -684,7 +687,7 @@ def cmd_pair(args):
             dest = (OUT / "mockups" / "pairs" / f"{v['variant_id'][-28:]}-{color}.jpg") if args.sample else OUT / Path(v["files"]["print_png"]).parent / f"mockup-{color}.jpg"
             recs.append(pair_mockup(v["files"], color, dest)["mockup"]); paths.append(dest)
         if not args.sample:
-            files = dict(v["files"]); files["mockups"] = recs; w.patch(d["concept_id"], v["variant_id"], files=files)
+            w.patch(d["concept_id"], v["variant_id"], files_update={"mockups": recs})   # audit Medium 3: keys only
         made += 1; print(f"  {v['variant_id']}  {v.get('text')}  -> {recs}")
     if not args.sample: print(f"done — {made} design(s), {w.flush().get('patched', 0)} card record(s) patched")
     else:
@@ -835,7 +838,7 @@ def cmd_views(args):
         stem = v["variant_id"][-28:] if args.sample else "mockup"
         recs = view_mockups(v["files"], dest_dir, stem); paths += [OUT / r for r in recs]
         if not args.sample:
-            files = dict(v["files"]); files["mockups"] = recs; w.patch(d["concept_id"], v["variant_id"], files=files)
+            w.patch(d["concept_id"], v["variant_id"], files_update={"mockups": recs})   # audit Medium 3: keys only
         made += 1; print(f"  {v['variant_id']}  {v.get('text') or ''}  -> {len(recs)} photo(s): {', '.join(Path(r).name for r in recs)}")
     if args.sample:
         th = 640; cols = 3; rows = -(-len(paths) // cols); sheet = Image.new("RGB", (cols * th, rows * th), "white")
@@ -861,8 +864,7 @@ def cmd_card(args):
             info = make_card(v["files"], dest, card_rec=v)
         except Exception as e:
             failed += 1; print(f"  {v['variant_id']}  FAILED: {type(e).__name__}: {str(e)[:120]}"); continue
-        files = dict(v["files"]); files["card"] = info["card"]
-        w.patch(d["concept_id"], v["variant_id"], files=files)
+        w.patch(d["concept_id"], v["variant_id"], files_update={"card": info["card"]})   # audit Medium 3: keys only
         made += 1
         print(f"  {v['variant_id']}  card {'/'.join(info['formats'])}{' + cut' if info['cut'] else ''}  -> {info['card']}")
     st = w.flush()
