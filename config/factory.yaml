@@ -27,6 +27,12 @@ listing_rules:                      # step 8b, decided by Hov 2026-11-06 (CLAUDE
     bride: Wedding & Bachelorette
     bridal-party: Wedding & Bachelorette
     streetwear: Streetwear          # created on Etsy 2026-11-07 (Hov: "Yes, do both"), shop_section_id 61328266
+    default: Everyday Shirts     # 2026-11-11 Hov: "One new catch-all section"; created through the API, shop_section_id 61401482
+    1980s: Everyday Shirts       # 2026-11-11 Hov: "One new catch-all section"; created through the API, shop_section_id 61401482
+    nurse: Everyday Shirts       # 2026-11-11 Hov: "One new catch-all section"; created through the API, shop_section_id 61401482
+    teacher: Everyday Shirts     # 2026-11-11 Hov: "One new catch-all section"; created through the API, shop_section_id 61401482
+    mama: Everyday Shirts        # 2026-11-11 Hov: "One new catch-all section"; created through the API, shop_section_id 61401482
+    dog-mom: Everyday Shirts     # 2026-11-11 Hov: "One new catch-all section"; created through the API, shop_section_id 61401482
   bundle_section: Bundles           # any listing with more than one design
   no_promises: ["best seller", "bestseller", "best-seller", "customers love", "discount code", "coupon", "free shipping", "ships fast", "fast delivery", "same day"]
 
@@ -118,11 +124,11 @@ etsy_reads:                         # 2026-11-09 (pipeline audit Medium 11; agen
 
 nightly:                            # switches for the nightly cycle; read when each step is reached
   picture_line: false               # FORGE brief and render, STUDIO files. Off: Hov scrapped render-and-judge 2026-11-06; the 63 approved picture designs without files stay as they are
-  auto_draft: false                 # HERALD creating new Etsy drafts in the cycle. Off until Hov says; by hand: herald.py publish --max N
+  auto_draft: true                  # HERALD creating new Etsy drafts in the cycle. ON 2026-11-11 (Hov: "Yes, 10 a night"); by hand: herald.py publish --max N
   typeset_niches_off: [christmas, valentines, western]   # Hov 2026-11-09: "at our fill with christmas typeset designs"; 2026-11-10 "let's go with streetwear" (valentines has no keyword yet; take western back out of this list to alternate again)
   picture_sets: true                # PICSET: nightly picture sets from config/picture-sets.yaml (Hov 2026-11-10: "Yes, build it"); false stops the rendering and building
   vision: true                      # VISION reads new typeset cards back before SCRIBE (FOREMAN rev27); a finding is recorded on the card, nothing is held
-  max_new_drafts_per_night: 5       # used when auto_draft is on (Claude's default)
+  max_new_drafts_per_night: 10      # Hov 2026-11-11: "Yes, 10 a night"
   step_limit_minutes:               # how long one step may run before it is stopped and the night goes on (Claude's defaults, a few times the longest run seen)
     default: 60
     forge render: 240
