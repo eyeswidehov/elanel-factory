@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """
-listing_rules-rev5-2026-11-10.py
+listing_rules-rev6-2026-11-10.py
+rev6 2026-11-10 PST — R12 spelling: a listing whose title or tags hold a word agents/spellcheck.py doesn't know (or a near-miss of a niche
+  word, like "galantine" for "galentine") is held, with the word and a guess. config/spell-allow.txt takes Hov's own words.
 rev5 2026-11-10 00:15 PST — `Context.add_live(L)`: HERALD adds each new draft to the duplicate rule as it is made (audit Medium 6). tests/test_rules.py.
 Elanel Agent Factory — ETSY LISTING RULES (step 8b; shared helper, imported by SCRIBE, HERALD and FOREMAN)
 Created: 2026-11-06 21:00 PST (rev1)
@@ -259,6 +261,13 @@ class Context:
             others = [v for v in self._keys.get(k, []) if v != L.get("variant_id")]
             if others:
                 errs.append("R7 duplicate of listing " + ", ".join(f"{self.on_etsy[v]['listing_id']} ({self.on_etsy[v].get('etsy_state') or 'state unknown'})" for v in others) + " (same phrase, niche and layout)")
+        # 12 spelling (rev6, Hov 2026-11-10: "Vision check + spell check"): title and tags through agents/spellcheck.py
+        try:
+            import spellcheck
+            sb = spellcheck.check(title) + [x for t in (L.get("tags") or []) for x in spellcheck.check(t)]
+            if sb: errs.append("R12 spelling: " + ", ".join(f"{w}" + (f" (did you mean {g}?)" if g else "") for w, g in dict.fromkeys(sb)))
+        except ImportError:
+            pass
         # 8 section
         if not section_name(L):
             errs.append(f"R8 niche '{L.get('niche')}' has no shop section in config/factory.yaml")

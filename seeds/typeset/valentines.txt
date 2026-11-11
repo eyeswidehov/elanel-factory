@@ -1,0 +1,32 @@
+# seeds/typeset/valentines.txt — TYPESET word file — niche "valentines" — rev2 — 2026-11-10 02:14 PST
+# Written by MUSE from ideas Hov approved (22); research in research/library/valentines.jsonl. Same format as western.txt.
+
+[support: palentine vibes]
+Ride Or Die
+My Person
+
+[support: cowgirl gal]
+Ride With Me
+Dusty Hearts
+Y'all Come
+Spur It On
+Boot Scootin
+Lassoed Heart
+
+[support: general]
+Ride Or Die Friends
+
+[main]
+Sip / With Sisterhood
+Pals / Over Pastries
+No Boys / Just Brunch
+Squad / Over Soulmate
+Platonic / Love Story
+Not Your / Valentine
+Saddle Up / My Ride
+Saddle / Up Love
+Lasso / My Heart
+
+[icons: cowgirl gal]
+heart horseshoe
+

@@ -1,6 +1,16 @@
 #!/usr/bin/env python3
 """
-typeset-rev4k-2026-11-10.py
+typeset-rev4r-2026-11-11.py
+rev4t 2026-11-11 PST — a layout marked `nightly: false` is made only with --layout (headline, Hov: "none of these are good").
+rev4r 2026-11-11 PST — pictures paired with statements (Hov: "Yes, start pictures"): layouts/headline.yaml (ref 7) takes a PICSET picture Hov kept on
+  BENCH /pictures that shares a mood with the statement (agents/pairing.py), from its own folder (`art_dir`), and the colorway whose accent is nearest the picture.
+rev4s 2026-11-11 PST — the look is separate from the niche (Hov: "even if the niche is valentines day, i still kind of want a streetwear look"; "why are we not using all of the layouts"; agents/streetlook.py, config/typeset-pools.yaml `look:`): a theme niche's words go through the streetwear layouts for a share of each batch, and streetwear's statements go through the top/part1/part2/bottom layouts for a share; one batch folder (write_batch).
+rev4q 2026-11-11 PST — every colorway open (Hov: "i do not want to have \"your 5\" i want everything to be open"): statement and overlap draw from one pool, the 5 early picks and the generated colorways alike; generated_share is gone.
+rev4p 2026-11-11 PST — config/typeset-pools.yaml (Hov: "Words and color first"): the phrase file feeds the streetwear statements (split_rows), and generated colorways that clear a contrast bar join Hov's picks (pal_of keeps old specs buildable).
+rev4o 2026-11-10 PST — `clipart --art ... --only a,b`: only these pictures (agents/picset.py picks them).
+rev4n 2026-11-10 PST — `clipart --art ... --defringe`: agents/defringe.py takes the paper out of splatter art, so no white outline on dark shirts (Hov).
+rev4m 2026-11-10 PST — `clipart --art style/palette[,..] --theme NAME`: one clip art bundle from art-library pictures (Hov: Outlaw Western bundle).
+rev4l 2026-11-10 04:55 PST — `cut` counts layouts that make no cut files as skipped, not failed.
 rev4k 2026-11-10 00:15 PST — `sets` saves only files.bundle (`files_update`, audit Medium 3).
 rev4j 2026-11-09 20:25 PST — clear_holes(): enclosed paper in pictures is cleared (cup handle, sled runners, wreath centre; Hov); also in `sets`.
 Elanel Agent Factory — TYPESET (layout designs: words set in real fonts by code, icons from the icon library)
@@ -149,6 +159,74 @@ PALETTES.update({                                                      # 2026-11
     "bubblegum":   {"ink": "#2B1B5E", "pop": "#FF5FA2", "paper": "#BFF3FF"},
 })
 INK_PAIRS["sunset"] = "sunset_dark"
+
+# rev4p 2026-11-11 (Hov: "Words and color first"): config/typeset-pools.yaml opens up the pools niches (streetwear). Generated colorways are made
+# the same way on every run from that file and registered beside Hov's picks (GENERATED[niche]); a spec that uses one also carries its colors
+# (colors / colors_dark), so a later edit of the file never breaks a rebuild (pal_of). The phrase file feeds the statement pool (pools()).
+POOLS_CONFIG = ROOT / "config" / "typeset-pools.yaml"
+GENERATED, GENERATED_LABELS = {}, {}
+
+
+def pools_config(niche=None):
+    try: c = yaml.safe_load(POOLS_CONFIG.read_text()) or {}
+    except FileNotFoundError: c = {}
+    return (c.get(niche) or {}) if niche else c
+
+
+def _hex6(h): h = h.lstrip("#"); return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def contrast(a, b):
+    """WCAG contrast ratio of two #RRGGBB colors (the measure MOCKDECK uses on shirts)."""
+    def lum(h):
+        c = [x / 255 for x in _hex6(h)]; c = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    x, y = lum(a), lum(b); return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+
+
+def _hls(h, l=None, s=None):
+    import colorsys
+    hh, ll, ss = colorsys.rgb_to_hls(*(x / 255 for x in _hex6(h)))
+    r, g, b = colorsys.hls_to_rgb(hh, ll if l is None else l, ss if s is None else s)
+    return "#%02X%02X%02X" % tuple(max(0, min(255, round(x * 255))) for x in (r, g, b)), (hh, ll, ss)
+
+
+def generate_colorways(cw):
+    """{name: (light-shirt set, dark-shirt set, label)} for every ink x accent in the config that clears its contrast bar. The dark-shirt
+    ink is the light ink's hue as a tinted cream; the dark-shirt accent is the accent lightened until it reads on the dark shirt."""
+    bar = cw.get("bar") or {}; ls, ds = cw.get("light_shirt", "#F2EDE3"), cw.get("dark_shirt", "#151515"); out = {}
+    for iname, ink in (cw.get("inks") or {}).items():
+        for aname, acc in (cw.get("accents") or {}).items():
+            if (contrast(ink, ls) < bar.get("light_ink", 7.0) or contrast(acc, ls) < bar.get("light_accent", 3.0)
+                    or contrast(ink, acc) < bar.get("ink_vs_accent", 3.0)): continue
+            dink = _hls(ink, l=0.88, s=min(_hls(ink)[1][2], 0.25))[0]
+            dacc, (_, l, _) = acc, _hls(acc)[1]
+            while contrast(dacc, ds) < bar.get("dark_accent", 5.5) and l < 0.86: l += 0.02; dacc = _hls(acc, l=l)[0]
+            if (contrast(dink, ds) < bar.get("dark_ink", 9.0) or contrast(dacc, ds) < bar.get("dark_accent", 5.5)
+                    or contrast(dink, dacc) < bar.get("dark_ink_vs_accent", 1.5)): continue
+            name = "gen_" + re.sub(r"[^a-z0-9]+", "_", f"{iname} {aname}".lower()).strip("_")
+            out[name] = ({"ink": ink, "pop": acc, "paper": ls}, {"ink": dink, "pop": dacc, "paper": ds}, f"{iname} + {aname}")
+    return out
+
+
+def _register_generated():
+    for niche, c in pools_config().items():
+        for name, (lt, dk, label) in generate_colorways((c or {}).get("colorways") or {}).items():
+            PALETTES[name], PALETTES[name + "_dark"], INK_PAIRS[name] = lt, dk, name + "_dark"
+            GENERATED.setdefault(niche, []).append(name); GENERATED_LABELS[name] = label
+
+
+try: _register_generated()
+except Exception as e: print(f"typeset: config/typeset-pools.yaml not used ({e})", file=sys.stderr)
+
+
+def pal_of(d, dark=False):
+    """rev4p: the design's color set by name; a generated one that the config no longer makes comes from the colors saved in its spec."""
+    name = (d.get("palette_dark") or d["palette"]) if dark else d["palette"]
+    if name not in PALETTES:
+        saved = d.get("colors_dark") if dark and d.get("palette_dark") else d.get("colors")
+        if saved: PALETTES[name] = saved
+    return PALETTES[name]
 LAYOUT_DIR = ROOT / "layouts"                                        # rev3: one file per layout; read at start (LAYOUTS, below)
 ART_DIR = ROOT / "out" / "art"                                        # full-color illustrations for the frame layout: out/art/<palette>/<slug>.png
 # 2026-11-06: the first wording said "storybook illustration" and "like a Christmas card"; 9 of 20 renders came out as a literal book or framed picture.
@@ -200,7 +278,9 @@ THEME_ART = {"kitsch mid century": "kitsch", "nostalgia": "doodle"}   # a theme'
 
 
 def art_key(d):
-    """Where a design's illustrations live under out/art/: <palette> for the painted style, <style>/<palette> for the others."""
+    """Where a design's illustrations live under out/art/: <palette> for the painted style, <style>/<palette> for the others;
+    rev4r: a PICSET picture names its own folder (art_dir)."""
+    if d.get("art_dir"): return d["art_dir"]
     style = d.get("art_style") or "painted"
     return d["palette"] if style == "painted" else f"{style}/{d['palette']}"
 LIGHTS = ["#C8392E", "#E8B92F", "#2E8B57", "#2F7FB8", "#E07B2A"]      # bulb colors on a string of lights
@@ -369,6 +449,34 @@ def clear_holes(src, rgba, big=0.0025, near_big=0.0005, tol=24, rim=40):
     return Image.fromarray(a, "RGBA"), int(holes.sum())
 
 
+def peel_dirs():
+    """rev4r: art folders whose pictures get peel_rim (picture sets marked `peel: true` in config/picture-sets.yaml)."""
+    try: return {x["art"] for x in yaml.safe_load((ROOT / "config" / "picture-sets.yaml").read_text())["sets"] if x.get("peel")}
+    except Exception: return set()
+
+
+def peel_rim(rgba, depth=60, outer=6, choke=2):
+    """rev4r: the white sticker rim the image model draws around a subject even when told not to (Hov's streetwear pictures; the western
+    tattoo set had it too). Pale, low-color pixels connected to the outside are cleared up to `depth` px in; they stop at the drawing's own
+    dark outline. When the band just inside the edge is mostly pale (a sticker with a thin dark line around it), the outer `outer` px go
+    first. Last, a `choke` px soft trim of the new edge, so no grey hairline shows on a black shirt."""
+    import numpy as np
+    from PIL import Image
+    from scipy import ndimage
+    a = np.asarray(rgba.convert("RGBA")).copy(); op = a[..., 3] > 0; dist = ndimage.distance_transform_edt(op)
+    c = a[..., :3].astype(int); mx, mn = c.max(-1), c.min(-1)
+    light = (mn >= 170) & ((mx - mn) <= 0.35 * np.maximum(mx, 1))
+    band = op & (dist > 3) & (dist <= 15)
+    if band.any() and light[band].mean() >= 0.4: a[op & (dist <= outer), 3] = 0
+    op = a[..., 3] > 0; dist = ndimage.distance_transform_edt(op)
+    cand = op & light & (dist <= depth); lab, _ = ndimage.label(cand)
+    hit = np.unique(lab[ndimage.binary_dilation(~op) & cand]); a[np.isin(lab, hit[hit > 0]), 3] = 0
+    if choke:
+        op = a[..., 3] > 0; dist = ndimage.distance_transform_edt(op)
+        a[..., 3] = np.where(op, np.minimum(a[..., 3], np.clip((dist - choke) * 255 / 2, 0, 255)), 0).astype(np.uint8)
+    return Image.fromarray(a, "RGBA")
+
+
 _art = {}
 def art(name, palette):
     """(svg paths, w, h) for a full-color illustration: background removed, traced in up to 32 colors. None if missing or unusable."""
@@ -383,6 +491,7 @@ def art(name, palette):
         rgba = studio.remove_background(Image.open(f), tol=40)
         if not palette.startswith("chrome/"):                            # rev4j: enclosed paper is background (Hov 2026-11-09)
             rgba, _ = clear_holes(Image.open(f), rgba)
+        if palette in peel_dirs(): rgba = peel_rim(rgba)                 # rev4r
         rgba = studio.trim(rgba, pad=6)
         if palette.startswith("chrome/"):                                # rev4b: a chrome emblem's enclosed white holes (a padlock's shackle) are
             from scipy import ndimage                                    # background, not metal; small white highlights stay
@@ -815,7 +924,7 @@ def assemble(d, cut=False, dark=False, chest=False) -> str:
     lay = LAYOUTS[d["template"]]
     try:
         old = d.get("finish") == "worn" and not cut
-        pal = PALETTES[d.get("palette_dark") or d["palette"]] if dark else PALETTES[d["palette"]]
+        pal = pal_of(d, dark)                                              # rev4p
         body, h = draw(chest_layout(lay) if chest else lay, d, aged(pal) if old else pal)   # rev3; rev4: dark, chest
     finally:
         _cut, _cur = False, None
@@ -885,7 +994,41 @@ def pools(niche):
                 ow, _, rest = l.partition(" | ") if " | " in l else ("", "", l)
                 cur.append((ow.strip(), [r.strip() for r in rest.split(" / ") if r.strip()]))
             else: cur.append(l)
+    pc = pools_config(niche).get("phrases") or {}                       # rev4p: the phrase file feeds the statements again (Hov)
+    pf = ROOT / "seeds" / "phrases" / f"{niche}-phrases.txt"
+    if pc.get("lane") and out["statement"] and pf.exists():
+        norm = lambda s: " ".join(re.sub(r"[^a-z0-9 ]+", " ", s.lower()).split())
+        have = {norm(" ".join([ow, *rows])) for lane in out["statement"].values() for ow, rows in lane}
+        dest = out["statement"].setdefault(str(pc["lane"]).lower(), [])
+        for l in pf.read_text().splitlines():
+            l = l.strip(); n = norm(l)
+            if not n or l.startswith("#") or any(f" {n} " in f" {h} " for h in have): continue
+            rows = split_rows(l, pc.get("max_rows", 4), pc.get("max_row_chars", 12))
+            if rows: dest.append(("", rows)); have.add(n)
     return out
+
+
+LINK_WORDS = {"the", "a", "an", "to", "of", "and", "or", "in", "on", "at", "be"}
+
+
+def split_rows(phrase, max_rows=4, max_chars=12):
+    """rev4p: a phrase as stacked statement rows, the way Hov split his own: rows as short as they can be without stacking a word a row
+    (each row costs 1.5), no row of a lone "the/a/to/of/and", no row over max_chars unless it is one long word; a period on the last row.
+    None when it can't be set in max_rows."""
+    from itertools import combinations
+    words = phrase.split(); n = len(words); best = None
+    if not words or n > 2 * max_rows: return None
+    for k in range(1, min(max_rows, n) + 1):
+        for cuts in combinations(range(1, n), k - 1):
+            b = (0, *cuts, n); rows = [" ".join(words[b[i]:b[i + 1]]) for i in range(k)]
+            if any(len(r) > max_chars and " " in r for r in rows): continue
+            score = (max(len(r) for r in rows) + 1.5 * k + sum(1.5 for r in rows if r.lower() in LINK_WORDS)
+                     + sum(1.5 for r in rows[:-1] if " " in r and r.split()[-1].lower() in LINK_WORDS))   # no row ending on "to"
+            if best is None or score < best[0]: best = (score, rows)
+    if not best: return None
+    rows = best[1]
+    if not re.search(r"[.!?]$", rows[-1]): rows[-1] += "."
+    return rows
 
 
 def is_pools(niche): return bool(pools(niche)["statement"])          # rev4
@@ -1077,15 +1220,56 @@ def cmd_check(args):
     sys.exit(1 if bad else 0)
 
 
-def brief_pools(args, log):
+def paired_pool(niche):
+    """rev4r: the pictures a paired layout may use: PICSET pictures Hov kept on BENCH /pictures."""
+    import picset
+    return picset.kept_pictures(niche)
+
+
+def paired_use(niche):
+    """rev4r: how often each picture was placed in earlier built designs ('<art_dir>/<stem>' -> count), so the least used goes next."""
+    n = {}
+    for f in OUT.glob("*/specs.json"):
+        for d in json.loads(f.read_text())["designs"]:
+            if d.get("art_dir") and d.get("niche") == niche and (f.parent / f"{d['n']:02d}-{slug(d['main'])}.svg").exists():
+                k = f"{d['art_dir']}/{slug(d['hero_icon'])}"; n[k] = n.get(k, 0) + 1
+    return n
+
+
+def colorway_for_picture(path, names, rnd):
+    """rev4r: of these colorways, one of the three whose accent hue is nearest the picture's own strongest color (its saturated pixels'
+    weighted hue). A picture with almost no color (an ink engraving) may take any of them."""
+    import colorsys, numpy as np
+    from PIL import Image
+    im = np.asarray(Image.open(path).convert("RGB").resize((256, 256)), dtype=float) / 255
+    mx, mn = im.max(-1), im.min(-1); sat = np.where(mx > 0, (mx - mn) / np.maximum(mx, 1e-6), 0)
+    m = (sat > 0.35) & (mx > 0.25) & (mn < 0.9)
+    if m.sum() < 0.01 * m.size: return rnd.choice(names)
+    hsv = np.array([colorsys.rgb_to_hsv(*px) for px in im[m][:: max(1, int(m.sum() // 4000))]])
+    ang = hsv[:, 0] * 2 * np.pi; w = hsv[:, 1] * hsv[:, 2]
+    hue = (np.arctan2((np.sin(ang) * w).sum(), (np.cos(ang) * w).sum()) / (2 * np.pi)) % 1
+    def dist(n):
+        r, g, b = (int(PALETTES[n]["pop"].lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4)); h, s_, v = colorsys.rgb_to_hsv(r, g, b)
+        d = min(abs(h - hue), 1 - abs(h - hue)); return d + (0.5 if s_ < 0.25 else 0)        # a grey accent never "matches" a color
+    best = sorted(names, key=dist)[:3]
+    return rnd.choice(best)
+
+
+def brief_pools(args, log, P=None, count=None, keep=False):
     """rev4: a pools niche (streetwear) is composed by code, no text model: every word comes verbatim from the word file. The layouts with
     `words: pools` take turns, the lanes take turns, a statement is never made twice in one layout (this batch or an earlier one), and the
     subline and small text are drawn at random from the statement's lane."""
     import random
-    P = pools(args.niche); rnd = random.Random(time.time_ns()); key = lambda s: " ".join(s.lower().split())
+    P = P or pools(args.niche); n_want = args.n if count is None else count   # rev4s: another niche's words as pools; part of a batch
+    rnd = random.Random(time.time_ns()); key = lambda s: " ".join(s.lower().split())
     lanes = sorted(P["statement"])
     if args.themes: lanes = [l for l in lanes if l in {t.strip().lower() for t in args.themes.split(",")}]
     tnames = [args.layout] if args.layout else [t for t, l in LAYOUTS.items() if l.get("words") == "pools"]
+    if not args.layout and any(LAYOUTS[t].get("picture") == "paired" for t in tnames) and not paired_pool(args.niche):
+        tnames = [t for t in tnames if LAYOUTS[t].get("picture") != "paired"]   # rev4r: no kept picture yet, so no headline slot tonight
+    if not args.layout: tnames = [t for t in tnames if LAYOUTS[t].get("nightly", True)] or tnames   # rev4t: a layout marked nightly: false only by --layout
+    if not args.layout:                                                  # rev4s: a layout whose word pool is empty here passes its turn (valentines has no one-word titles)
+        tnames = [t for t in tnames if any(P.get(LAYOUTS[t].get("main_from", "statement"), {}).get(l) for l in lanes)] or tnames
     if not lanes or not tnames: sys.exit(f"nothing to compose: lanes {lanes}, pools layouts {tnames}")
     made = {}
     for f in OUT.glob("*/specs.json"):
@@ -1094,46 +1278,91 @@ def brief_pools(args, log):
     log(f"[{datetime.now():%Y-%m-%d %H:%M}] TYPESET brief (pools, no text model): {args.n} design(s), niche {args.niche}, layouts {tnames}, "
         + ", ".join(f"{l} {len(P['statement'].get(l, []))} statements" for l in lanes))
     specs, used, cycle, decks = [], set(), {}, {}
+    kept, pic_used = None, paired_use(args.niche)                        # rev4r
     def deal(kind, lane):                                                # rev4b: every line of a pool once before any repeats
         k = (kind, lane)
         if not decks.get(k): decks[k] = rnd.sample(P[kind].get(lane) or [""], len(P[kind].get(lane) or [""]))
         return decks[k].pop()
-    for i in range(args.n):
+    for i in range(n_want):
         t = tnames[i % len(tnames)]; lay = LAYOUTS[t]; lane = lanes[(i // len(tnames)) % len(lanes)]
         src = lay.get("main_from", "statement")                          # rev4b: which pool gives this layout its words
         pool = P["statement"].get(lane, []) if src == "statement" else [("", [x]) for x in P.get(src, {}).get(lane, [])]
         free = [(ow, rows) for ow, rows in pool
-                if len(rows) <= lay.get("max_rows", 4) and not (ow and lay.get("no_overwrite")) and key(" ".join([ow, *rows])) not in made.get(t, set()) | used]
-        if not free: log(f"    {i + 1:2} {t}: no {lane} {src} left that this layout can set"); continue
+                if lay.get("min_rows", 1) <= len(rows) <= lay.get("max_rows", 4) and not (ow and lay.get("no_overwrite")) and key(" ".join([ow, *rows])) not in made.get(t, set()) | used]
+        pic = None
+        if lay.get("picture") == "paired":                               # rev4r: only statements that a kept picture shares a mood with
+            import pairing
+            if kept is None: kept = paired_pool(args.niche)
+            free = [x for x in free if pairing.pick(" ".join([x[0], *x[1]]).strip(), kept, pic_used, rnd)]
+        if not free: log(f"    {i + 1:2} {t}: no {lane} {src} left that this layout can set" + (" with a kept picture" if lay.get("picture") == "paired" else "")); continue
         ow, rows = rnd.choice(free); main = " ".join([ow, *rows]).strip(); used.add(key(main))
+        if lay.get("picture") == "paired":
+            pic = pairing.pick(main, kept, pic_used, rnd); pk = f"{pic['art']}/{pic['stem']}"; pic_used[pk] = pic_used.get(pk, 0) + 1
         pals = lay.get("palettes") or ["street_black"]
+        cwc = pools_config(args.niche).get("colorways") or pools_config("streetwear").get("colorways") or {}            # rev4p: generated colorways beside Hov's picks
+        gen = (GENERATED.get(args.niche) or GENERATED.get("streetwear")) if t in (cwc.get("layouts") or []) and isinstance(pals, list) else None
         if args.palette: pal = args.palette
+        elif pic and lay.get("color_from_picture"):                      # rev4r: the colorway nearest the picture's own accent
+            pal = colorway_for_picture(ART_DIR / pic["art"] / f"{pic['stem']}.png", list(dict.fromkeys([*(pals if isinstance(pals, list) else []), *(GENERATED.get(args.niche) or [])])), rnd)
         elif isinstance(pals, dict): pal = pals.get(lane) or next(iter(pals.values()))
+        elif gen:                                                        # rev4q (Hov 2026-11-11: "i want everything to be open"): one pool, the 5 early picks
+            pool_ = list(dict.fromkeys([*pals, *gen]))                   # and every generated colorway alike; a shuffled cycle across the batch
+            if not cycle.get("open"): cycle["open"] = rnd.sample(pool_, len(pool_))
+            pal = cycle["open"].pop()
         else:                                                            # a shuffled cycle: every colorway once before any repeats
             if not cycle.get(t): cycle[t] = rnd.sample(pals, len(pals))
             pal = cycle[t].pop()
         d = {"n": i + 1, "template": t, "palette": pal, "palette_dark": INK_PAIRS.get(pal, pal), "factory": "elanel-etsy", "niche": args.niche, "theme": lane,
+             **({"colors": PALETTES[pal], "colors_dark": PALETTES[INK_PAIRS[pal]], "colorway": GENERATED_LABELS[pal]} if pal in GENERATED_LABELS else {}),
              "main": main, "lines": rows, "overwrite": ow, "script": " ".join(r.rstrip(".") for r in rows),
              "subline": deal("subline", lane), "micro": deal("micro", lane),
              "title": main if src == "title" else "", "wordmark": main if src == "wordmark" else "", "tagline": deal("tagline", lane),   # rev4b
-             "hero_icon": deal("subject", lane) if lay.get("art_style") else "", "side_icon": "", "small_icons": []}
+             "hero_icon": pic["what"] if pic else deal("subject", lane) if lay.get("art_style") else "", "side_icon": "", "small_icons": [],
+             **({"art_dir": pic["art"], "picture_moods": pic["moods"]} if pic else {})}
         if lay.get("art_style"): d["art_style"] = lay["art_style"]       # rev4b: the gothic format's picture
+        if d["tagline"] and key(d["tagline"]) == key(d["subline"]): d["tagline"] = deal("tagline", lane)   # rev4s: a theme niche's two small lines share one list
         specs.append(d)
         log(f"    {d['n']:2} {t:9} {pal:13} {main!r}  [{lane}]" + (f"  overwrite={ow!r}" if ow else "") + f"  subline={d['subline']!r}")
+    if keep: return specs, made, used, rnd                               # rev4s: the caller adds the other kind and writes the batch
+    write_batch(specs, args.n, log)
+
+
+def write_batch(specs, wanted, log):
+    """rev4s: one folder per batch, the designs numbered 1.. in order (file names start with the number)."""
+    for i, d in enumerate(specs, 1): d["n"] = i
     day = OUT / f"{datetime.now():%Y-%m-%d-%H%M}"
     for suffix in "bcdefgh":
         if not (day / "specs.json").exists(): break
         day = OUT / f"{datetime.now():%Y-%m-%d-%H%M}{suffix}"
     day.mkdir(parents=True, exist_ok=True)
     (day / "specs.json").write_text(json.dumps({"generated": datetime.now().isoformat(timespec="minutes"), "designs": specs}, indent=1))
-    log(f"done: {len(specs)} ready, {args.n - len(specs)} failed -> {day / 'specs.json'}")
+    log(f"done: {len(specs)} ready, {wanted - len(specs)} failed -> {day / 'specs.json'}")
 
 
 def cmd_brief(args):
     import forge
     from warden import BLOCKLIST, load_blocklist
     log = logger()
-    if is_pools(args.niche): return brief_pools(args, log)              # rev4: streetwear is composed by code; no text model
+    import streetlook
+    look = streetlook.config(); pre = []; total = args.n
+    if is_pools(args.niche):                                             # rev4: streetwear is composed by code; no text model
+        n_other = 0 if args.layout or args.palette else round(args.n * float(look.get("other_layouts_share") or 0))
+        if not n_other or not streetlook.parts_layouts(args.niche): return brief_pools(args, log)
+        specs, made, used, rnd = brief_pools(args, log, count=args.n - n_other, keep=True)   # rev4s: the rest in the niche layouts
+        pals = list(dict.fromkeys([*STREET_COLORWAYS, *(GENERATED.get(args.niche) or [])]))
+        log(f"    + {n_other} in the top/part1/part2/bottom layouts {streetlook.parts_layouts(args.niche)}")
+        specs += streetlook.parts_specs(args.niche, pools(args.niche), n_other, rnd, made, used, pals, log)
+        return write_batch(specs, total, log)
+    n_street = 0                                                         # rev4s: a theme niche's words in the streetwear layouts
+    if LAYOUTS.get(args.layout, {}).get("words") == "pools": n_street = args.n
+    elif not args.layout and not args.art and not args.palette: n_street = round(args.n * streetlook.share_for(args.niche))
+    if n_street:
+        P = streetlook.theme_pools(args.niche)
+        if any(P["statement"].values()):
+            pre = brief_pools(args, log, P=P, count=n_street, keep=True)[0]
+            for d in pre: d["look"] = "streetwear layout, niche words"
+        if n_street >= total: return write_batch(pre, total, log)
+        args.n = total - len(pre)
     if not forge.llama_up():
         sys.exit(f"llama-server not reachable at {forge.LLM_BASE_URL}. Start it: systemctl --user start llama-server")
     bank = phrases(args.niche); entries = load_blocklist(BLOCKLIST); support, mains = wordfile(args.niche); four = stacks(args.niche); icons = iconlists(args.niche)
@@ -1203,9 +1432,10 @@ def cmd_brief(args):
         if not (day / "specs.json").exists(): break
         day = OUT / f"{datetime.now():%Y-%m-%d-%H%M}{suffix}"
     day.mkdir(parents=True, exist_ok=True)
-    specs = [done[n] for n in sorted(done)]
+    specs = pre + [done[n] for n in sorted(done)]                        # rev4s: the streetwear-look designs first
+    for i, d in enumerate(specs, 1): d["n"] = i
     (day / "specs.json").write_text(json.dumps({"generated": datetime.now().isoformat(timespec="minutes"), "designs": specs}, indent=1))
-    log(f"done: {len(specs)} ready, {args.n - len(specs)} failed -> {day / 'specs.json'}")
+    log(f"done: {len(specs)} ready, {total - len(specs)} failed -> {day / 'specs.json'}")
 
 
 # ---------------------------------------------------------------- icons: render what the specs need and the library lacks
@@ -1340,7 +1570,7 @@ def cmd_build(args):
             else:
                 bg = Image.new("RGB", im.size, "white"); bg.paste(im, mask=im.split()[3]); bg.thumbnail((1400, 1400))
             bg.save(day / f"{stem}-preview.jpg", quality=90)
-            lost = [n for k, pl, n in needed([d]) if not (art(n, pl) if k == "art" else icon(n, PALETTES[d["palette"]]))]
+            lost = [n for k, pl, n in needed([d]) if not (art(n, pl) if k == "art" else icon(n, pal_of(d)))]
             made.append((d, stem, bg))
             log(f"  {stem}  {d['template']}/{d['palette']}  svg {len(svg) // 1024} KB  png {im.size[0]}x{im.size[1]}  {time.time() - t0:.1f}s" + (f"  NO ICON: {lost}" if lost else ""))
         except Exception as e:
@@ -1366,7 +1596,7 @@ def cut_files(d, day, stem):
     filled shape. In the 1-color file the light icon details are holes, and a line that sits on another gets a gap around it."""
     import numpy as np, vtracer, resvg_py
     from PIL import Image, ImageFilter
-    pal = PALETTES[d["palette"]]; S = CUT_SCALE
+    pal = pal_of(d); S = CUT_SCALE
     svg = assemble(d, cut=True)
     m = re.match(r'<svg[^>]*viewBox="0 0 (\d+) (\d+)"[^>]*>', svg); w, h = int(m.group(1)), int(m.group(2)); head = m.group(0)
     def render(x):     # crisp edges: no blended edge pixels, so no hairline of a third color between two colors
@@ -1403,13 +1633,13 @@ def cmd_cut(args):
     log = logger()
     day = latest(); specs = json.loads((day / "specs.json").read_text())["designs"]
     log(f"[{datetime.now():%Y-%m-%d %H:%M}] TYPESET cut: {len(specs)} design(s) -> {day}")
-    tiles = []
+    tiles = []; skipped = 0                                             # rev4l: a skip is not a failure
     for d in specs:
         t0 = time.time(); stem = f"{d['n']:02d}-{slug(d['main'])}"
         if is_art(d["template"]) or d.get("art_style"):
-            log(f"  {stem}  skipped: this design has full-color pictures, which can't be cut"); continue
+            skipped += 1; log(f"  {stem}  skipped: this design has full-color pictures, which can't be cut"); continue
         if LAYOUTS[d["template"]].get("cut") is False:                   # rev4
-            log(f"  {stem}  skipped: the {d['template']} layout makes no cut files"); continue
+            skipped += 1; log(f"  {stem}  skipped: the {d['template']} layout makes no cut files"); continue
         try:
             r = cut_files(d, day, stem)
             ims = []
@@ -1433,7 +1663,7 @@ def cmd_cut(args):
                 th = im.copy(); th.thumbnail((T - 24, T - 24)); sheet.paste(th, (x + (T - th.width) // 2, y + (T - th.height) // 2))
                 dr.text((x + 4, y + T + 8), f"{d['n']}. {'layered by color' if j == 0 else '1 color'}", fill="black", font=font)
         sheet.save(day / "cut-sheet.jpg", quality=88)
-    log(f"done: {len(tiles)} ready, {len(specs) - len(tiles)} failed -> {day}")
+    log(f"done: {len(tiles)} ready, {len(specs) - len(tiles) - skipped} failed, {skipped} skipped (no cut files) -> {day}")
 
 
 # ---------------------------------------------------------------- queue: hand finished designs to the factory (BENCH, then copy and drafts)
@@ -1517,7 +1747,7 @@ def cmd_queue(args):
                 if src.exists(): shutil.copy2(src, fdir / name); vfiles[key] = str((fdir / name).relative_to(out))
             with Image.open(fdir / "design-3600.png") as im: wpx, hpx = im.size
             flat = "cut_svg" in vfiles
-            pal = PALETTES[d["palette"]]
+            pal = pal_of(d)
             vfiles.update({"svg_kind": "typeset" if flat else "print", "print_px": wpx, **({"colors": [pal["ink"], pal["pop"], pal["paper"]]} if flat else {})})
             rows = d["lines"] if "lines" in d else [d["top"], d["part1"], d["part2"], d["bottom"]]
             small = "" if "lines" in d else f' with the smaller lines "{d["top"]}" and "{d["bottom"]}"'
@@ -1689,6 +1919,22 @@ def clipart_groups(niche):
     return {k: sorted(v.values()) for k, v in groups.items()}
 
 
+def art_piece(f, clean=False):
+    """rev4m: an art-library picture cut out at its own size (background, enclosed paper, trim); None unless art() finds a clean single object."""
+    import studio
+    from PIL import Image
+    pal = str(f.parent.relative_to(ART_DIR))
+    if not art(f.stem, pal): return None
+    rgba = studio.remove_background(Image.open(f), tol=40)
+    if not pal.startswith("chrome/"): rgba, _ = clear_holes(Image.open(f), rgba)
+    if pal in peel_dirs(): rgba = peel_rim(rgba)                         # rev4r
+    rgba = studio.trim(rgba, pad=6)
+    if clean:                                                                # rev4n: splatter art only, by choice; see agents/defringe.py
+        import defringe
+        rgba = defringe.clean_piece(rgba, Image.open(f), f.parent, f.stem)
+    return rgba
+
+
 def clipart_piece(name):
     """The library icon as drawn, cut out; None if it is not a clean single object."""
     import studio
@@ -1716,6 +1962,15 @@ def cmd_clipart(args):
     c = next((x for x in concepts if x.get("keyword") == args.keyword and x.get("niche") == args.niche and x.get("status") in ("approved", "hov_star") and x.get("digital") is True), None)
     if not c: sys.exit(f"{args.keyword!r} is not an approved digital keyword of {args.niche}")
     groups = clipart_groups(args.niche); plan = {}
+    if args.defringe and not args.art: sys.exit("--defringe only works with --art")
+    if args.art:                                                             # rev4m: pictures from the art library, one bundle named by --theme
+        if not args.theme: sys.exit("--art needs --theme (the bundle's name)")
+        groups = {}; fs = sorted(x for d in args.art.split(",") if d for x in (ART_DIR / d).glob("*.png") if not x.name.endswith(".rejected.png"))
+        if args.only: fs = [f for f in fs if f.stem in set(args.only.split(","))]   # rev4o
+        ps = [(f.stem.replace("-", " "), p) for f in fs if f.stem not in skip for p in [art_piece(f, args.defringe)] if p is not None]
+        log(f"  {args.theme}: {len(ps)} of {len(fs)} pictures usable")
+        if len(ps) >= args.min: plan[args.theme] = ps
+        else: log(f"  {args.theme}: under {args.min}: no bundle")
     for th, names in sorted(groups.items()):
         if args.theme and th != args.theme: continue
         ps = [(n, p) for n, p in ((n, clipart_piece(n)) for n in names if slug(n) not in skip) if p is not None]
@@ -1754,7 +2009,7 @@ def cmd_clipart(args):
             q = pdir / f"{i:02d}-{slug(name)}.png"; p.save(q, dpi=(300, 300)); pieces.append(q)
             white = Image.new("RGB", (2000, 2000), "white"); s_ = min(1700 / p.width, 1700 / p.height); b = p.resize((round(p.width * s_), round(p.height * s_)), Image.LANCZOS); white.paste(b, ((2000 - b.width) // 2, (2000 - b.height) // 2), b)
             pj = pdir / f"{i:02d}-{slug(name)}-preview.jpg"; white.save(pj, quality=90); previews.append(pj)
-        zname = (f"mega-clip-art-{n}-png" if args.mega else f"{slug(args.niche)}-{slug(th)}-clip-art-{n}-png"); packs, cur, size = [], [], 0
+        zname = (f"mega-clip-art-{n}-png" if args.mega else f"{slug(th)}-clip-art-{n}-png" if args.art and args.niche in th else f"{slug(args.niche)}-{slug(th)}-clip-art-{n}-png"); packs, cur, size = [], [], 0
         for q in pieces:                                                      # rev4i: Etsy takes 5 files of 20 MB
             if cur and size + q.stat().st_size > BUNDLE_ZIP_MAX: packs.append(cur); cur, size = [], 0
             cur.append(q); size += q.stat().st_size
@@ -1765,7 +2020,7 @@ def cmd_clipart(args):
             with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as zf:
                 for q in pack: zf.write(q, f"{zname}/{q.name}")
         if len(zips) > BUNDLE_ZIPS_MAX or any(z.stat().st_size > 20 * 1024 * 1024 for z in zips): log(f"  {th}: HELD, {len(zips)} zip(s), over Etsy's 5 files of 20 MB"); continue
-        S_, band = 3000, 560; col = PALETTES["classic"] if args.niche == "christmas" else PALETTES["gingerbread"]; canvas = Image.new("RGBA", (S_, S_), (0, 0, 0, 0)); dr = ImageDraw.Draw(canvas)
+        S_, band = 3000, 560; col = {"pop": "#1C1A19", "paper": "#EFE6D2"} if args.art else PALETTES["classic"] if args.niche == "christmas" else PALETTES["gingerbread"]; canvas = Image.new("RGBA", (S_, S_), (0, 0, 0, 0)); dr = ImageDraw.Draw(canvas)
         dr.rectangle((0, 0, S_, band), fill=(*rgb(col["pop"]), 255)); head = f"{n} {label.upper()} CLIP ART"; size_ = 250
         while size_ > 90 and dr.textlength(head, font=ImageFont.truetype(str(FONT_DIR / "alfaslabone/AlfaSlabOne-Regular.ttf"), size_)) > S_ - 240: size_ -= 10
         f1 = ImageFont.truetype(str(FONT_DIR / "alfaslabone/AlfaSlabOne-Regular.ttf"), size_); f2 = ImageFont.truetype(str(FONT_DIR / "zillaslab/ZillaSlab-Medium.ttf"), 110)
@@ -1783,7 +2038,7 @@ def cmd_clipart(args):
         names = [a for a, _ in ps]
         variant = {"variant_id": vid, "name": "typeset-bundle", "style": f"clip art bundle of {n} icons", "style_id": "typeset_clipart", "text_source": "typeset", "text": f"{label} Clip Art bundle, {n} designs", "lines": names, "finish": "typeset",
                    "brief_prompt": f"A bundle of {n} separate {pretty.lower()} {th} clip art pictures: " + ", ".join(names) + ". Pictures only, no words.", "aspect": "square", "width": S_, "height": S_, "file": str(card.relative_to(out)), "rendered_at": now,
-                   "status": "pending_lens", "made_by": "typeset", "typeset": {"bundle": True, "group": f"clipart {th}", "template": "bundle", "palette": "", "theme": th}, "lens": {"score": 100, "gates": {"text": "pass", "print": "pass"}, "flags": [], "ocr": [], "by": "typeset: clip art from the icon library", "checked_at": now}, "files": vfiles}
+                   "status": "pending_lens", "made_by": "typeset", "typeset": {"bundle": True, "group": f"clipart {th}", "template": "bundle", "palette": "", "theme": th}, "lens": {"score": 100, "gates": {"text": "pass", "print": "pass"}, "flags": [], "ocr": [], "by": "typeset: clip art from the art library" if args.art else "typeset: clip art from the icon library", "checked_at": now}, "files": vfiles}
         w.append(cid, variant, meta={"keyword": c["keyword"], "niche": c.get("niche", args.niche), "digital": c.get("digital")})
         new_files.append({**vfiles, "finish": "typeset", "status": "ready", "made_at": now, "made_by": "typeset", "concept_id": cid, "variant_id": vid, "keyword": c["keyword"], "niche": c.get("niche", args.niche), "digital": c.get("digital")})
         log(f"  {th}: {n} pieces, {len(zips)} zip(s), " + ", ".join(f"{q.stat().st_size / 1048576:.1f} MB" for q in zips))
@@ -1867,7 +2122,7 @@ def main():
         sub.add_parser(name).add_argument("--batch", default="", help="this batch folder under out/typeset (default: the newest)")   # rev3c
     q = sub.add_parser("queue"); q.add_argument("--batch", default="", help="this batch folder under out/typeset (default: the newest)"); q.add_argument("--all", action="store_true", help="every batch, not only the newest"); q.add_argument("--dry-run", action="store_true")
     st_ = sub.add_parser("sets"); st_.add_argument("--variant", nargs="*", default=[]); st_.add_argument("--redo", action="store_true"); st_.add_argument("--dry-run", action="store_true")   # rev4c
-    ca = sub.add_parser("clipart"); ca.add_argument("--niche", required=True); ca.add_argument("--keyword", required=True, help="an approved digital keyword of the niche"); ca.add_argument("--theme", default=""); ca.add_argument("--min", type=int, default=6); ca.add_argument("--skip", default="", help="icons to leave out, comma separated"); ca.add_argument("--dry-run", action="store_true"); ca.add_argument("--mega", action="store_true", help="one bundle of every piece"); ca.add_argument("--also", default="", help="with --mega: other niches, comma separated")
+    ca = sub.add_parser("clipart"); ca.add_argument("--niche", required=True); ca.add_argument("--keyword", required=True, help="an approved digital keyword of the niche"); ca.add_argument("--theme", default=""); ca.add_argument("--min", type=int, default=6); ca.add_argument("--skip", default="", help="icons to leave out, comma separated"); ca.add_argument("--dry-run", action="store_true"); ca.add_argument("--mega", action="store_true", help="one bundle of every piece"); ca.add_argument("--also", default="", help="with --mega: other niches, comma separated"); ca.add_argument("--art", default="", help="rev4m: art-library folders style/palette, comma separated; needs --theme"); ca.add_argument("--only", default="", help="rev4o: with --art: only these picture stems, comma separated"); ca.add_argument("--defringe", action="store_true", help="rev4n: with --art: take the paper out of splatter (agents/defringe.py)")
     u = sub.add_parser("bundle"); u.add_argument("--niche", default="christmas"); u.add_argument("--keyword", default="", help="file the bundle under this approved digital keyword of the niche"); u.add_argument("--layouts", default="", help="only designs in these layouts, comma separated, as one bundle"); u.add_argument("--group", default="", help="that bundle's name"); u.add_argument("--theme", default="", help="only this group (a theme, or all)")
     u.add_argument("--min", type=int, default=4, help="approved designs a theme needs for a bundle"); u.add_argument("--min-all", type=int, default=8, help="approved flat designs the niche needs for its whole bundle")
     u.add_argument("--grow", type=int, default=5, help="new designs a group needs before it gets another bundle"); u.add_argument("--dry-run", action="store_true")

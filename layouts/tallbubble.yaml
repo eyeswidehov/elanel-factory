@@ -1,0 +1,37 @@
+# layouts/tallbubble.yaml rev1 - 2026-11-11 PST
+# From Hov's streetwear reference refs/streetwear/without-doubt-reference-2026-11-11.webp (Hov: "this reference is for streetwear - i like the layout"):
+# a spaced line with small sparkles on top, row 1 in very tall condensed capitals as one block of color, pills at its sides (ESTD / year),
+# row 2 in fat bubble letters in the shirt's color with a thick offset shadow, laid over the bottom of row 1, big sparkles beside it,
+# an italic line under, a sparkle, a small block of text. The layout is taken; the words are the niche's own.
+# Not taken yet: the reference's even grainy print texture (needs a new finish).
+name: tallbubble
+from: "refs/streetwear/without-doubt-reference-2026-11-11.webp"
+brief: "two rows: row 1 in very tall condensed capitals, row 2 in fat bubble letters over its bottom edge; a spaced line on top, an italic line and small text under"
+sells_as: "tall block and bubble lettering"
+words: pools
+pictures: icons
+on_request: true
+cut: false
+trim: true
+min_rows: 2
+max_rows: 2
+no_overwrite: true
+palettes: [street_mono, street_rust, street_mocha, street_chrome, faith_blue]
+height: "m.bottom + 220"
+steps:
+  - {kind: text, id: t, text: tagline, case: upper, face: context, size: 96, spacing: 0.55, max_w: 1900, y: 300, fill: pop}
+  - {kind: snowflakes, fill: pop, at: [[-1130, 262, 42], [-1250, 262, 42], [-1370, 262, 42], [1130, 262, 42], [1250, 262, 42], [1370, 262, 42]]}
+  - {kind: text, id: a, text: "lines[0]", case: upper, face: league, sx: 0.74, max_w: 2700, size: 1900, top: 440, fill: pop}
+  - {kind: text, literal: "ESTD", face: context, size: 78, cx: "cx - a.w / 2 - 215", y: "a.y - 0.62 * a.cap", fill: pop, skew: -12, pill: {pad: 46, height: 2.3, width: 8, fill: pop}}
+  - {kind: text, literal: "2026", face: context, size: 78, cx: "cx + a.w / 2 + 215", y: "a.y - 0.62 * a.cap", fill: pop, skew: -12, pill: {pad: 46, height: 2.3, width: 8, fill: pop}}
+  - {kind: text, text: "lines[1]", case: upper, face: bumblebee, max_w: 2900, size: 1050, cx: "cx + 48", y: "a.y + 0.60 * size + 58", fill: ink, outline: {fill: ink, width: 70}}
+  - {kind: text, id: b, text: "lines[1]", case: upper, face: bumblebee, max_w: 2900, size: 1050, y: "a.y + 0.60 * size", fill: paper, outline: {fill: ink, width: 70}}
+  - {kind: snowflakes, fill: pop, at: [[-1640, "b.y - 0.2 * b.cap", 165], [1640, "b.y - 0.2 * b.cap", 165]]}
+  - {kind: text, id: s, text: subline, case: upper, face: context, size: 150, max_w: 2500, y: "b.y + 330", fill: pop, skew: -12}
+  - {kind: snowflakes, fill: pop, at: [[0, "s.y + 185", 62]]}
+  - {kind: paragraph, id: m, text: micro, face: sans, fill: ink, width: 1900, size: 72, top: "s.y + 300", leading: 1.45}
+chest_height: "cb.y + 240"
+chest_steps:
+  - {kind: text, id: ca, text: "lines[0]", case: upper, face: league, sx: 0.74, max_w: 2700, size: 1900, top: 220, fill: pop}
+  - {kind: text, text: "lines[1]", case: upper, face: bumblebee, max_w: 2900, size: 1050, cx: "cx + 48", y: "ca.y + 0.60 * size + 58", fill: ink, outline: {fill: ink, width: 70}}
+  - {kind: text, id: cb, text: "lines[1]", case: upper, face: bumblebee, max_w: 2900, size: 1050, y: "ca.y + 0.60 * size", fill: paper, outline: {fill: ink, width: 70}}

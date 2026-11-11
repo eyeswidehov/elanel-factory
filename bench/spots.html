@@ -1,0 +1,117 @@
+<!doctype html>
+<!-- bench/spots.html rev1 — 2026-11-10 PST — Spots: the paper check for splatter art (agents/defringe.py; Hov: "building the BENCH taps").
+     Each picture is shown on black after the automatic clean-up. A numbered dot sits on every pale patch left. Tap the ones that are blank paper; leave bone, teeth and flame.
+     Box mode: drag a rectangle and any paper color inside it is cleared (streaks too small to number). Every change saves at once to the art folder's paper-picks.json. -->
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BENCH Spots</title>
+<style>
+  :root{--bg:#0f0b16;--panel:#19122a;--line:#2b2140;--ink:#efeaf7;--quiet:#a79cc0;--purple:#6b3fd9;--peridot:#9ccf2a;--red:#e05a5a;--pick:#e040fb}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  header{display:flex;align-items:center;gap:18px;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+  header a{color:var(--quiet);text-decoration:none;padding:6px 10px;border-radius:8px} header a.on{color:var(--ink);background:var(--panel)}
+  main{padding:16px;max-width:1500px;margin:0 auto} .quiet{color:var(--quiet);font-size:13px} h2{font-size:17px;margin:18px 0 8px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 14px} .chip{font:inherit;font-size:13px;background:none;border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;color:var(--quiet)}
+  .chip.on{color:var(--ink);border-color:var(--purple)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,560px),1fr));gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px} .card.done{border-color:var(--peridot)}
+  .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px} .name{font-weight:600;flex:1;min-width:180px}
+  .stage{position:relative;line-height:0;border-radius:8px;overflow:hidden;user-select:none;-webkit-user-select:none} .stage img{width:100%;height:auto;display:block;-webkit-user-drag:none}
+  .stage.boxing{touch-action:none;cursor:crosshair} .stage.boxing .dot{pointer-events:none;opacity:.35}
+  .dot{position:absolute;width:28px;height:28px;margin:-14px 0 0 -14px;padding:0;border-radius:50%;border:1.5px solid #00ff88;background:rgba(0,0,0,.45);color:#00ff88;font:600 11px/1 system-ui,sans-serif;cursor:pointer}
+  .dot.on{background:var(--pick);border-color:#fff;color:#fff}
+  .box{position:absolute;border:2px solid var(--pick);background:rgba(224,64,251,.22);box-sizing:border-box}
+  .box button{position:absolute;top:-1px;right:-1px;width:28px;height:28px;border:0;background:var(--pick);color:#fff;font:700 15px/1 system-ui,sans-serif;cursor:pointer;padding:0}
+  .draft{position:absolute;border:2px dashed #fff;pointer-events:none;box-sizing:border-box}
+  button.act{font:inherit;font-size:13px;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+  button.act.on{border-color:var(--pick);color:var(--pick)} button.go{border-color:var(--peridot);color:var(--peridot)} button.go.on{background:var(--peridot);color:#17210a}
+  :focus-visible{outline:2px solid #fff;outline-offset:1px}
+</style>
+</head>
+<body>
+<header><b>BENCH</b><a href="/">Approve</a><a href="/designs">Designs</a><a href="/floor">Floor</a><a href="/desk">Desk</a><a href="/spots" class="on">Spots</a><a href="/fonts">Fonts</a><a href="/pictures">Pictures</a></header>
+<main>
+  <p class="quiet">The white outline is already gone. A green dot marks each pale patch that is left. Tap a dot only if that patch is blank paper, such as white in a gap or beside the subject. Leave bone, teeth, flame and metal highlights alone. For thin white streaks, use Box and drag over them. Changes save as you go and apply the next time the bundle is built.</p>
+  <div class="chips" id="chips"></div>
+  <div id="list"><p class="quiet">Loading…</p></div>
+</main>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let data = {folders: []}, filter = 'todo', timer = null;
+const rec = (f, p) => f.picks[p.stem] || (f.picks[p.stem] = {});
+const nice = s => s.replace(/-/g, ' ');
+const FILTERS = {todo: (f, p) => !(f.picks[p.stem] || {}).checked, done: (f, p) => !!(f.picks[p.stem] || {}).checked, all: () => true};
+const LABEL = {todo: 'To check', done: 'Done', all: 'All'};
+
+async function load(){
+  const r = await fetch('/api/spots'); if(!r.ok){ document.getElementById('list').innerHTML = '<p class="quiet">Could not load.</p>'; return; }
+  data = await r.json(); render();
+  clearTimeout(timer); if(data.folders.some(f => f.state === 'preparing')) timer = setTimeout(load, 5000);
+}
+function render(){
+  const all = data.folders.flatMap(f => f.pictures.map(p => [f, p]));
+  document.getElementById('chips').innerHTML = Object.keys(FILTERS).map(k => `<button class="chip ${k===filter?'on':''}" data-filter="${k}">${LABEL[k]} (${all.filter(([f,p]) => FILTERS[k](f,p)).length})</button>`).join('');
+  if(!data.folders.length){ document.getElementById('list').innerHTML = '<p class="quiet">No art folders are on the list.</p>'; return; }
+  document.getElementById('list').innerHTML = data.folders.map((f, fi) => {
+    const head = `<h2>${esc(f.art)}</h2>`;
+    if(f.state === 'preparing') return head + '<p class="quiet">Preparing these pictures. This takes about a minute and the page updates by itself.</p>';
+    if(f.state === 'failed') return head + '<p class="quiet">Preparing failed; see out/defringe/prepare.log.</p>';
+    const rows = f.pictures.map((p, pi) => [p, pi]).filter(([p]) => FILTERS[filter](f, p));
+    return head + (rows.length ? `<div class="grid">${rows.map(([p, pi]) => card(f, p, fi, pi)).join('')}</div>` : '<p class="quiet">Nothing here.</p>');
+  }).join('');
+}
+function card(f, p, fi, pi){
+  const r = f.picks[p.stem] || {}, on = new Set(r.spots || []), boxes = r.boxes || [], id = `${fi}-${pi}`;
+  const dots = p.spots.map(s => `<button class="dot ${on.has(s.n)?'on':''}" style="left:${s.x*100}%;top:${s.y*100}%" data-spot="${s.n}" aria-pressed="${on.has(s.n)}" aria-label="Patch ${s.n}">${s.n}</button>`).join('');
+  const rects = boxes.map((b, i) => `<div class="box" style="left:${b[0]*100}%;top:${b[1]*100}%;width:${(b[2]-b[0])*100}%;height:${(b[3]-b[1])*100}%"><button data-unbox="${i}" aria-label="Remove box">×</button></div>`).join('');
+  return `<div class="card ${r.checked?'done':''}" data-card="${id}">
+    <div class="top"><span class="name">${esc(nice(p.stem))}</span><span class="quiet">${on.size} paper · ${boxes.length} box${boxes.length===1?'':'es'}</span>
+      <button class="act" data-boxmode aria-pressed="false">Box</button><button class="act go ${r.checked?'on':''}" data-done aria-pressed="${!!r.checked}">${r.checked?'Done ✓':'Done'}</button></div>
+    <div class="stage"><img src="/files/defringe/${esc(p.img)}" width="${p.w}" height="${p.h}" alt="${esc(nice(p.stem))} on black" draggable="false">${rects}${dots}</div></div>`;
+}
+function at(el){ const [fi, pi] = el.closest('[data-card]').dataset.card.split('-').map(Number); const f = data.folders[fi]; return [f, f.pictures[pi]]; }
+async function save(f, p){
+  const r = f.picks[p.stem] || {};
+  const res = await fetch('/api/spots/pick', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({art:f.art, stem:p.stem, spots:r.spots||[], boxes:r.boxes||[], checked:!!r.checked})});
+  if(!res.ok){ alert('Could not save: ' + await res.text()); load(); }
+}
+document.addEventListener('click', e => {
+  const chip = e.target.closest('[data-filter]'); if(chip){ filter = chip.dataset.filter; render(); return; }
+  const dot = e.target.closest('[data-spot]');
+  if(dot){ const [f, p] = at(dot), r = rec(f, p), n = +dot.dataset.spot, s = new Set(r.spots || []); s.has(n) ? s.delete(n) : s.add(n); r.spots = [...s].sort((a, b) => a - b); save(f, p); redraw(dot); return; }
+  const ub = e.target.closest('[data-unbox]');
+  if(ub){ const [f, p] = at(ub), r = rec(f, p); r.boxes.splice(+ub.dataset.unbox, 1); save(f, p); redraw(ub); return; }
+  const done = e.target.closest('[data-done]');
+  if(done){ const [f, p] = at(done), r = rec(f, p); r.checked = !r.checked; save(f, p); render(); return; }
+  const bm = e.target.closest('[data-boxmode]');
+  if(bm){ const st = bm.closest('.card').querySelector('.stage'), on = st.classList.toggle('boxing'); bm.classList.toggle('on', on); bm.setAttribute('aria-pressed', on); }
+});
+function redraw(el){   // redraw one card, keeping box mode
+  const card_ = el.closest('[data-card]'), [fi, pi] = card_.dataset.card.split('-').map(Number), boxing = card_.querySelector('.stage').classList.contains('boxing'), f = data.folders[fi];
+  const t = document.createElement('div'); t.innerHTML = card(f, f.pictures[pi], fi, pi); const n = t.firstElementChild; card_.replaceWith(n);
+  if(boxing){ n.querySelector('.stage').classList.add('boxing'); const b = n.querySelector('[data-boxmode]'); b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); }
+}
+let drag = null;
+document.addEventListener('pointerdown', e => {
+  const st = e.target.closest('.stage.boxing'); if(!st || e.target.closest('button')) return;
+  e.preventDefault(); st.setPointerCapture(e.pointerId); const b = st.getBoundingClientRect(), d = document.createElement('div'); d.className = 'draft'; st.appendChild(d);
+  drag = {st, b, d, id: e.pointerId, x0: (e.clientX - b.left) / b.width, y0: (e.clientY - b.top) / b.height, x1: 0, y1: 0}; drag.x1 = drag.x0; drag.y1 = drag.y0;
+});
+const clip = v => Math.min(1, Math.max(0, v));
+document.addEventListener('pointermove', e => {
+  if(!drag || e.pointerId !== drag.id) return;
+  drag.x1 = clip((e.clientX - drag.b.left) / drag.b.width); drag.y1 = clip((e.clientY - drag.b.top) / drag.b.height);
+  Object.assign(drag.d.style, {left: Math.min(drag.x0, drag.x1)*100+'%', top: Math.min(drag.y0, drag.y1)*100+'%', width: Math.abs(drag.x1-drag.x0)*100+'%', height: Math.abs(drag.y1-drag.y0)*100+'%'});
+});
+function endDrag(e){
+  if(!drag || e.pointerId !== drag.id) return;
+  const {st, d, x0, y0, x1, y1} = drag; drag = null; d.remove();
+  if(e.type === 'pointercancel' || Math.abs(x1-x0) < .015 || Math.abs(y1-y0) < .015) return;
+  const [f, p] = at(st), r = rec(f, p); (r.boxes = r.boxes || []).push([Math.min(x0,x1), Math.min(y0,y1), Math.max(x0,x1), Math.max(y0,y1)].map(v => +v.toFixed(4))); save(f, p); redraw(st);
+}
+document.addEventListener('pointerup', endDrag); document.addEventListener('pointercancel', endDrag);
+load();
+</script>
+</body>
+</html>

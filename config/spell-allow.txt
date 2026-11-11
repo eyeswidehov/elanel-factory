@@ -1,0 +1,20 @@
+# config/spell-allow.txt — words the spelling check accepts (agents/spellcheck.py). One per line; Hov edits. Started 2026-11-10 from the first scan.
+# Words in seeds/typeset/*.txt, seeds/phrases/*.txt, config/tag-phrases.yaml, niche names and research subjects are already accepted.
+hoodie
+hoodies
+cafe
+kidcore
+cottagecore
+japandi
+chibi
+blackletter
+grotesk
+linework
+mcm
+hud
+cel
+galentine
+galentines
+palentine
+palentines
+situationship

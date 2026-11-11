@@ -3,7 +3,7 @@ name: bubble
 brief: "part1 and part2 in big puffy bubble letters stacked, part2 a little smaller; bottom small under them"
 sells_as: "Y2K bubble lettering"
 words: parts
-niches: [1980s]
+# niches: [1980s] removed 2026-11-11 (Hov: "why are we not using all of the layouts"): any niche may use it.
 pictures: icons
 height: "b.y + 160"
 steps:

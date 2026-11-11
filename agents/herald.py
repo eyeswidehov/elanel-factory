@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """
-herald-rev32-2026-11-10.py
+herald-rev33-2026-11-10.py
+rev33 2026-11-10 PST — the vision hold (Hov: "Yes, build the hold"; agents/visionhold.py): publish holds a design whose last read is FAIL until Hov releases it
+  (`vision.py ok <variant_id>`). Listings already on Etsy are not touched.
 Elanel Agent Factory — HERALD (Agent 7: publish + watch)
 Created: 2026-10-22 03:05 PDT  (rev1)
 rev32 2026-11-10 PST — .env (Hov: "yes write the access code into .env"; audit Medium 5): written whole through a 0600 temp file, fsync and
@@ -145,6 +147,7 @@ import httpx
 from PIL import Image
 
 import darkcheck                      # agents/darkcheck.py (rev18)
+import visionhold                     # agents/visionhold.py (rev33)
 import queuefile                      # rev3: the listing records' lock and save
 import listing_rules                  # agents/listing_rules.py (rev20)
 
@@ -702,8 +705,9 @@ def do_publish(limit: int | None, variant: str | None = None):
     for l in held:
         print(f"  {l['variant_id']}\n    HELD: design is {statuses.get(l['variant_id'])}, not approved")
     p03 = QUEUE / "03-designs.json"                           # rev18: the dark-background check, on the card's files as they are now
-    cards = {v.get("variant_id"): v.get("files") or {} for d in (json.loads(p03.read_text()).get("designs", []) if p03.exists() else []) for v in d.get("variants", [])}
-    dark = {}; remade = set()
+    whole = {v.get("variant_id"): v for d in (json.loads(p03.read_text()).get("designs", []) if p03.exists() else []) for v in d.get("variants", [])}
+    cards = {k: v.get("files") or {} for k, v in whole.items()}
+    dark = {}; remade = set(); seen_fail = {}
     same = lambda f: {k: v for k, v in (f or {}).items() if k not in ("dark_check", "card", "mockups", "mockup_alts", "deck_at")}   # rev22: a card is not a remake; rev24: nor a mock-up
     for l in todo:
         if cards.get(l["variant_id"]) and same(cards[l["variant_id"]]) != same(l["files"]):   # rev19: the copy was written for other files
@@ -714,22 +718,27 @@ def do_publish(limit: int | None, variant: str | None = None):
         if why:
             dark[l["variant_id"]] = why
             print(f"  {l['variant_id']}\n    HELD: {why}. Look at it on dark, then release it (studio.py dark-ok {l['variant_id']}) or remake the file")
+            continue
+        why = visionhold.held(whole.get(l["variant_id"]))                       # rev33
+        if why:
+            seen_fail[l["variant_id"]] = why
+            print(f"  {l['variant_id']}\n    HELD: {why}. Look at it, then release it (vision.py ok {l['variant_id']}) or reject the design")
     ctx = listing_rules.Context()                                              # rev20: the listing rules, on the record
     ruled = {}
     for l in todo:
-        if l["variant_id"] in dark or l["variant_id"] in remade:
+        if l["variant_id"] in dark or l["variant_id"] in remade or l["variant_id"] in seen_fail:
             continue
         broken = ctx.validate(l)
         if broken:
             ruled[l["variant_id"]] = broken
             print(f"  {l['variant_id']}\n    HELD by the listing rules: " + "; ".join(broken))
-    todo = [l for l in todo if l["variant_id"] not in dark and l["variant_id"] not in remade and l["variant_id"] not in ruled]
+    todo = [l for l in todo if l["variant_id"] not in dark and l["variant_id"] not in remade and l["variant_id"] not in ruled and l["variant_id"] not in seen_fail]
     stale = len(stale_drafts(pub["published"], statuses))
     stale_note = f" {stale} older draft(s) for designs no longer approved: herald.py stale." if stale else ""
     if limit:
         todo = todo[:limit]
     if not todo:
-        print(f"nothing ready to publish, {len(held)} held, {len(dark)} held by the dark-background check, {len(remade)} held for new copy, {len(ruled)} held by the listing rules (approve designs, run studio.py files, then scribe.py).{stale_note}"); return
+        print(f"nothing ready to publish, {len(held)} held, {len(dark)} held by the dark-background check, {len(seen_fail)} held by the vision check, {len(remade)} held for new copy, {len(ruled)} held by the listing rules (approve designs, run studio.py files, then scribe.py).{stale_note}"); return
     try:
         taxonomy_id_for(True)   # fail early, before any draft is created
     except RuntimeError as err:
@@ -771,7 +780,7 @@ def do_publish(limit: int | None, variant: str | None = None):
                 by_variant[L["variant_id"]] = rec; save()
                 print(f"    FAILED (will retry next run): {rec['error'][:200]}")
     made = len(todo) - skipped - failed - late - late_ruled
-    print(f"done — {made} draft(s) complete, {skipped} skipped (physical), {len(held) + late} held (design not approved), {len(dark)} held (white on dark), {len(remade)} held (files newer than the copy), {len(ruled)} held (listing rules), {failed} failed. Shop Manager > Listings > Drafts. Nothing was activated.{stale_note}")
+    print(f"done — {made} draft(s) complete, {skipped} skipped (physical), {len(held) + late} held (design not approved), {len(dark)} held (white on dark), {len(seen_fail)} held (vision check), {len(remade)} held (files newer than the copy), {len(ruled)} held (listing rules), {failed} failed. Shop Manager > Listings > Drafts. Nothing was activated.{stale_note}")
     if made:
         print(f"NEEDS YOU: on each of the {made} new draft(s), set \"How is this digital content created?\" = With an AI generator in the Etsy editor before publishing (the API has no field for it).")
 

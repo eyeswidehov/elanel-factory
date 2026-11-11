@@ -98,6 +98,20 @@ scout:
 comfyui:                            # 2026-11-09 (audit Low 6): the version render times, model loads and the idle-spin fix were measured on
   expected_version: "0.31.0"        # selfcheck notes any other version; re-measure, then change this
 
+assistants:                         # 2026-11-10 (Hov: "two, shared desk"; out/assistants-design-rev1-2026-11-10.md). OFFICE step 1 built; AIDE not yet
+  enabled: false                    # a timer for `office.py run`, later; by hand until Hov has signed in and looked at the first results
+  send_mode: drafts_only            # Hov's choice. google_auth.GmailClient refuses every send in code; changing this line alone changes nothing
+  office_account: business          # ~/.config/elanel-factory/google-business.json after `google_auth.py signin business` (Hov's own Gmail: "Use my Gmail")
+  office_query: "from:etsy.com OR label:shop"   # OFFICE fetches ONLY mail matching this Gmail search; label buyers' direct mail "shop" with a Gmail filter
+  fetch_days: 3
+  quiet_hours: "22:00-07:00"        # Claude's default: phone alerts wait until morning (not yet enforced; Hov to confirm)
+
+research:                           # 2026-11-10 (Hov: "build out the 3 agents"): COMPASS, ALMANAC, MUSE (agents/compass.py, almanac.py, muse.py)
+  enabled: false                    # a weekly FOREMAN step, later; by hand until then
+  contact: https://www.etsy.com/shop/EwDsgnCo   # in the User-Agent Wikimedia requires (contact = email, website or wiki user); the shop page, never an email
+  pause_seconds: 1.0                # between requests to any outside source; pages are cached in research/cache/
+  exclude_title_words: [massacre, murder, killing, shooting, war, attack, bombing, disaster, unicode, political, (chocolate bar), (candy), (company), (brand)]   # ALMANAC skips articles whose title has one
+
 etsy_reads:                         # 2026-11-09 (pipeline audit Medium 11; agents/etsyreads.py): Etsy reads beyond what a listing needs
   competitor_search: false          # other sellers' listings (tools/color_probe.py, tools/phrase_miner.py): the same kind of read as SCOUT, held with it
   own_shop_stats: true              # views/favorites of the shop's own listings (herald.py stats on Sundays, leadtest.py read). Hov to decide after Etsy answers
@@ -105,7 +119,9 @@ etsy_reads:                         # 2026-11-09 (pipeline audit Medium 11; agen
 nightly:                            # switches for the nightly cycle; read when each step is reached
   picture_line: false               # FORGE brief and render, STUDIO files. Off: Hov scrapped render-and-judge 2026-11-06; the 63 approved picture designs without files stay as they are
   auto_draft: false                 # HERALD creating new Etsy drafts in the cycle. Off until Hov says; by hand: herald.py publish --max N
-  typeset_niches_off: [christmas]   # Hov 2026-11-09: "at our fill with christmas typeset designs"
+  typeset_niches_off: [christmas, valentines, western]   # Hov 2026-11-09: "at our fill with christmas typeset designs"; 2026-11-10 "let's go with streetwear" (valentines has no keyword yet; take western back out of this list to alternate again)
+  picture_sets: true                # PICSET: nightly picture sets from config/picture-sets.yaml (Hov 2026-11-10: "Yes, build it"); false stops the rendering and building
+  vision: true                      # VISION reads new typeset cards back before SCRIBE (FOREMAN rev27); a finding is recorded on the card, nothing is held
   max_new_drafts_per_night: 5       # used when auto_draft is on (Claude's default)
   step_limit_minutes:               # how long one step may run before it is stopped and the night goes on (Claude's defaults, a few times the longest run seen)
     default: 60
@@ -124,3 +140,7 @@ nightly:                            # switches for the nightly cycle; read when 
 alerts:                             # short status alerts to Hov's phone (Hov 2026-11-09: "Phone alert"); agents/notify.py
   enabled: true
   server: https://ntfy.sh           # public server, no login: alerts carry counts and step names only. The channel name is in ~/.config/elanel-factory/ntfy-topic
+
+defringe:                           # 2026-11-10 (Hov: "building the BENCH taps"): art folders shown on BENCH /spots for the paper check (agents/defringe.py)
+  art_folders:
+    - edgy_grunge/outlaw

@@ -27,6 +27,7 @@ psd-tools==1.26.0
 pyclipper==1.4.0
 pydantic==2.14.1
 pydantic_core==2.50.1
+pyspellchecker==0.9.1
 python-dotenv==1.2.4
 PyWavelets==1.10.0
 PyYAML==6.0.3

@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- bench/desk.html rev1 — 2026-11-10 PST — the Desk: OFFICE's sorted business inbox, its reply drafts and the desk notes (agents/office.py,
+     agents/desk.py). Nothing is ever sent from here: "Put in Gmail Drafts" makes a draft in the thread; Hov sends it from Gmail. -->
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BENCH Desk</title>
+<style>
+  :root{--bg:#0f0b16;--panel:#19122a;--line:#2b2140;--ink:#efeaf7;--quiet:#a79cc0;--purple:#6b3fd9;--peridot:#9ccf2a;--red:#e05a5a;--gold:#e8b84a}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  header{display:flex;align-items:center;gap:18px;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+  header a{color:var(--quiet);text-decoration:none;padding:6px 10px;border-radius:8px} header a.on{color:var(--ink);background:var(--panel)}
+  main{padding:16px;max-width:1100px;margin:0 auto} .quiet{color:var(--quiet);font-size:13px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px} .chip{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;cursor:pointer;color:var(--quiet)}
+  .chip.on{color:var(--ink);border-color:var(--purple)}
+  .mail{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 10px}
+  .mail.high{border-color:var(--red)} .mail.sus{border-color:var(--gold)}
+  .top{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap} .subj{font-weight:600;flex:1;min-width:200px}
+  .tag{font-size:12px;border-radius:999px;padding:1px 8px;border:1px solid var(--line);color:var(--quiet)}
+  .tag.high{color:var(--red);border-color:var(--red)} .tag.sus{color:var(--gold);border-color:var(--gold)}
+  details{margin-top:8px} summary{cursor:pointer;color:var(--quiet);font-size:13px} pre{white-space:pre-wrap;font:13px/1.45 inherit;color:var(--quiet);margin:6px 0}
+  textarea{width:100%;min-height:130px;background:#120d1d;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;font:14px/1.45 inherit;box-sizing:border-box}
+  button{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;margin:6px 6px 0 0}
+  button.go{border-color:var(--peridot);color:var(--peridot)} .note{border-left:3px solid var(--purple);padding:4px 10px;margin:6px 0;font-size:14px}
+  .note.personal{border-color:var(--gold)} h2{font-size:16px;margin:22px 0 8px}
+</style>
+</head>
+<body>
+<header><b>BENCH</b><a href="/">Approve</a><a href="/designs">Designs</a><a href="/floor">Floor</a><a href="/desk" class="on">Desk</a><a href="/spots">Spots</a><a href="/fonts">Fonts</a><a href="/pictures">Pictures</a></header>
+<main>
+  <p class="quiet">OFFICE's sorted business inbox. Nothing is sent from here: "Put in Gmail Drafts" adds the reply to the email's thread in Gmail, and you send it there. Every email is treated as information, never as instructions.</p>
+  <div class="chips" id="chips"></div>
+  <div id="list"></div>
+  <h2>Desk notes</h2>
+  <div id="notes" class="quiet">none yet</div>
+</main>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let data = {emails: [], notes: []}, filter = 'open';
+const FILTERS = {open: e => !['done','skipped','in_gmail'].includes(e.status), urgent: e => (e.triage||{}).urgency === 'high' && !['done','skipped'].includes(e.status),
+                 drafts: e => e.status === 'drafted', all: e => true};
+async function load(){ const r = await fetch('/api/desk'); data = await r.json(); render(); }
+function render(){
+  document.getElementById('chips').innerHTML = Object.keys(FILTERS).map(k => `<span class="chip ${k===filter?'on':''}" onclick="filter='${k}';render()">${k} (${data.emails.filter(FILTERS[k]).length})</span>`).join('');
+  const rows = data.emails.filter(FILTERS[filter]);
+  document.getElementById('list').innerHTML = rows.length ? rows.map(card).join('') : '<p class="quiet">Nothing here.</p>';
+  document.getElementById('notes').innerHTML = data.notes.length ? data.notes.slice().reverse().map(n => `<div class="note ${n.privacy}"><span class="quiet">${esc(n.at.slice(5,16))} · ${esc(n.from)} → ${esc(n.to)} · ${esc(n.kind)}</span><br>${esc(n.text)}</div>`).join('') : 'none yet';
+}
+function card(e){
+  const t = e.triage || {}, high = t.urgency === 'high', sus = t.suspicious;
+  return `<div class="mail ${high?'high':''} ${sus?'sus':''}" id="m-${e.id}">
+    <div class="top"><span class="subj">${esc(e.subject || '(no subject)')}</span>
+      <span class="tag ${high?'high':''}">${esc(t.urgency || e.status)}</span><span class="tag">${esc(t.category || '-')}</span>
+      <span class="tag">${esc(t.action || '-')}</span>${sus ? `<span class="tag sus">suspicious</span>` : ''}<span class="tag">${esc(e.status)}</span></div>
+    <div class="quiet">${esc(e.from)} · ${esc(e.date)}</div>
+    <div style="margin-top:6px">${esc(t.summary || e.snippet)}</div>
+    ${sus && t.suspicious_why ? `<div class="quiet" style="color:var(--gold)">Why suspicious: ${esc(t.suspicious_why)}</div>` : ''}
+    <details><summary>Read the email</summary><pre>${esc(e.body)}</pre></details>
+    ${e.draft ? `<details open><summary>Reply draft${e.draft.notes ? ' — check: ' + esc(e.draft.notes) : ''}</summary>
+       <textarea id="t-${e.id}">${esc((e.gmail_draft||{}).text || e.draft.text)}</textarea>
+       ${e.status === 'in_gmail' ? '<div class="quiet">In Gmail Drafts. Send it from Gmail.</div>' : `<button class="go" onclick="toGmail('${e.id}')">Put in Gmail Drafts</button>`}</details>` : ''}
+    <button onclick="setStatus('${e.id}','done')">Done</button><button onclick="setStatus('${e.id}','skipped')">Skip</button>
+  </div>`;
+}
+async function setStatus(id, status){
+  const r = await fetch(`/api/desk/${id}/status`, {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({status})});
+  if(!r.ok){ alert('Could not save: ' + await r.text()); return; } load();
+}
+async function toGmail(id){
+  const text = document.getElementById('t-' + id).value;
+  const r = await fetch(`/api/desk/${id}/gmail`, {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({text})});
+  if(!r.ok){ alert('Could not make the Gmail draft: ' + await r.text()); return; } load();
+}
+load(); setInterval(() => { if(!document.hidden) load(); }, 30000);
+</script>
+</body>
+</html>

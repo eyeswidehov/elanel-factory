@@ -1,0 +1,98 @@
+<!doctype html>
+<!-- bench/fonts.html rev1 — 2026-11-11 PST — Fonts: Hov picks the fonts layouts may use (agents/fontsort.py; Hov: "i want these designs to be fresh").
+     The loose fonts in fonts/ are grouped by family and sorted into kinds by the text model (a guess from the name until it has looked).
+     Tap a sample (or Keep) to keep that font, Drop to rule it out, and "Move to" when it sits under the wrong kind. Every tap saves to config/font-picks.json. -->
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BENCH Fonts</title>
+<style>
+  :root{--bg:#0f0b16;--panel:#19122a;--line:#2b2140;--ink:#efeaf7;--quiet:#a79cc0;--purple:#6b3fd9;--peridot:#9ccf2a;--red:#e05a5a}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  header{display:flex;align-items:center;gap:18px;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5;flex-wrap:wrap}
+  header a{color:var(--quiet);text-decoration:none;padding:6px 10px;border-radius:8px} header a.on{color:var(--ink);background:var(--panel)}
+  main{padding:16px;max-width:1500px;margin:0 auto} .quiet{color:var(--quiet);font-size:13px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0} .chip{font:inherit;font-size:13px;background:none;border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;color:var(--quiet)}
+  .chip.on{color:var(--ink);border-color:var(--purple)} .chip small{opacity:.75}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px;margin-top:12px}
+  .card{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:8px} .card.keep{border-color:var(--peridot)} .card.drop{opacity:.45}
+  .card img{width:100%;height:auto;display:block;border-radius:6px;cursor:pointer;background:#fff;aspect-ratio:10/3}
+  .meta{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0 6px;font-size:13px} .fam{font-weight:600;flex:1;min-width:120px;overflow-wrap:anywhere}
+  .tag{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--quiet)} .tag.warn{border-color:var(--red);color:var(--red)}
+  .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  button.act{font:inherit;font-size:13px;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 14px;cursor:pointer;min-height:36px}
+  button.keep.on{background:var(--peridot);border-color:var(--peridot);color:#17210a} button.drop.on{background:var(--red);border-color:var(--red);color:#fff}
+  select{font:inherit;font-size:13px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 8px;min-height:36px;max-width:100%}
+  #more{margin:16px auto;display:block} #more[hidden]{display:none} #msg{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:var(--red);color:#fff;padding:8px 14px;border-radius:8px;display:none}
+  :focus-visible{outline:2px solid #fff;outline-offset:1px}
+</style>
+</head>
+<body>
+<header><b>BENCH</b><a href="/">Approve</a><a href="/designs">Designs</a><a href="/floor">Floor</a><a href="/desk">Desk</a><a href="/spots">Spots</a><a href="/fonts" class="on">Fonts</a><a href="/pictures">Pictures</a></header>
+<main>
+  <p class="quiet">Pick the fonts the layouts may use. Tap a sample or press Keep for a font you like, and Drop for one you never want. If a font sits under the wrong kind, use "Move to". Fonts marked "also" are the model's second guess for this kind. <span id="state"></span></p>
+  <div class="chips" id="kinds"></div>
+  <div class="chips" id="shows"></div>
+  <div class="grid" id="list"><p class="quiet">Loading…</p></div>
+  <button class="act" id="more" hidden>Show more</button>
+</main>
+<div id="msg" role="status"></div>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SHOWS = {todo: 'To judge', kept: 'Kept', dropped: 'Dropped', all: 'All'};
+let kind = localGet('fonts-kind') || '', show = 'todo', fonts = [], kindNames = [], offset = 0;
+function localGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+function localSet(k, v){ try { localStorage.setItem(k, v); } catch(e){} }
+function flash(t){ const m = document.getElementById('msg'); m.textContent = t; m.style.display = 'block'; setTimeout(() => m.style.display = 'none', 3000); }
+
+async function load(append){
+  if(!append){ offset = 0; fonts = []; }
+  const q = kind ? `?kind=${encodeURIComponent(kind)}&show=${show}&offset=${offset}&limit=60` : '';
+  const r = await fetch('/api/fonts' + q);
+  if(r.status === 404 && kind){ kind = ''; localSet('fonts-kind', ''); return load(); }
+  if(!r.ok){ document.getElementById('list').innerHTML = '<p class="quiet">Could not load.</p>'; return; }
+  const d = await r.json(); kindNames = d.kind_names;
+  if(!kind && d.kinds.length){ kind = d.kinds[0].kind; return load(); }
+  document.getElementById('state').textContent = `${d.tagged} of ${d.families} font families sorted by the model so far.`;
+  document.getElementById('kinds').innerHTML = d.kinds.map(k => `<button class="chip ${k.kind===kind?'on':''}" data-kind="${esc(k.kind)}" title="${esc(k.label)}">${esc(k.kind.replace(/_/g,' '))} <small>${k.kept} kept / ${k.total}</small></button>`).join('');
+  document.getElementById('shows').innerHTML = Object.entries(SHOWS).map(([k, v]) => `<button class="chip ${k===show?'on':''}" data-show="${k}">${v}${k===show && d.count!=null ? ` (${d.count})` : ''}</button>`).join('');
+  fonts = fonts.concat(d.fonts); offset = fonts.length; render(); document.getElementById('more').hidden = !d.more;
+}
+function render(){
+  const list = document.getElementById('list');
+  if(!fonts.length){ list.innerHTML = '<p class="quiet">Nothing here.</p>'; return; }
+  list.innerHTML = fonts.map((f, i) => `
+    <div class="card ${f.keep===true?'keep':f.keep===false?'drop':''}" data-i="${i}">
+      <img src="${esc(f.sample)}" alt="Sample of ${esc(f.family)}" loading="lazy" data-act="tap">
+      <div class="meta"><span class="fam">${esc(f.family)}</span>${f.styles>1?`<span class="tag">${f.styles} styles</span>`:''}${f.also?'<span class="tag">also</span>':''}${f.demo?'<span class="tag warn">demo letters</span>':''}${f.look?`<span class="tag">${esc(f.look)}</span>`:''}</div>
+      <div class="row">
+        <button class="act keep ${f.keep===true?'on':''}" data-act="keep">Keep</button>
+        <button class="act drop ${f.keep===false?'on':''}" data-act="drop">Drop</button>
+        <select data-act="move" aria-label="Move ${esc(f.family)} to another kind"><option value="">Move to…</option>${kindNames.filter(k => k !== f.kind).map(k => `<option value="${k}">${k.replace(/_/g,' ')}</option>`).join('')}</select>
+      </div>
+    </div>`).join('');
+}
+async function save(i, keep, newKind){
+  const f = fonts[i], before = {keep: f.keep, kind: f.kind};
+  f.keep = keep; if(newKind) f.kind = newKind; render();
+  const r = await fetch('/api/fonts/pick', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: f.id, keep, kind: newKind || null})});
+  if(!r.ok){ Object.assign(f, before); render(); flash('Not saved. Try again.'); }
+  else if(newKind) flash(`Moved to ${newKind.replace(/_/g,' ')}.`);
+}
+document.getElementById('list').addEventListener('click', e => {
+  const act = e.target.dataset.act, card = e.target.closest('.card'); if(!card || !act || act === 'move') return;
+  const i = +card.dataset.i, f = fonts[i];
+  if(act === 'tap' || act === 'keep') save(i, f.keep === true ? null : true);
+  else if(act === 'drop') save(i, f.keep === false ? null : false);
+});
+document.getElementById('list').addEventListener('change', e => {
+  if(e.target.dataset.act !== 'move' || !e.target.value) return;
+  const i = +e.target.closest('.card').dataset.i; save(i, fonts[i].keep, e.target.value);
+});
+document.getElementById('kinds').addEventListener('click', e => { const b = e.target.closest('[data-kind]'); if(b){ kind = b.dataset.kind; localSet('fonts-kind', kind); load(); } });
+document.getElementById('shows').addEventListener('click', e => { const b = e.target.closest('[data-show]'); if(b){ show = b.dataset.show; load(); } });
+document.getElementById('more').addEventListener('click', () => load(true));
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+# layouts/headline.yaml rev2 - 2026-11-11 05:25 PST (rev2: the picture larger, and it covers at most a quarter of the last row: rev1 hid ABLE and THIS)
+# layouts/headline.yaml rev1 - 2026-11-11 05:00 PST (Hov: "Yes, start pictures")
+# From Hov's streetwear reference 7 (refs/streetwear/il_794xN.8420873360_lcn4.jpg, "Old Money"): the statement in huge heavy condensed
+# capitals across the top, ONE picture laid over the lower part of the letters, a short line and a small block of text centered under it.
+# The picture is a PICSET picture Hov kept on BENCH /pictures that shares a mood with the statement (agents/pairing.py); the colorway is
+# the one whose accent is nearest the picture's own color. Back print; the front chest print is the statement alone.
+name: headline
+nightly: false                    # Hov 2026-11-11 on the 8 test designs: "no none of these are good"; made only with --layout headline
+from: "refs/streetwear ref 7"
+brief: "the statement in huge stacked condensed capitals, one picture laid over the lower part of the letters, a short line and small text under it"
+sells_as: "bold headline typography with a picture"
+words: pools
+pictures: art
+picture: paired                   # rev4r: a kept picture that shares a mood with the statement, never a rendered one
+color_from_picture: true          # rev4r: the colorway whose accent is nearest the picture's color
+keyword_formats: [svg, png]
+on_request: true
+cut: false
+trim: true
+max_rows: 3
+no_overwrite: true
+palettes: [street_mono, street_rust, street_mocha, street_chrome, faith_blue]
+height: "m.bottom + 220"
+steps:
+  - {kind: rows, id: r, text: lines, case: upper, face: street_block, fill: ink, align: center, max_w: 3200, mode: fill, max_size: 1250, max_ratio: 1.35, top: 260, gap: 0.04}
+  - {kind: art, id: pic, name: hero_icon, cx: cx, cy: "r.bottom - 0.25 * r.size + 1150", w: 2900, h: 2300}   # rev2: bigger; a picture as tall as its box rises a quarter of a row into the letters, a wide one less
+  - {kind: text, id: s, text: subline, case: upper, face: street_scrawl, fill: pop, size: 118, max_w: 3000, y: "pic.bottom + 230"}
+  - {kind: paragraph, id: m, text: micro, face: sans, fill: ink, width: 2300, size: 74, top: "s.y + 110", leading: 1.45}
+chest_height: "cr.bottom + 220"
+chest_steps:
+  - {kind: rows, id: cr, text: lines, case: upper, face: street_block, fill: ink, align: center, max_w: 2600, size: 1000, top: 220, gap: 0.12}

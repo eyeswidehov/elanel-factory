@@ -9,6 +9,8 @@ import foreman as F, listing_rules as R
 ok = []
 def check(n, c, d=""): ok.append(bool(c)); print(("PASS " if c else "FAIL ") + n + (f"   {d}" if d else ""))
 F.REPORTS = Path(tempfile.mkdtemp())
+import picset; picset.waiting_taps = lambda: 0   # rev: the real count of pictures on BENCH Spots must not reach this test
+picset.waiting_keeps = lambda: 0   # rev (2026-11-11): nor the real count of pictures on BENCH Pictures
 SENT = []; F.notify.send = lambda t, b, p=3, g="": SENT.append((t, b, p, g)) or True    # no test ever reaches the phone
 def cy(dry, steps): return types.SimpleNamespace(started=datetime.now(), steps=steps, render_window=None, forced_stops=0, dry=dry, log=lambda s: None)
 after = F.pending_counts()
@@ -19,7 +21,7 @@ check("failed and partial steps head Needs you", needs.index("STEP PARTIAL") < 6
 check("a step that worked is not listed there", "warden" not in needs)
 first = t; F._report(cy(True, [("warden", "dry", 0, "")]), after, after, types.SimpleNamespace(render_limit=5))
 check("a dry run leaves latest.md alone", (F.REPORTS / "latest.md").read_text() == first and list(F.REPORTS.glob("dry-*.md")))
-broke = dict(after, rules_held="ValueError: bad", concepts_pending=0, designs_pending=0, drafts_on_etsy=0, listings_waiting=0, typeset_fix=0, dark_held=0, listings_parked=0, briefs_unrendered=0)
+broke = dict(after, rules_held="ValueError: bad", concepts_pending=0, designs_pending=0, drafts_on_etsy=0, listings_waiting=0, typeset_fix=0, dark_held=0, vision_held=0, listings_parked=0, briefs_unrendered=0)
 F.backup_lines = lambda: []
 F._report(cy(False, []), broke, broke, types.SimpleNamespace(render_limit=5)); t = (F.REPORTS / "latest.md").read_text()
 check("a crashed rules check says so", "could not be checked" in t)

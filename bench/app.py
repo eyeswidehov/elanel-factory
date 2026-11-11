@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-bench/app.py — BENCH v2.13 (2026-11-10 00:15 PST: Approve refused on a purged design, 409, audit Medium 2; the Floor counts 07 by its last Etsy state, Low 2). v2.12 (2026-11-02 23:15 PST) — Floor: log tail is the newest log by time; 04-files and 07-published are counted. v2.9 (rev9, 2026-10-24 05:30 PDT) — concept reasons (steer SCOUT) separate from design reasons (steer FORGE/LENS); score scale served to the page
+bench/app.py — BENCH v2.17 (2026-11-11: /pictures, keep or drop each streetwear picture before a design may use it, agents/picset.py rev2; Hov: "Yes, start pictures"). v2.16 (2026-11-11: /fonts, sort Hov's loose fonts by kind and tap the ones to keep, agents/fontsort.py; Hov: "Yes, build it"). v2.15 (2026-11-10: /spots, tap the paper patches left on splatter art, agents/defringe.py; Hov: "building the BENCH taps"). v2.14 (2026-11-10: the Desk, /desk and /api/desk*, OFFICE's sorted inbox, drafts to Gmail Drafts on Hov's button; nothing is sent). v2.13 (2026-11-10 00:15 PST: Approve refused on a purged design, 409, audit Medium 2; the Floor counts 07 by its last Etsy state, Low 2). v2.12 (2026-11-02 23:15 PST) — Floor: log tail is the newest log by time; 04-files and 07-published are counted. v2.9 (rev9, 2026-10-24 05:30 PDT) — concept reasons (steer SCOUT) separate from design reasons (steer FORGE/LENS); score scale served to the page
 Elanel Agent Factory — the screen you work at.
 
 Serves the queue files as JSON and accepts your decisions. Agents never depend
@@ -76,6 +76,12 @@ SCALE = {   # calibrated on the 2026-10-24 run of 16 keywords; re-cut after a fe
 (OUT / "files").mkdir(parents=True, exist_ok=True)
 app.mount("/files/designs", StaticFiles(directory=OUT / "designs"), name="designs")
 app.mount("/files/files", StaticFiles(directory=OUT / "files"), name="studio_files")
+(OUT / "defringe" / "cache").mkdir(parents=True, exist_ok=True)
+app.mount("/files/defringe", StaticFiles(directory=OUT / "defringe" / "cache"), name="defringe")
+(OUT / "fonts" / "samples").mkdir(parents=True, exist_ok=True)
+app.mount("/files/fontsamples", StaticFiles(directory=OUT / "fonts" / "samples"), name="fontsamples")
+(OUT / "picset" / "previews").mkdir(parents=True, exist_ok=True)
+app.mount("/files/picpreviews", StaticFiles(directory=OUT / "picset" / "previews"), name="picpreviews")   # v2.17
 
 
 # ---------------------------------------------------------------- helpers
@@ -288,6 +294,198 @@ def floor():
 def report():
     p = OUT / "reports" / "latest.md"
     return {"text": p.read_text() if p.exists() else "", "mtime": datetime.fromtimestamp(p.stat().st_mtime).isoformat(timespec="minutes") if p.exists() else None}
+
+
+# ---------------------------------------------------------------- the Desk (v2.14, 2026-11-10: OFFICE step 1)
+_spot_jobs = {}     # art folder -> the running or finished `defringe.py prepare`
+
+
+@app.get("/spots")
+def spots_page():
+    return FileResponse(HERE / "spots.html", headers=NO_CACHE)
+
+
+@app.get("/api/spots")
+def spots_data():
+    """Every art folder on the list: its previews, numbered patches and Hov's taps. A folder with new or changed pictures is prepared in the background (CPU only)."""
+    import defringe
+    rows = []
+    for art in defringe.art_folders():
+        m = defringe.manifest(art); job = _spot_jobs.get(art); state = "ready" if defringe.is_fresh(art, m) else "preparing"
+        if state == "preparing":
+            if job is not None and job.poll() not in (None, 0): state = "failed"
+            elif job is None or job.poll() == 0:
+                log = OUT / "defringe" / "prepare.log"
+                with log.open("a") as fh:
+                    _spot_jobs[art] = subprocess.Popen([sys.executable, str(ROOT / "agents" / "defringe.py"), "prepare", "--art", art], cwd=ROOT, stdout=fh, stderr=subprocess.STDOUT)
+        rows.append({"art": art, "state": state, "pictures": (m or {}).get("pictures", []) if state == "ready" else [], "picks": defringe.read_picks(art) if state == "ready" else {}})
+    return JSONResponse({"folders": rows}, headers=NO_CACHE)
+
+
+class SpotPick(BaseModel):
+    art: str
+    stem: str
+    spots: list[int] = []
+    boxes: list[list[float]] = []
+    checked: bool = False
+
+
+@app.post("/api/spots/pick")
+def spots_pick(d: SpotPick):
+    import defringe
+    if d.art not in defringe.art_folders(): raise HTTPException(404, "art folder not on the list")
+    try:
+        return {"saved": defringe.save_pick(d.art, d.stem, d.spots, d.boxes, d.checked)}
+    except KeyError:
+        raise HTTPException(404, "picture not found")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+# ---------------------------------------------------------------- Pictures (v2.17, 2026-11-11: agents/picset.py rev2)
+@app.get("/pictures")
+def pictures_page():
+    return FileResponse(HERE / "pictures.html", headers=NO_CACHE)
+
+
+@app.get("/api/pictures")
+def pictures_data(set: str = "", show: str = "todo"):
+    """The approve sets with counts; with ?set=, that set's drawn pictures (preview on cream and charcoal, moods, Hov's keep)."""
+    import picset
+    picks = picset.read_picks(); sets = picset.approval_sets(); out = {"sets": [], "pictures": []}
+    for s in sets:
+        dr = picset.drawn(s); ks = [(picks.get(f"{s['art']}/{st}") or {}).get("keep") for st, _, _ in dr]
+        out["sets"].append({"name": s["name"], "drawn": len(dr), "kept": ks.count(True), "dropped": ks.count(False), "todo": ks.count(None),
+                            "subjects": len(s["subjects"]), "from": s.get("from", "")})
+    s = next((x for x in sets if x["name"] == set), None)
+    if set and not s: raise HTTPException(404, "no such picture set")
+    if s:
+        want = {"todo": lambda k: k is None, "kept": lambda k: k is True, "dropped": lambda k: k is False, "all": lambda k: True}.get(show)
+        if not want: raise HTTPException(400, "show is todo, kept, dropped or all")
+        for st, what, moods in picset.drawn(s):
+            k = f"{s['art']}/{st}"; keep = (picks.get(k) or {}).get("keep")
+            if not want(keep): continue
+            pv = OUT / "picset" / "previews" / s["art"] / f"{st}.jpg"
+            out["pictures"].append({"key": k, "what": what, "moods": moods, "keep": keep,
+                                    "img": f"/files/picpreviews/{s['art']}/{st}.jpg" if pv.exists() else None})
+    return JSONResponse(out, headers=NO_CACHE)
+
+
+class PicturePick(BaseModel):
+    key: str
+    keep: bool | None = None
+
+
+@app.post("/api/pictures/pick")
+def pictures_pick(d: PicturePick):
+    import picset
+    if ".." in d.key or not any(d.key.startswith(s["art"] + "/") for s in picset.approval_sets()):
+        raise HTTPException(404, "picture not found")
+    try:
+        return {"saved": picset.save_pick(d.key, d.keep)}
+    except KeyError:
+        raise HTTPException(404, "picture not found")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+# ---------------------------------------------------------------- Fonts (v2.16, 2026-11-11: agents/fontsort.py)
+@app.get("/fonts")
+def fonts_page():
+    return FileResponse(HERE / "fonts.html", headers=NO_CACHE)
+
+
+@app.get("/api/fonts")
+def fonts_data(kind: str = "", show: str = "todo", offset: int = 0, limit: int = 60):
+    """Kinds with counts; with ?kind=, that kind's fonts (its first kind, or its second when Hov has not moved it), newest-judged last."""
+    import fontsort
+    cat = fontsort.load_catalog(); fams = cat.get("families", {}); picks = fontsort.read_picks()
+    def kinds_of(f):
+        k = fontsort.kind_of(f, picks); t = f.get("tag") or {}
+        return [k] + ([t["second"]] if t.get("second") and not picks.get(f["id"], {}).get("kind") and k not in ("not_letters",) else [])
+    groups = {}
+    for f in fams.values():
+        for n, k in enumerate(kinds_of(f)): groups.setdefault(k, []).append((n, f))
+    labels = {**fontsort.KINDS, "unsorted": "not sorted by the model yet", "not_letters": "the model says these are not letters"}
+    counts = [{"kind": k, "label": labels.get(k, k), "total": len(v), "kept": sum(1 for _, f in v if picks.get(f["id"], {}).get("keep") is True),
+               "judged": sum(1 for _, f in v if picks.get(f["id"], {}).get("keep") is not None)} for k, v in groups.items()]
+    order = list(labels)
+    counts.sort(key=lambda c: order.index(c["kind"]) if c["kind"] in order else 99)
+    out = {"kinds": counts, "kind_names": list(fontsort.KINDS), "tagged": sum("tag" in f for f in fams.values()), "families": len(fams), "fonts": [], "more": False}
+    if kind:
+        if kind not in groups and kind not in labels: raise HTTPException(404, "unknown kind")
+        keep = lambda f: picks.get(f["id"], {}).get("keep")
+        want = {"todo": lambda f: keep(f) is None, "kept": lambda f: keep(f) is True, "dropped": lambda f: keep(f) is False, "all": lambda f: True}.get(show)
+        if want is None: raise HTTPException(400, "show is todo, kept, dropped or all")
+        rows = sorted((r for r in groups.get(kind, []) if want(r[1])), key=lambda r: (r[0], "tag" not in r[1], r[1]["family"].lower()))   # first kind, then fonts the model has seen, then by name
+        page = rows[max(offset, 0):max(offset, 0) + max(1, min(limit, 200))]
+        out["fonts"] = [{"id": f["id"], "family": f["family"], "styles": len(f.get("members", [])), "look": (f.get("tag") or {}).get("look", ""),
+                         "demo": bool((f.get("tag") or {}).get("demo")), "also": n == 1, "keep": picks.get(f["id"], {}).get("keep"),
+                         "kind": fontsort.kind_of(f, picks), "sample": f"/files/fontsamples/{f['id']}.png"} for n, f in page]
+        out["more"] = offset + len(page) < len(rows); out["count"] = len(rows)
+    return JSONResponse(out, headers=NO_CACHE)
+
+
+class FontPick(BaseModel):
+    id: str
+    keep: bool | None = None
+    kind: str | None = None
+
+
+@app.post("/api/fonts/pick")
+def fonts_pick(d: FontPick):
+    import fontsort
+    try:
+        return {"saved": fontsort.save_pick(d.id, d.keep, d.kind)}
+    except KeyError:
+        raise HTTPException(404, "font not found")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/desk")
+def desk_page():
+    return FileResponse(HERE / "desk.html", headers=NO_CACHE)
+
+
+@app.get("/api/desk")
+def desk_data():
+    """OFFICE's sorted inbox (newest first) and the desk notes Hov sees. Bodies are cut to 4,000 characters for the page."""
+    import desk
+    inbox = read_json(QUEUE / "11-office-inbox.json", {"emails": []}).get("emails", [])
+    rows = [{k: e.get(k) for k in ("id", "from", "subject", "date", "snippet", "status", "triage", "draft", "gmail_draft")} | {"body": (e.get("body") or "")[:4000]}
+            for e in sorted(inbox, key=lambda e: e.get("fetched_at", ""), reverse=True)]
+    return {"emails": rows, "notes": desk.for_agent("hov", unread=False)[-60:]}
+
+
+class DeskStatus(BaseModel):
+    status: str
+
+
+@app.post("/api/desk/{mid}/status")
+def desk_status(mid: str, d: DeskStatus):
+    if d.status not in ("done", "skipped", "triaged"):
+        raise HTTPException(400, "status must be done, skipped or triaged")
+    import office
+    if not any(e["id"] == mid for e in office.load()["emails"]):
+        raise HTTPException(404, "no such email")
+    office.patch(mid, status=d.status, decided_at=datetime.now().isoformat(timespec="seconds"), decided_by="hov")
+    return {"ok": True}
+
+
+class DeskDraft(BaseModel):
+    text: str
+
+
+@app.post("/api/desk/{mid}/gmail")
+def desk_to_gmail(mid: str, d: DeskDraft):
+    """Hov's button: put the (edited) reply into Gmail Drafts. Nothing is sent; Hov sends from Gmail."""
+    import office
+    try:
+        did = office.to_gmail(mid, d.text)
+    except SystemExit as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True, "gmail_draft": did}
 
 
 @app.get("/api/health")

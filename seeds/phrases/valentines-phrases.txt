@@ -1,0 +1,15 @@
+# seeds/phrases/valentines-phrases.txt — FORGE text bank — niche "valentines" — rev2 — 2026-11-10 02:14 PST
+# One phrase per line, exactly as printed. 48 chars max. No commas or periods.
+# Everything above the "# --- mined" line is Hov's and is never changed by a tool. MUSE's approved lines go below it.
+
+# --- mined (MUSE, approved by Hov)
+Wild Free Hearts
+Sip With Sisterhood
+Pals Over Pastries
+No Boys Just Brunch
+Squad Over Soulmate
+Platonic Love Story
+Not Your Valentine
+Saddle Up My Ride
+Saddle Up Love
+Lasso My Heart

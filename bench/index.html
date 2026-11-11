@@ -109,6 +109,10 @@
   <a href="/" id="nav-approve">Approve</a>
   <a href="/designs" id="nav-designs">Designs</a>
   <a href="/floor" id="nav-floor">Floor</a>
+  <a href="/desk" id="nav-desk">Desk</a>
+  <a href="/spots" id="nav-spots">Spots</a>
+  <a href="/fonts" id="nav-fonts">Fonts</a>
+  <a href="/pictures" id="nav-pictures">Pictures</a>
   <a href="#" style="opacity:.4;pointer-events:none">Numbers</a>
   <span class="spacer"></span>
   <span class="meta" id="meta"></span>
@@ -279,6 +283,7 @@ function designCard(g, v, i){
       ${lensLine(v)}
       ${reasonsLine(v)}
       ${v.files ? `<div class="files">files ready: ${v.files.svg ? `<a href="/files/${esc(v.files.svg)}" download>svg</a> · ` : ''}<a href="/files/${esc(v.files.print_png)}" download>png ${v.files.print_px}px</a>${v.files.colors ? ` · ${v.files.colors.length} colors` : ''}${v.files.png_only ? `<div style="color:var(--quiet);margin-top:2px">${esc(v.files.svg_note)}</div>` : ''}${v.files.dark_check && !v.files.dark_check.ok ? (v.files.dark_check.ok_by ? `<div style="color:var(--quiet);margin-top:2px">dark-background check: released by ${esc(v.files.dark_check.ok_by)}</div>` : `<div style="color:var(--red);margin-top:2px">HELD from Etsy: ${esc(v.files.dark_check.why)}${v.files.dark_check.preview ? ` · <a style="color:var(--red)" href="/files/${esc(v.files.dark_check.preview)}" target="_blank">see it on dark</a>` : ''}</div>`) : ''}</div>` : (v.status==='approved' ? `<div class="files" style="color:var(--quiet)">approved · run studio.py files</div>` : '')}
+      ${visionLine(v)}
       ${failed || v.status==='superseded' ? '' : `<div class="btns">
         ${v.purged_at ? `<span style="color:var(--quiet)">render purged: only a thumbnail is left</span>` : `<button class="${v.status==='approved'?'on':''}" onclick="ddecide(${i},'approved')">Approve</button>`}
         ${v.made_by==='typeset' ? '' : `<button class="fixb ${v.status==='fix'?'on':''}" onclick="ddecide(${i},'fix')">Fix</button>`}
@@ -364,6 +369,15 @@ async function ddecide(i, status){
   const inp = main.querySelector('.dcard.sel .panel input'); if(inp && status!=='approved') inp.blur();
 }
 
+function visionLine(v){                 // the vision check's last read (agents/vision.py); same rule as visionhold.held
+  const r = v.vision; if(!r || r.status==='OK') return '';
+  const what = [r.missing&&r.missing.length?'missing '+r.missing.join(' '):'', r.repeated&&r.repeated.length?'repeated '+r.repeated.join(' | '):'',
+                r.extra&&r.extra.length?'extra '+r.extra.join(' '):'', r.spelling&&r.spelling.length?'spelling '+r.spelling.join(', '):'', r.flags&&r.flags.length?r.flags[0]:''].filter(Boolean).join('; ');
+  if(r.status==='FAIL') return v.vision_ok && v.vision_ok.read_at===r.at
+    ? `<div class="files" style="color:var(--quiet)">vision check: released by ${esc(v.vision_ok.by)} (${esc(what)})</div>`
+    : `<div class="files" style="color:var(--red)">HELD from Etsy: vision check: ${esc(what)}</div>`;
+  return `<div class="files" style="color:var(--quiet)">vision check, worth a look: ${esc(what)}</div>`;
+}
 function lensLine(v){
   const L = v.lens; if(!L) return '';
   if(L.score == null) return `<div class="lens">LENS: error ${esc(L.error||'')}</div>`;

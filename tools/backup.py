@@ -150,8 +150,8 @@ def cmd_run(a):
               f"{res['files_total']} files / {gb(res['bytes_total'])} seen, {res['files_new']} new, {res['files_changed']} changed, {gb(res['bytes_added'])} added"
               + (f"; missing: {res['missing_paths']}" if res["missing_paths"] else "") + (f"; errors: {res['errors']}" if res["errors"] else ""))
     if a.auto and not a.dry_run and not failed:                   # rev2 (audit Low 4): restic check (read-only) every check_every_days
-        last = (st.get("check") or {}).get("when")
-        if not last or (datetime.now() - datetime.fromisoformat(last)).days >= c.get("check_every_days", 7):
+        last = (st.get("check") or {}).get("when"); last_ok = (st.get("check") or {}).get("ok")   # rev3: a failed check is retried next run
+        if not last or not last_ok or (datetime.now() - datetime.fromisoformat(last)).days >= c.get("check_every_days", 7):
             t0 = time.time(); r = subprocess.run(["restic", "check"], capture_output=True, text=True, env=env(c))
             st["check"] = {"when": datetime.now().isoformat(timespec="seconds"), "ok": r.returncode == 0, "seconds": round(time.time() - t0, 1),
                            "tail": (r.stdout + r.stderr).strip()[-300:]}
@@ -185,7 +185,10 @@ def cmd_check(a):
     ok, why = ready(c)
     if not ok:
         sys.exit(f"{why}")
-    sys.exit(subprocess.run(["restic", "check"], env=env(c)).returncode)
+    t0 = time.time(); rc = subprocess.run(["restic", "check"], env=env(c)).returncode   # rev3: a hand check is recorded too
+    st = load_status(); st["check"] = {"when": datetime.now().isoformat(timespec="seconds"), "ok": rc == 0, "seconds": round(time.time() - t0, 1),
+                                       "tail": "run by hand: " + ("no errors" if rc == 0 else f"exit {rc}")}
+    save_status(st); sys.exit(rc)
 
 
 def cmd_images(a):

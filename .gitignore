@@ -23,3 +23,8 @@ refs/
 catalog/blanks/psd/
 catalog/blanks/bases/
 _ref/
+# research agents: fetched pages (rebuildable)
+research/cache/
+
+# lock files beside config data (update_json)
+config/*.lock

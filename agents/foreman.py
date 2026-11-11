@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """
-foreman-rev26-2026-11-09.py
+foreman-rev29-2026-11-10.py
+rev30 2026-11-11 PST — Needs you counts the streetwear pictures waiting for a keep or drop on BENCH /pictures (agents/picset.py rev2).
+rev29 2026-11-10 PST — config nightly.picture_sets: PICSET draws the next pictures in the image window, prepares BENCH Spots and builds bundle cards (agents/picset.py; Hov: western nights are pictures).
+rev28 2026-11-10 PST — the vision hold (Hov: "Yes, build the hold"): the nightly read also takes approved designs it has not read in their current file;
+  designs held from Etsy by a FAIL are counted and listed under Needs you.
+rev27 2026-11-10 PST — `vision check --all --status pending_lens --new --apply` before SCRIBE in the text window (agents/vision.py: the text model reads
+  each new design back; FAIL/CHECK recorded on the card for BENCH). config nightly.vision (default on). Nothing is held from Etsy by it.
 rev26 2026-11-09 23:40 PST — pipeline audit, the rest: Etsy refusing the token at selfcheck skips only the Etsy steps (one FAILED "etsy steps" line under Needs you; Medium 9); the Sunday `herald stats` obeys config etsy_reads.own_shop_stats (Medium 11); the typeset niche is chosen once per cycle, so the bundle step works on the niche just briefed (Low 1).
 rev25 2026-11-09 PST — config nightly.typeset_niches_off: niches the nightly typeset step skips.
 Elanel Agent Factory — FOREMAN (the supervisor)
@@ -105,6 +111,7 @@ import httpx
 import yaml                           # rev16: config/factory.yaml etsy.editor_url
 
 import darkcheck                      # agents/darkcheck.py (rev10)
+import visionhold                     # agents/visionhold.py (rev28)
 import notify                         # agents/notify.py (rev23)
 import listing_rules                  # agents/listing_rules.py (rev12)
 from forge import not_listable
@@ -369,6 +376,7 @@ def pending_counts():
         "typeset_fix": sum(1 for v in variants if v.get("status") == "fix" and v.get("made_by") == "typeset"),   # rev7
         "designs_approved_no_files": sum(1 for v in variants if v.get("status") == "approved" and not v.get("files")),
         "dark_held": sum(1 for v in variants if v.get("status") == "approved" and darkcheck.held(v.get("files"))),   # rev10
+        "vision_held": sum(1 for v in variants if v.get("status") == "approved" and visionhold.held(v)),            # rev28
         "rules_held": listing_rules.held_count(),                                                                  # rev12
         "listings_ready": sum(1 for l in listings if l.get("status") == "ready" and l.get("variant_id")),
         "listings_waiting": sum(1 for l in listings if l.get("status") == "ready" and l.get("variant_id") and l.get("files") and l["variant_id"] not in {p.get("variant_id") for p in published if p.get("complete") and p.get("listing_id")}
@@ -567,7 +575,11 @@ def cmd_run(args):
         # ---- image window
         mid = pending_counts()
         art = typeset_missing() if args.typeset and not cy.dry else 0           # rev7
-        want_render = ((mid["briefs_unrendered"] + mid["designs_fix"] if nightly("picture_line") else 0) + art) > 0   # rev21
+        pics = 0
+        if nightly("picture_sets"):                                              # rev29
+            import picset
+            pics = picset.missing()
+        want_render = ((mid["briefs_unrendered"] + mid["designs_fix"] if nightly("picture_line") else 0) + art + pics) > 0   # rev21; rev29
         if args.no_render:
             log("\n  render skipped (--no-render)")
         elif not want_render:
@@ -576,6 +588,7 @@ def cmd_run(args):
             cy.render_window = datetime.now()                                                               # rev6
             if nightly("picture_line"): cy.agent("forge", "render", "--limit", str(args.render_limit), needs="comfy", summary_tail=2)   # rev3: cap per cycle; rev21
             if art: cy.agent("typeset", "icons", needs="comfy")                                             # rev7
+            if pics: cy.agent("picset", "render", needs="comfy")                                            # rev29
             cy.close_image_window()
         else:
             cy.steps.append(("image window", "FAILED", 0, cy.window_fail or "ComfyUI never came up")); cy.text_window()
@@ -588,12 +601,16 @@ def cmd_run(args):
         if args.typeset and tniche:                                              # rev7: CPU only; `queue` hands the designs to BENCH
             cy.agent("typeset", "build"); cy.agent("typeset", "cut"); cy.agent("typeset", "queue")
             cy.agent("typeset", "bundle", "--niche", tniche)                      # rev9; rev26: the brief's niche, not the rotation's next one (audit Low 1)
+        if nightly("picture_sets"):                                              # rev29: CPU only; a bundle is a BENCH card
+            cy.agent("picset", "prepare"); cy.agent("picset", "build")
         cy.agent("mockup", "card")                                            # rev14: preview cards for approved designs without one (CPU)
         cy.agent("mockdeck", "deck")                                          # rev18: mock-up sets for approved designs without one (CPU; replaces `mockup pair`, rev15)
         cy.agent("printdeck", "deck")                                         # rev19: tumbler, mug, tote, frame and sticker photos for sets and bundles without one (CPU)
         if not cy.text_window():                                   # rev4: llama back up (no-op if it never went down)
             cy.steps.append(("scribe", "skipped", 0, "llama-server not reachable after the image window"))
         else:
+            if nightly("vision", True):                                          # rev27: read new designs back (agents/vision.py), recorded on the card
+                cy.agent("vision", "check", "--all", "--status", "pending_lens,approved", "--new", "--apply", needs="llama")
             cy.agent("scribe", needs="llama")
         if args.no_publish:
             log("\n  publish skipped (--no-publish)")
@@ -647,7 +664,7 @@ def phone_alert(steps, after, interrupted, minutes, backup_bad):
     else: L.append(f"Finished in {minutes} min.")
     if bad: L.append("Problems: " + ", ".join(bad))
     if backup_bad: L.append("Backup needs a look.")
-    for k, label in (("designs_pending", "designs to judge"), ("drafts_on_etsy", "drafts to publish"), ("dark_held", "held by the dark check")):
+    for k, label in (("designs_pending", "designs to judge"), ("drafts_on_etsy", "drafts to publish"), ("dark_held", "held by the dark check"), ("vision_held", "held by the vision check")):
         if after.get(k): L.append(f"{after[k]} {label}")
     if isinstance(after.get("rules_held"), str): L.append("Listing rules could not be checked")
     elif after.get("rules_held"): L.append(f"{after['rules_held']} held by the listing rules")
@@ -700,10 +717,21 @@ def _report(self, before, after, args, interrupted=None):
         L.append(f"- {after['briefs_unrendered']} styled brief(s) still waiting to render (cap {getattr(args, 'render_limit', RENDER_LIMIT)} concepts per night)")
     if self.forced_stops:                                                        # rev8
         L.append(f"- **llama-server hung when stopped and was force-stopped ({self.forced_stops}x).** The cycle went on. If this shows up often, look at llama-server")
+    if nightly("picture_sets"):                                                  # rev29
+        try:
+            import picset
+            n = picset.waiting_taps()
+            if n: L.append(f"- {n} picture(s) waiting on BENCH Spots: tap the paper patches and mark them Done, or they stay out of bundles")
+            k = picset.waiting_keeps()                                           # rev30 (2026-11-11): streetwear pictures need a keep before use
+            if k: L.append(f"- {k} streetwear picture(s) waiting on BENCH Pictures: keep or drop each; only kept ones go on designs or in bundles")
+        except Exception as e:
+            L.append(f"- could not count the pictures waiting on BENCH Spots: {e}")
     if after.get("typeset_fix"):                                                 # rev7
         L.append(f"- {after['typeset_fix']} typeset design(s) marked Fix: typeset can't act on Fix yet. Reject it, or approve it as it is")
     if after.get("dark_held"):                                                   # rev10
         L.append(f"- **{after['dark_held']} approved design(s) held from Etsy by the dark-background check** (white would show on a dark shirt). BENCH marks them in red; `python3 agents/studio.py dark-check` lists them. Look at each on dark, then `studio.py dark-ok <variant_id>` or remake the file")
+    if after.get("vision_held"):                                                 # rev28
+        L.append(f"- **{after['vision_held']} approved design(s) held from Etsy by the vision check** (a word missing or printed twice). BENCH marks them in red. Look at each, then `python3 agents/vision.py ok <variant_id>` or reject the design")
     if after["listings_parked"]:
         L.append(f"- {after['listings_parked']} listings parked (needs_copy): SCRIBE could not write honest copy; see out/scribe log")
     if isinstance(after.get("rules_held"), str):                                 # rev22: the check itself failed

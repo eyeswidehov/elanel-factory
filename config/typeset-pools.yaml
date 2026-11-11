@@ -1,0 +1,63 @@
+# typeset-pools-rev1-2026-11-11.yaml, 2026-11-11 04:40 PST. Read by agents/typeset.py (rev4p) for the pools niches (streetwear).
+# Hov 2026-11-11: "Words and color first": the phrase file feeds the designs again, and the colorways are no longer five fixed ones.
+# Edit freely: every change takes effect at the next brief. Remove a block to switch that part off.
+streetwear:
+  # WORDS. Every line of seeds/phrases/streetwear-phrases.txt (above and below "# --- mined") becomes a statement in this lane,
+  # split into rows by code (short rows, a lone "the/a/to/of/and" avoided, a period on the last row like the word file's own).
+  # A line already in seeds/typeset/streetwear.txt (any split, any punctuation) is skipped, and so is one too long to set.
+  phrases:
+    lane: street
+    max_rows: 4
+    max_row_chars: 12
+
+  # COLOR (2026-11-11, Hov: "i want everything to be open"): ONE pool for these layouts: the layouts' `palettes:` lists (the 5 picked
+  # 2026-11-07) and every generated colorway, all with the same chance, dealt in a shuffled cycle. Generated colorways: each one is
+  # a dark ink + an accent for light shirts, and a tinted cream + a lighter accent for dark shirts, and it is kept only if it clears
+  # the contrast bar below (WCAG contrast ratio, the measure MOCKDECK uses). The bar is set from Hov's four street picks:
+  # their weakest numbers were light ink 11.7, light accent 3.13, ink against accent 3.18, dark ink 12.5, dark accent 6.15.
+  colorways:
+    layouts: [statement, overlap, tallbubble]
+    light_shirt: "#F2EDE3"
+    dark_shirt: "#151515"
+    bar: {light_ink: 7.0, light_accent: 3.0, ink_vs_accent: 3.0, dark_ink: 9.0, dark_accent: 5.5, dark_ink_vs_accent: 1.5}
+    inks:                          # the big letters on light shirts (drafted by Claude for Hov to edit)
+      washed black: "#2E2B28"
+      charcoal: "#2B2D31"
+      espresso: "#3B2A20"
+      navy: "#1D2A4D"
+      forest: "#1F3D2E"
+      olive: "#3D3F22"
+      oxblood: "#4A1A1E"
+      burgundy: "#5A1E2E"
+      slate: "#2F3B45"
+      plum: "#3A2240"
+    accents:                       # the scrawl, the script and the small text
+      burnt orange: "#C2622D"
+      rust: "#A9472A"
+      mustard: "#B8892A"
+      safety orange: "#D9531E"
+      cherry: "#C8232B"
+      cobalt: "#2F5FC8"
+      teal: "#1F8A8A"
+      sage: "#6F8559"
+      dusty rose: "#B86A76"
+      lilac: "#8467B0"
+      acid lime: "#7F9A12"
+      sky: "#3F7FC4"
+      steel: "#666B72"
+      caramel: "#B07A4F"
+      gold: "#A8822F"
+      hot pink: "#D63A7A"
+
+# THE LOOK IS SEPARATE FROM THE NICHE (2026-11-11, Hov: "my style is streetwear, so even if the niche is valentines day, i still kind of
+# want a streetwear look to it. and that does not need to be taken as the end all be all either"; "why are we not using all of the layouts").
+# agents/streetlook.py reads this. Shares are parts of each brief; 0 turns that bridge off.
+look:
+  streetwear_share: 0.67        # a theme niche (christmas, western, valentines...): this share of a batch is set in the streetwear layouts
+  niche_share:                  # a niche's own number beats streetwear_share. Hov 2026-11-11: "why are we still mixing western with streetwear?"
+    western: 0                  # western keeps its own look; `brief --layout <name>` by hand still works
+  other_layouts_share: 0.34     # streetwear: this share of a batch is set in the layouts written for the theme niches (echo, varsity, bubble...)
+  skip_layouts: [neon]          # layouts streetwear words never borrow (neon stays 1980s, Hov 2026-11-09: no 80s looks on other niches' words)
+  icons:                        # small icons for those borrowed layouts, by lane (Claude's draft, edit freely). 2026-11-11: the first samples put a skull over "Grace Upon Grace"
+    default: [lightning bolt, flame, four point star, barbed wire, pair of dice, crown, rose, chain link, eye, globe, smiley face, skull]
+    faith: [cross, dove, crown, flame, four point star, praying hands, sun with rays, heart, olive branch, anchor, open book, mountain]

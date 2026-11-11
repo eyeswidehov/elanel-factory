@@ -1,0 +1,135 @@
+# picture-sets-rev2-2026-11-11.yaml (rev2: two streetwear sets with moods, per-set colors, approve; Hov "Yes, start pictures"). Was picture-sets-rev1-2026-11-10.yaml (Hov: nightly western should be pictures, not letters; "Yes, build it"). Read by agents/picset.py when config nightly.picture_sets is on.
+# Each night up to per_set_per_night new subjects per set are drawn, then a bundle is built once min_new_for_bundle unbundled pictures are ready.
+# Subjects were drafted by Claude for Hov to edit: add, remove or reorder lines freely; a subject already drawn is skipped. One object per line; scenes and anything with words fail.
+# defringe true: the picture goes on BENCH /spots and enters a bundle only after Hov marks it Done there.
+per_set_per_night: 6
+min_new_for_bundle: 8
+colors: black, bone white, blood red and a little dusty turquoise
+tail: " Colors: {colors}. One subject only, centered, filling about two thirds of the frame, isolated on a pure white background. No white outline or sticker border around the subject. No text, no letters, no words, no banner, no scroll, no frame, no border, no ground, no scenery, no other objects."
+sets:
+  - name: outlaw western tattoo
+    niche: western
+    keyword: western png
+    art: edgy_tattoo/outlaw
+    defringe: false
+    wording: "an old-school American traditional tattoo flash illustration of {what}: thick bold black outlines, flat color fills, simple black shading, crisp and graphic"
+    subjects:
+      - a coyote skull with red flowers
+      - a bowie knife through a red heart
+      - a rattlesnake coiled around an hourglass
+      - a pair of dice with a horseshoe
+      - a whiskey bottle with a snake around it
+      - two crossed pickaxes with a skull
+      - a black cat on a cowboy boot
+      - a cowboy spur with flames
+      - a sheriff star with a dagger through it
+      - a bull skull with a dagger between its horns
+      - a red rose growing out of a revolver barrel
+      - a longhorn skull with a snake through its eye
+      - an old lantern with a moth
+      - a raven holding a sheriff star
+      - a skull wearing a bandana
+      - a horseshoe with a red rose
+      - a skeleton hand holding a red rose
+      - a cowboy hat with a bullet hole and a feather
+      - a wolf skull with crossed arrows
+      - a burning saddle
+      - a coiled whip with a skull
+      - a scorpion on a horseshoe
+  - name: outlaw western grunge
+    niche: western
+    keyword: western png
+    art: edgy_grunge/outlaw
+    defringe: true
+    # skip = drawn but kept out of every bundle. Coyote skull (2026-11-11, Hov): came out a live wolf with no lower jaw, "not ok"; not redrawn (Hov: "no need to rebuild").
+    skip: [the-skeleton-of-a-bucking-horse-horse-bones-only-no-rider, a-coyote-skull-with-bullet-holes]
+    wording: "a punk grunge screenprint illustration of {what}: rough distressed texture, ink splatter and scratches, bold black shapes, raw and intentionally dirty"
+    subjects:
+      - a coyote skull with bullet holes
+      - a rusty horseshoe with a dagger through it
+      - a wolf skull wearing a cowboy hat
+      - a rattlesnake coiled around a revolver
+      - a broken whiskey bottle
+      - a rearing black horse
+      - a skull with a sheriff star on its forehead
+      - a bull skull on fire
+      - a cowboy boot with a spur
+      - two crossed shotguns
+      - a scorpion with a dagger
+      - a vulture with spread wings
+      - a skeleton hand holding a whiskey bottle
+      - a skull wearing a bandana
+      - a rusty cowboy spur
+      - a skull wrapped in a bullet belt
+      - an old lantern on fire
+      - a black rose with thorns
+      - a broken horseshoe
+      - a saddle full of bullet holes
+      - a blank tombstone with a cowboy hat on it
+      - a skull with a snake through its eye
+
+  # ---- STREETWEAR (rev2, 2026-11-11, Hov: "Yes, start pictures"): pictures for the headline layout (picture + statement) and, once 8 are
+  # kept, clip art bundles under `urban streetwear elements png`. approve: true = a picture is used only after Hov keeps it on BENCH /pictures. peel: true = the
+  # white sticker rim is cut off (typeset peel_rim).
+  # Each subject carries moods; a design pairs a statement with a picture that shares a mood (agents/pairing.py, config/statement-moods.yaml).
+  # Moods: faith hustle money rebel dark love chill city humor tech freedom time power pain nostalgia. Drafted by Claude for Hov to edit.
+  - name: streetwear airbrush
+    niche: streetwear
+    keyword: urban streetwear elements png
+    art: street_airbrush/street
+    approve: true
+    peel: true                     # typeset peel_rim: the white sticker rim the model draws anyway
+    from: "refs/streetwear ref 7 (Old Money)"
+    colors: rich saturated red, gold, deep black, cream and a little teal
+    wording: "a hyper-realistic airbrush illustration of {what}, like a vintage streetwear tee graphic: glossy, vivid and crisp, strong highlights and deep shadows, a clean dark outline around the whole subject"
+    subjects:
+      - {what: lips biting a stack of dollar bills, moods: [money, hustle]}
+      - {what: a red rose with sharp thorns, moods: [love, dark, pain]}
+      - {what: a pair of dice showing snake eyes, moods: [money, rebel]}
+      - {what: a gold crown with red jewels, moods: [power, hustle]}
+      - {what: a broken red heart held together with stitches, moods: [love, pain]}
+      - {what: a hand grenade with a flower growing out of it, moods: [rebel, love]}
+      - {what: a black panther head roaring, moods: [power, rebel]}
+      - {what: an hourglass with gold sand, moods: [time, hustle]}
+      - {what: a vintage flip phone, moods: [tech, nostalgia]}
+      - {what: a cassette tape with its tape tangled, moods: [nostalgia, chill]}
+      - {what: a crying eye with a single gold tear, moods: [pain]}
+      - {what: a snake coiled around a red apple, moods: [dark, rebel]}
+      - {what: a pair of white angel wings, moods: [faith, freedom]}
+      - {what: a heart-shaped padlock with a key, moods: [love]}
+      - {what: a sneaker with wings, moods: [hustle, freedom]}
+      - {what: a red boxing glove, moods: [hustle, power]}
+      - {what: an alarm clock on fire, moods: [time, hustle]}
+      - {what: a smiley face melting, moods: [humor, chill]}
+      - {what: a brain struck by a lightning bolt, moods: [tech, humor]}
+      - {what: a gold chain with a cross pendant, moods: [faith, money]}
+      - {what: a burning match, moods: [rebel, time]}
+      - {what: a lit candle dripping wax, moods: [faith, time]}
+  - name: streetwear statue
+    niche: streetwear
+    keyword: urban streetwear elements png
+    art: street_statue/street
+    approve: true
+    peel: true                     # typeset peel_rim: the white sticker rim the model draws anyway
+    from: "refs/streetwear refs 2, 3, 12 (statues, angels)"
+    colors: black, warm bone white and one bright violet accent
+    wording: "a classical marble statue, {what}, drawn as a gritty black ink engraving with halftone dot shading and rough print texture, a bold black outline around the whole figure, high contrast"
+    subjects:
+      - {what: the head of a Greek god, moods: [power, faith]}
+      - {what: a weeping angel, moods: [faith, pain]}
+      - {what: an angel with spread wings, moods: [faith, freedom]}
+      - {what: a cherub holding a bow, moods: [love]}
+      - {what: a Roman warrior's head in a crested helmet, moods: [power, hustle]}
+      - {what: a pair of praying hands, moods: [faith]}
+      - {what: Medusa's head with snakes for hair, moods: [dark, rebel]}
+      - {what: a face cracked down the middle, moods: [pain, dark]}
+      - {what: a hand reaching up to the sky, moods: [faith, hustle]}
+      - {what: a lion head, moods: [power]}
+      - {what: Atlas holding up the globe, moods: [hustle, power]}
+      - {what: a winged horse, moods: [freedom]}
+      - {what: a Greek head wearing sunglasses, moods: [humor, chill]}
+      - {what: a Greek head wearing headphones, moods: [chill, tech]}
+      - {what: a woman holding a single rose, moods: [love]}
+      - {what: a head with a blindfold, moods: [rebel, pain]}
+      - {what: an angel covering its face with its hands, moods: [pain, faith]}
+      - {what: a broken arm still holding a sword, moods: [rebel, hustle]}

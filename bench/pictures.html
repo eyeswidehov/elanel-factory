@@ -1,0 +1,86 @@
+<!doctype html>
+<!-- bench/pictures.html rev1 — 2026-11-11 PST — Pictures: Hov keeps or drops each streetwear picture before any design or bundle may use it
+     (agents/picset.py rev2, sets with `approve: true` in config/picture-sets.yaml; Hov: "Yes, start pictures"). Each picture is shown cut out the
+     way typeset uses it, on a light shirt color and a dark one. Every tap saves to config/picture-picks.json. -->
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BENCH Pictures</title>
+<style>
+  :root{--bg:#0f0b16;--panel:#19122a;--line:#2b2140;--ink:#efeaf7;--quiet:#a79cc0;--purple:#6b3fd9;--peridot:#9ccf2a;--red:#e05a5a}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  header{display:flex;align-items:center;gap:18px;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5;flex-wrap:wrap}
+  header a{color:var(--quiet);text-decoration:none;padding:6px 10px;border-radius:8px} header a.on{color:var(--ink);background:var(--panel)}
+  main{padding:16px;max-width:1500px;margin:0 auto} .quiet{color:var(--quiet);font-size:13px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0} .chip{font:inherit;font-size:13px;background:none;border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;color:var(--quiet)}
+  .chip.on{color:var(--ink);border-color:var(--purple)} .chip small{opacity:.75}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:12px;margin-top:12px}
+  .card{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:8px} .card.keep{border-color:var(--peridot)} .card.drop{opacity:.45}
+  .card img{width:100%;height:auto;display:block;border-radius:6px;cursor:pointer;aspect-ratio:1240/640;background:#222}
+  .noimg{aspect-ratio:1240/640;display:flex;align-items:center;justify-content:center;border-radius:6px;background:#222;color:var(--quiet);font-size:13px;padding:10px;text-align:center}
+  .meta{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0 6px;font-size:13px} .what{font-weight:600;flex:1 1 100%;overflow-wrap:anywhere}
+  .tag{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--quiet)}
+  .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  button.act{font:inherit;font-size:13px;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 14px;cursor:pointer;min-height:36px}
+  button.keep.on{background:var(--peridot);border-color:var(--peridot);color:#17210a} button.drop.on{background:var(--red);border-color:var(--red);color:#fff}
+  #msg{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:var(--red);color:#fff;padding:8px 14px;border-radius:8px;display:none}
+  :focus-visible{outline:2px solid #fff;outline-offset:1px}
+</style>
+</head>
+<body>
+<header><b>BENCH</b><a href="/">Approve</a><a href="/designs">Designs</a><a href="/floor">Floor</a><a href="/desk">Desk</a><a href="/spots">Spots</a><a href="/fonts">Fonts</a><a href="/pictures" class="on">Pictures</a></header>
+<main>
+  <p class="quiet">Keep the pictures you want on designs; drop the ones you don't. Each is shown cut out the way it will print, on a light shirt and a dark one. Only kept pictures are paired with statements or go in a bundle. The moods decide which statements a picture can go with.</p>
+  <div class="chips" id="sets"></div>
+  <div class="chips" id="shows"></div>
+  <div class="grid" id="list"><p class="quiet">Loading…</p></div>
+</main>
+<div id="msg" role="status"></div>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SHOWS = {todo: 'To judge', kept: 'Kept', dropped: 'Dropped', all: 'All'};
+let set = localGet('pictures-set') || '', show = 'todo', pics = [];
+function localGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+function localSet(k, v){ try { localStorage.setItem(k, v); } catch(e){} }
+function flash(t){ const m = document.getElementById('msg'); m.textContent = t; m.style.display = 'block'; setTimeout(() => m.style.display = 'none', 3000); }
+
+async function load(){
+  const r = await fetch('/api/pictures' + (set ? `?set=${encodeURIComponent(set)}&show=${show}` : ''));
+  if(r.status === 404 && set){ set = ''; localSet('pictures-set', ''); return load(); }
+  if(!r.ok){ document.getElementById('list').innerHTML = '<p class="quiet">Could not load.</p>'; return; }
+  const d = await r.json();
+  if(!set && d.sets.length){ set = d.sets[0].name; return load(); }
+  document.getElementById('sets').innerHTML = d.sets.map(s => `<button class="chip ${s.name===set?'on':''}" data-set="${esc(s.name)}" title="${esc(s.from)}">${esc(s.name)} <small>${s.kept} kept · ${s.todo} to judge · ${s.drawn} of ${s.subjects} drawn</small></button>`).join('') || '<p class="quiet">No picture sets need judging.</p>';
+  document.getElementById('shows').innerHTML = Object.entries(SHOWS).map(([k, v]) => `<button class="chip ${k===show?'on':''}" data-show="${k}">${v}</button>`).join('');
+  pics = d.pictures; render();
+}
+function render(){
+  const list = document.getElementById('list');
+  if(!pics.length){ list.innerHTML = '<p class="quiet">Nothing here.</p>'; return; }
+  list.innerHTML = pics.map((p, i) => `
+    <div class="card ${p.keep===true?'keep':p.keep===false?'drop':''}" data-i="${i}">
+      ${p.img ? `<img src="${esc(p.img)}" alt="${esc(p.what)}, cut out, on a light and a dark shirt color" loading="lazy" data-act="tap">` : '<div class="noimg">Preview not made yet: it is made in the nightly run (picset prepare).</div>'}
+      <div class="meta"><span class="what">${esc(p.what)}</span>${p.moods.map(m => `<span class="tag">${esc(m)}</span>`).join('')}</div>
+      <div class="row">
+        <button class="act keep ${p.keep===true?'on':''}" data-act="keep">Keep</button>
+        <button class="act drop ${p.keep===false?'on':''}" data-act="drop">Drop</button>
+      </div>
+    </div>`).join('');
+}
+async function save(i, keep){
+  const p = pics[i], before = p.keep; p.keep = keep; render();
+  const r = await fetch('/api/pictures/pick', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({key: p.key, keep})});
+  if(!r.ok){ p.keep = before; render(); flash('Not saved. Try again.'); }
+}
+document.getElementById('list').addEventListener('click', e => {
+  const act = e.target.dataset.act, card = e.target.closest('.card'); if(!card || !act) return;
+  const i = +card.dataset.i, p = pics[i];
+  if(act === 'tap' || act === 'keep') save(i, p.keep === true ? null : true);
+  else if(act === 'drop') save(i, p.keep === false ? null : false);
+});
+document.getElementById('sets').addEventListener('click', e => { const b = e.target.closest('[data-set]'); if(b){ set = b.dataset.set; localSet('pictures-set', set); load(); } });
+document.getElementById('shows').addEventListener('click', e => { const b = e.target.closest('[data-show]'); if(b){ show = b.dataset.show; load(); } });
+load();
+</script>
+</body>
+</html>
