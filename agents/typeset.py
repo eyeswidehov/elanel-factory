@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """
 typeset-rev4r-2026-11-11.py
+rev4u 2026-11-12 PST — the `warp` layout step (Hov: "Is there no way to create a feature that is able to alter text like the attached image"; "Yes, build it in"):
+  one word stretched to fill a shape (wedge, perspective, arch, valley, bulge, squeeze, flag, rise), still vector, with an optional filled block behind it (agents/textwarp.py).
 rev4t 2026-11-11 PST — a layout marked `nightly: false` is made only with --layout (headline, Hov: "none of these are good").
 rev4r 2026-11-11 PST — pictures paired with statements (Hov: "Yes, start pictures"): layouts/headline.yaml (ref 7) takes a PICSET picture Hov kept on
   BENCH /pictures that shares a mood with the statement (agents/pairing.py), from its own folder (`art_dir`), and the colorway whose accent is nearest the picture.
@@ -661,7 +663,7 @@ def border(m, r, sw, H, color):
 
 
 STEP_KINDS = ("set", "text", "text_rows", "arc", "arc_dots", "icon", "art", "icon_row", "garland", "snowflakes", "stars_beside", "rules_beside", "border", "lights",
-              "rows", "paragraph", "ellipse")                            # rev4, rev4b
+              "rows", "paragraph", "ellipse", "warp")                    # rev4, rev4b, rev4u
 
 
 def draw(lay, d, pal):
@@ -820,6 +822,14 @@ def draw(lay, d, pal):
         elif k == "lights":
             pts = [(E(a), E(b)) for a, b in st["points"]]
             p.append(lights(*pts, color(st.get("fill", "ink")), n=st.get("n", 4), width=st.get("width", 13)))
+        elif k == "warp":                                                # rev4u: one word stretched to fill a shape, letters still vector
+            import textwarp
+            t = words_of(d, st); x0, x1, y0, y1 = E(st["x0"]), E(st["x1"]), E(st["top"]), E(st["bottom"])
+            shp, amt, flip = st.get("shape", "wedge"), st.get("amount", 0.6), bool(st.get("flip"))
+            if st.get("block"):
+                b = st["block"]; p.append(textwarp.block_svg(x0, x1, y0, y1, shp, amt, flip, E(b.get("pad", 0)), color(b.get("fill", "paper"))))
+            p.append(textwarp.warp_svg(face(st["face"]), t, x0, x1, y0, y1, shp, amt, flip, st.get("spacing", 0.0), color(st["fill"])))
+            expose(st.get("id"), top=y0, bottom=y1, left=x0, right=x1, w=x1 - x0, h=y1 - y0)
         else:
             raise ValueError(f"layout {lay['name']}: unknown step kind {k!r}")
     return "\n".join(p), ev(lay["height"], ns)
@@ -834,7 +844,7 @@ def layout_errs(lay) -> list[str]:
     if lay.get("pictures") not in ("icons", "art"): errs.append(f"pictures must be icons or art, not {lay.get('pictures')!r}")
     for i, st in enumerate(lay.get("steps") or []):
         if not isinstance(st, dict) or st.get("kind") not in STEP_KINDS: errs.append(f"step {i + 1}: unknown kind {getattr(st, 'get', lambda k: st)('kind')!r}")
-        elif st["kind"] in ("text", "text_rows", "arc", "rows", "paragraph") and st.get("face") not in FACES: errs.append(f"step {i + 1}: unknown face {st.get('face')!r}")
+        elif st["kind"] in ("text", "text_rows", "arc", "rows", "paragraph", "warp") and st.get("face") not in FACES: errs.append(f"step {i + 1}: unknown face {st.get('face')!r}")
     if not errs:
         sample = {"top": "Sample Top Line", "part1": "Sample", "part2": "Design", "bottom": "A Sample Bottom Line", "lines": ["Sample", "Big", "And", "Huge"],
                   "title": "Sample", "wordmark": "Sample", "tagline": "A sample tagline",   # rev4b

@@ -137,7 +137,7 @@ def finding_id(source: str, evidence: str) -> str:
 
 def inbox_findings(niche: str) -> list[dict]:
     out = []
-    for f in sorted(R.INBOX.glob("*.txt")) + sorted(R.INBOX.glob("*.md")):
+    for f in sorted(R.INBOX.glob(f"{niche}-*.txt")) + sorted(R.INBOX.glob(f"{niche}-*.md")):   # rev2 2026-11-12: only this niche's files (it read every niche's)
         for line in f.read_text().splitlines():
             line = line.strip(" -*\t")
             if not line or line.startswith("#"): continue

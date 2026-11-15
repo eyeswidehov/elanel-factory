@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-bench/app.py — BENCH v2.17 (2026-11-11: /pictures, keep or drop each streetwear picture before a design may use it, agents/picset.py rev2; Hov: "Yes, start pictures"). v2.16 (2026-11-11: /fonts, sort Hov's loose fonts by kind and tap the ones to keep, agents/fontsort.py; Hov: "Yes, build it"). v2.15 (2026-11-10: /spots, tap the paper patches left on splatter art, agents/defringe.py; Hov: "building the BENCH taps"). v2.14 (2026-11-10: the Desk, /desk and /api/desk*, OFFICE's sorted inbox, drafts to Gmail Drafts on Hov's button; nothing is sent). v2.13 (2026-11-10 00:15 PST: Approve refused on a purged design, 409, audit Medium 2; the Floor counts 07 by its last Etsy state, Low 2). v2.12 (2026-11-02 23:15 PST) — Floor: log tail is the newest log by time; 04-files and 07-published are counted. v2.9 (rev9, 2026-10-24 05:30 PDT) — concept reasons (steer SCOUT) separate from design reasons (steer FORGE/LENS); score scale served to the page
+bench/app.py — BENCH v2.20 (2026-11-15: /drops, the ewhaus drop line, agents/drops.py). v2.19 (2026-11-12: /videos, /social, /outlets, /run in bench/hub.py: REEL, SOCIAL, OUTLETS and JOBS; Hov: "let's build the video, the social, and add the other marketplaces"). v2.18 (2026-11-11: /shirts, Hov picks which approved designs become pressed made-to-order listings, agents/hardgoods.py rev1; Hov: "I pick each one on BENCH"). v2.17 (2026-11-11: /pictures, keep or drop each streetwear picture before a design may use it, agents/picset.py rev2; Hov: "Yes, start pictures"). v2.16 (2026-11-11: /fonts, sort Hov's loose fonts by kind and tap the ones to keep, agents/fontsort.py; Hov: "Yes, build it"). v2.15 (2026-11-10: /spots, tap the paper patches left on splatter art, agents/defringe.py; Hov: "building the BENCH taps"). v2.14 (2026-11-10: the Desk, /desk and /api/desk*, OFFICE's sorted inbox, drafts to Gmail Drafts on Hov's button; nothing is sent). v2.13 (2026-11-10 00:15 PST: Approve refused on a purged design, 409, audit Medium 2; the Floor counts 07 by its last Etsy state, Low 2). v2.12 (2026-11-02 23:15 PST) — Floor: log tail is the newest log by time; 04-files and 07-published are counted. v2.9 (rev9, 2026-10-24 05:30 PDT) — concept reasons (steer SCOUT) separate from design reasons (steer FORGE/LENS); score scale served to the page
 Elanel Agent Factory — the screen you work at.
 
 Serves the queue files as JSON and accepts your decisions. Agents never depend
@@ -82,6 +82,8 @@ app.mount("/files/defringe", StaticFiles(directory=OUT / "defringe" / "cache"), 
 app.mount("/files/fontsamples", StaticFiles(directory=OUT / "fonts" / "samples"), name="fontsamples")
 (OUT / "picset" / "previews").mkdir(parents=True, exist_ok=True)
 app.mount("/files/picpreviews", StaticFiles(directory=OUT / "picset" / "previews"), name="picpreviews")   # v2.17
+(OUT / "ewhaus" / "drops").mkdir(parents=True, exist_ok=True)
+app.mount("/files/drops", StaticFiles(directory=OUT / "ewhaus" / "drops"), name="drops")   # v2.20
 
 
 # ---------------------------------------------------------------- helpers
@@ -486,6 +488,196 @@ def desk_to_gmail(mid: str, d: DeskDraft):
     except SystemExit as e:
         raise HTTPException(400, str(e))
     return {"ok": True, "gmail_draft": did}
+
+
+# ---------------------------------------------------------------- Shirts (v2.18, 2026-11-11: agents/hardgoods.py rev1)
+(OUT / "hardgoods").mkdir(parents=True, exist_ok=True)
+app.mount("/files/hardgoods", StaticFiles(directory=OUT / "hardgoods"), name="hardgoods")
+
+
+@app.get("/shirts")
+def shirts_page():
+    return FileResponse(HERE / "shirts.html", headers=NO_CACHE)
+
+
+@app.get("/api/shirts")
+def shirts_data(niche: str = "", show: str = "all"):
+    """Approved single designs with Hov's shirt picks and, for each pick, the built listing's state. Nothing here talks to Etsy."""
+    import hardgoods
+    if show not in ("all", "picked", "todo"): raise HTTPException(400, "show is all, picked or todo")
+    C = hardgoods.cfg(); picks = hardgoods.read_picks(); have = {r["variant_id"]: r for r in hardgoods.read_listings()}
+    prods = [{"key": k, "button": P["button"], "label": P["label"], "price": P["price"], "ship": P["shipping"]["charge"]} for k, P in C["products"].items()]
+    rows, niches, total = [], {}, 0
+    for d, v in hardgoods.designs():
+        n = d.get("niche") or "default"; row = picks.get(v["variant_id"]) or {}; picked = any(row.get(k) for k in C["products"])
+        niches[n] = niches.get(n, 0) + 1; total += 1
+        if (niche and n != niche) or (show == "picked" and not picked) or (show == "todo" and picked): continue
+        items = {}
+        for k, P in C["products"].items():
+            rec = have.get(hardgoods.lid(v["variant_id"], k)) if row.get(k) else None
+            if rec and rec.get("status") == "withdrawn": rec = None
+            pr = [r["price"] for r in ((rec or {}).get("variations") or {}).get("products", [])]
+            items[k] = {"on": bool(row.get(k)), "cant": hardgoods.can_make(v, P), "status": (rec or {}).get("status"), "colors": (rec or {}).get("colors") or [],
+                        "holds": (rec or {}).get("holds") or [], "prices": [min(pr), max(pr)] if pr else None,
+                        "mockups": ["/files/" + m for m in ((rec or {}).get("files") or {}).get("mockups", [])]}
+        rows.append({"variant_id": v["variant_id"], "phrase": hardgoods.phrase(v), "niche": n, "pair": hardgoods.is_pair(v["files"]),
+                     "img": "/files/" + str(v.get("file") or ""), "items": items})
+    return JSONResponse({"products": prods, "niches": [{"name": k, "count": c} for k, c in sorted(niches.items())], "total": total, "designs": rows,
+                         "counts": hardgoods.counts(), "require_photo": bool(C.get("require_real_photo", True))}, headers=NO_CACHE)
+
+
+class ShirtPick(BaseModel):
+    variant_id: str
+    product: str
+    on: bool
+
+
+def shirts_build(variant_id: str):
+    """Build (or withdraw) that design's listing records in the background: CPU only, a few seconds; log out/hardgoods/build.log."""
+    log = open(OUT / "hardgoods" / "build.log", "a")
+    subprocess.Popen([sys.executable, str(ROOT / "agents" / "hardgoods.py"), "build", "--variant", variant_id], stdout=log, stderr=subprocess.STDOUT, cwd=str(ROOT))
+
+
+@app.post("/api/shirts/pick")
+def shirts_pick(d: ShirtPick):
+    import hardgoods
+    C = hardgoods.cfg()
+    if d.product not in C["products"]: raise HTTPException(400, "no such product")
+    v = next((v for _, v in hardgoods.designs() if v["variant_id"] == d.variant_id), None)
+    if v is None: raise HTTPException(404, "not an approved single design")
+    why = hardgoods.can_make(v, C["products"][d.product])
+    if d.on and why: raise HTTPException(400, why)
+    row = hardgoods.save_pick(d.variant_id, d.product, d.on)
+    shirts_build(d.variant_id)
+    return {"saved": row}
+
+
+# ---------------------------------------------------------------- Videos, Social, Outlets, Run (v2.19, 2026-11-12: bench/hub.py)
+from bench import hub
+hub.attach(app)
+
+
+# ---------------------------------------------------------------- Drops (v2.20, 2026-11-15: agents/drops.py, the ewhaus drop line)
+@app.get("/drops")
+def drops_page():
+    return FileResponse(HERE / "drops.html", headers=NO_CACHE)
+
+
+def _drop_url(rel: str | None) -> str | None:
+    pre = "out/ewhaus/drops/"
+    return "/files/drops/" + rel[len(pre):] if rel and rel.startswith(pre) else None
+
+
+@app.get("/api/drops")
+def drops_data(drop: str = ""):
+    """Every drop's summary; with ?drop=, its pieces (preview, verdict, notes, spec, DTF files, holds) and the settings the page needs."""
+    import drops as D
+    data = D.read(); C = D.cfg()
+    out = {"drops": [D.summary(d) for d in data["drops"]], "niches": C["niches"], "blanks": list(C["blanks"]),
+           "locations": {k: v["label"] for k, v in C["locations"].items()}}
+    if drop:
+        try:
+            d = D.find(data, drop)
+        except KeyError:
+            raise HTTPException(404, "no such drop")
+        out["drop"] = {**D.summary(d), "words_file": d["words_file"], "pieces": [
+            {**{k: p.get(k) for k in ("piece_id", "source", "from", "px", "transparent", "verdict", "note", "notes", "spec", "ocr_checked")},
+             "img": _drop_url(p.get("preview")), "hold": D.piece_hold(p), "gaps": D.spec_gaps(p),
+             "dtf": [{**f, "url": _drop_url(f["file"])} for f in p.get("dtf") or []]} for p in d["pieces"]]}
+    return JSONResponse(out, headers=NO_CACHE)
+
+
+def _drops_call(fn, *a, **k):
+    try:
+        return fn(*a, **k)
+    except KeyError as e:
+        raise HTTPException(404, str(e.args[0] if e.args else e))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+class DropNew(BaseModel):
+    title: str
+    niche: str
+    story: str
+
+
+@app.post("/api/drops/new")
+def drops_new(b: DropNew):
+    import drops as D
+    return {"drop": _drops_call(D.new_drop, b.title, b.niche, b.story, by="bench")["drop_id"]}
+
+
+@app.post("/api/drops/upload")
+async def drops_upload(request: Request, drop: str, name: str):
+    """The image is the raw request body (no form library needed). Saved to a temp file, then added like `drops.py add`."""
+    import drops as D, tempfile
+    body = await request.body()
+    if not body or len(body) > 80 * 1024 * 1024:
+        raise HTTPException(400, "send one image, up to 80 MB")
+    ext = Path(name).suffix.lower()
+    if ext not in D.IMAGE_EXT or "/" in name or ".." in name:
+        raise HTTPException(400, "a png, jpg or webp")
+    with tempfile.TemporaryDirectory() as t:
+        f = Path(t) / ("upload" + ext); f.write_bytes(body)
+        p = _drops_call(D.add_piece, drop, f, "hov", "", None, name)
+    return {"piece": p["piece_id"], "hold": D.piece_hold(p)}
+
+
+class DropVerdict(BaseModel):
+    drop: str
+    piece: str
+    verdict: str | None = None
+    note: str = ""
+
+
+@app.post("/api/drops/verdict")
+def drops_verdict(b: DropVerdict):
+    import drops as D
+    return {"verdict": _drops_call(D.set_verdict, b.drop, b.piece, b.verdict, b.note)["verdict"]}
+
+
+class DropNote(BaseModel):
+    drop: str
+    piece: str
+    text: str
+
+
+@app.post("/api/drops/note")
+def drops_note(b: DropNote):
+    import drops as D
+    return {"note": _drops_call(D.add_note, b.drop, b.piece, b.text)["note"]}
+
+
+class DropSpec(BaseModel):
+    drop: str
+    piece: str
+    prints: list[dict]
+    colors: list[str] = []
+    blank: str | None = None
+
+
+@app.post("/api/drops/spec")
+def drops_spec(b: DropSpec):
+    import drops as D
+    return {"spec": _drops_call(D.set_spec, b.drop, b.piece, b.prints, b.colors, b.blank)["spec"]}
+
+
+class DropOnly(BaseModel):
+    drop: str
+    piece: str | None = None
+
+
+@app.post("/api/drops/export")
+def drops_export(b: DropOnly):
+    import drops as D
+    return {"made": _drops_call(D.export, b.drop, b.piece)}
+
+
+@app.post("/api/drops/release")
+def drops_release(b: DropOnly):
+    import drops as D
+    return {"released_at": _drops_call(D.release, b.drop)["released_at"]}
 
 
 @app.get("/api/health")

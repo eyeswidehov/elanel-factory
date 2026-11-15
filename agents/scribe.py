@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
 scribe-rev20-2026-11-09.py
+rev21 2026-11-15 PST — the brand boundary (agents/brand.py): no EwDsgnCo shop copy is written for a design the boundary holds (ewhaus, a brand conflict, a brand name on the art).
 rev20 2026-11-09 23:55 PST — pipeline audit: a model error (timeout, refused connection) skips that listing, saves nothing for it and goes on; 3 in a row stop the run; the done line counts them as failed (Low 5). "Transparent background" only when darkcheck.transparent_background() says so, not when one pixel is clear (Low 3).
 rev19 2026-11-09 PST — a model title over 140 characters or a repeated tag no longer parks a listing (3 of 70 in the first run).
 Elanel Agent Factory — SCRIBE (Agent 5: listing copy)
@@ -86,6 +87,7 @@ from PIL import Image
 import listing_rules                  # agents/listing_rules.py (rev14)
 import tagrules                       # agents/tagrules.py (rev17)
 import titlerules                     # agents/titlerules.py (rev18)
+import brand  # rev21: the EwDsgnCo / ewhaus boundary
 import queuefile                      # rev3: the listing records' lock and save
 import darkcheck                      # rev20: the transparent-background test
 from pydantic import BaseModel, Field, ValidationError, field_validator
@@ -749,6 +751,8 @@ def main():
     for d in designs:
         for v in d.get("variants", []):
             if v.get("status") == "approved" and v.get("files") and (not args.variant or v["variant_id"] == args.variant):
+                if brand.held(d, v, card=v, as_files=d.get("digital", True), for_herald=True):   # rev21: SCRIBE writes EwDsgnCo shop copy only
+                    held += 1; log(f"  {v['variant_id']}  HELD: {brand.held(d, v, card=v, as_files=d.get('digital', True), for_herald=True)}"); continue
                 if re.fullmatch(r"piece_\d{2}", v.get("name") or ""):     # rev7: one image of a pack is not a listing (ledger 7)
                     held += 1; continue
                 todo.append((concepts.get(d["concept_id"], {"concept_id": d["concept_id"], "keyword": d["keyword"], "tag_bank": [], "digital": d.get("digital", True)}), d, v))

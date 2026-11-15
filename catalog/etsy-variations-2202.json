@@ -1,0 +1,242 @@
+{
+ "primary color": {
+  "id": 200,
+  "values": {
+   "beige": [
+    1213,
+    null
+   ],
+   "black": [
+    1,
+    null
+   ],
+   "blue": [
+    2,
+    null
+   ],
+   "bronze": [
+    1216,
+    null
+   ],
+   "brown": [
+    3,
+    null
+   ],
+   "clear": [
+    1219,
+    null
+   ],
+   "copper": [
+    1218,
+    null
+   ],
+   "gold": [
+    1214,
+    null
+   ],
+   "gray": [
+    5,
+    null
+   ],
+   "green": [
+    4,
+    null
+   ],
+   "orange": [
+    6,
+    null
+   ],
+   "pink": [
+    7,
+    null
+   ],
+   "purple": [
+    8,
+    null
+   ],
+   "rainbow": [
+    1220,
+    null
+   ],
+   "red": [
+    9,
+    null
+   ],
+   "rose gold": [
+    1217,
+    null
+   ],
+   "silver": [
+    1215,
+    null
+   ],
+   "white": [
+    10,
+    null
+   ],
+   "yellow": [
+    11,
+    null
+   ]
+  }
+ },
+ "secondary color": {
+  "id": 52047899002,
+  "values": {
+   "beige": [
+    1213,
+    null
+   ],
+   "black": [
+    1,
+    null
+   ],
+   "blue": [
+    2,
+    null
+   ],
+   "bronze": [
+    1216,
+    null
+   ],
+   "brown": [
+    3,
+    null
+   ],
+   "clear": [
+    1219,
+    null
+   ],
+   "copper": [
+    1218,
+    null
+   ],
+   "gold": [
+    1214,
+    null
+   ],
+   "gray": [
+    5,
+    null
+   ],
+   "green": [
+    4,
+    null
+   ],
+   "orange": [
+    6,
+    null
+   ],
+   "pink": [
+    7,
+    null
+   ],
+   "purple": [
+    8,
+    null
+   ],
+   "rainbow": [
+    1220,
+    null
+   ],
+   "red": [
+    9,
+    null
+   ],
+   "rose gold": [
+    1217,
+    null
+   ],
+   "silver": [
+    1215,
+    null
+   ],
+   "white": [
+    10,
+    null
+   ],
+   "yellow": [
+    11,
+    null
+   ]
+  }
+ },
+ "unisex shirt size": {
+  "id": 62809790533,
+  "values": {
+   "xxs": [
+    2133,
+    51
+   ],
+   "xs": [
+    2135,
+    51
+   ],
+   "s": [
+    2137,
+    51
+   ],
+   "m": [
+    2139,
+    51
+   ],
+   "l": [
+    2141,
+    51
+   ],
+   "xl": [
+    2144,
+    51
+   ],
+   "2x": [
+    2147,
+    51
+   ],
+   "3x": [
+    2149,
+    51
+   ],
+   "4x": [
+    2151,
+    51
+   ]
+  }
+ },
+ "sleeve length": {
+  "id": 325502675244,
+  "values": {
+   "sleeveless": [
+    2672,
+    null
+   ],
+   "short sleeve": [
+    2668,
+    null
+   ],
+   "half sleeve": [
+    2669,
+    null
+   ],
+   "3/4 sleeve": [
+    2670,
+    null
+   ],
+   "long sleeve": [
+    2671,
+    null
+   ]
+  }
+ },
+ "custom1": {
+  "id": 513,
+  "values": {}
+ },
+ "custom2": {
+  "id": 514,
+  "values": {}
+ },
+ "custom3": {
+  "id": 516,
+  "values": {}
+ }
+}

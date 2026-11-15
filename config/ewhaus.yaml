@@ -1,0 +1,29 @@
+# ewhaus-rev1-2026-11-15 (2026-11-15 PST, Claude). The ewhaus drop line: agents/drops.py and BENCH /drops read this.
+# ewhaus is the premium hardgoods brand ("Unhinged Luxury" is its tagline). It works in drops, never in the nightly cycle, and its artwork is
+# never sold as files (config/brands.yaml, agents/brand.py). Hov presses DTF transfers himself on blanks from Tapstitch and relabels them.
+
+brand: ewhaus
+pieces_per_drop: 12            # Hov 2026-11-15: "12 designs, one niche, one story", released together
+
+# Hov 2026-11-15. A drop names one of these; the story is free text (sovereign children, for one, is a story that can run through any of them).
+niches: [festival, western-glam, spiritual, action-sports]
+
+dpi: 300                       # DTF transfer files
+
+# Print locations. Sizes vary per design (Hov 2026-11-15: "the print sizes and print locations vary per design (we will need to discuss this
+# further)"), so each piece carries its own size per location. max_in: [width, height] in inches, the largest that location takes;
+# null = not set yet (Hov sets it).
+locations:
+  front_chest: {label: Front chest, max_in: null}
+  full_front:  {label: Full front, max_in: null}
+  back:        {label: Back, max_in: null}
+  back_neck:   {label: Back neck, max_in: null}
+  left_sleeve: {label: Left sleeve, max_in: null}
+  right_sleeve: {label: Right sleeve, max_in: null}
+  hem:         {label: Hem, max_in: null}
+
+# The largest single transfer Hov buys or gangs, in inches (width, height). null = not set yet; when set, export refuses anything bigger.
+max_transfer_in: null
+
+blanks:
+  tapstitch-R00037: {name: Snow Washed Oversized Cotton T-Shirt (Tapstitch R00037), gsm: 250, sizes: [S, M, L, XL, 2XL, 3XL]}

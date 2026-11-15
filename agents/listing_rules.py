@@ -260,7 +260,7 @@ class Context:
         if k:
             others = [v for v in self._keys.get(k, []) if v != L.get("variant_id")]
             if others:
-                errs.append("R7 duplicate of listing " + ", ".join(f"{self.on_etsy[v]['listing_id']} ({self.on_etsy[v].get('etsy_state') or 'state unknown'})" for v in others) + " (same phrase, niche and layout)")
+                errs.append("R7 duplicate of listing " + ", ".join(f"{self.on_etsy[v]['listing_id']} ({self.on_etsy[v].get('etsy_state') or 'state unknown'})" if v in self.on_etsy else f"{v} (drafted earlier in this run)" for v in others) + " (same phrase, niche and layout)")   # rev7: a listing add_live counted this run has no Etsy record yet
         # 12 spelling (rev6, Hov 2026-11-10: "Vision check + spell check"): title and tags through agents/spellcheck.py
         try:
             import spellcheck

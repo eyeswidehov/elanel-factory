@@ -1,0 +1,102 @@
+<!doctype html>
+<!-- bench/shirts.html rev1 — 2026-11-11 PST — Shirts: Hov picks which approved designs become pressed, made-to-order listings
+     (agents/hardgoods.py rev1, config/hardgoods.yaml; Hov: "I pick each one on BENCH"). A pick builds the listing record and its
+     mock-ups on this box; nothing goes to Etsy from this page. Picks save to config/hardgoods-picks.json. -->
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BENCH Shirts</title>
+<style>
+  :root{--bg:#0f0b16;--panel:#19122a;--line:#2b2140;--ink:#efeaf7;--quiet:#a79cc0;--purple:#6b3fd9;--peridot:#9ccf2a;--red:#e05a5a;--amber:#e0a93a}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  header{display:flex;align-items:center;gap:18px;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5;flex-wrap:wrap}
+  header a{color:var(--quiet);text-decoration:none;padding:6px 10px;border-radius:8px} header a.on{color:var(--ink);background:var(--panel)}
+  main{padding:16px;max-width:1500px;margin:0 auto} .quiet{color:var(--quiet);font-size:13px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0} .chip{font:inherit;font-size:13px;background:none;border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;color:var(--quiet)}
+  .chip.on{color:var(--ink);border-color:var(--purple)} .chip small{opacity:.75}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;margin-top:12px}
+  .card{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:8px} .card.picked{border-color:var(--peridot)}
+  .card>img{width:100%;height:auto;display:block;border-radius:6px;aspect-ratio:1/1;object-fit:contain;background:#fff}
+  .meta{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0 6px;font-size:13px} .what{font-weight:600;flex:1 1 100%;overflow-wrap:anywhere}
+  .tag{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--quiet)}
+  .prod{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+  button.act{font:inherit;font-size:13px;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 14px;cursor:pointer;min-height:36px}
+  button.act.on{background:var(--peridot);border-color:var(--peridot);color:#17210a} button.act:disabled{opacity:.45;cursor:default}
+  .state{font-size:12px;margin:6px 0 0;color:var(--quiet);overflow-wrap:anywhere} .state.wait{color:var(--amber)} .state.ok{color:var(--peridot)} .state.bad{color:var(--red)}
+  .shots{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px} .shots a{display:block;width:64px;height:64px} .shots img{width:64px;height:64px;object-fit:cover;border-radius:4px;display:block}
+  #msg{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:var(--red);color:#fff;padding:8px 14px;border-radius:8px;display:none}
+  :focus-visible{outline:2px solid #fff;outline-offset:1px}
+</style>
+</head>
+<body>
+<header><b>BENCH</b><a href="/">Approve</a><a href="/designs">Designs</a><a href="/floor">Floor</a><a href="/desk">Desk</a><a href="/spots">Spots</a><a href="/fonts">Fonts</a><a href="/pictures">Pictures</a><a href="/shirts" class="on">Shirts</a><a href="/videos">Videos</a><a href="/social">Social</a><a href="/outlets">Outlets</a><a href="/run">Run</a><a href="/control">Control</a><a href="/drops">Drops</a></header>
+<main>
+  <p class="quiet" id="intro">Pick the approved designs you want to sell as pressed shirts. A pick builds the listing and its mock-ups here; nothing goes to Etsy from this page.</p>
+  <div class="chips" id="niches"></div>
+  <div class="chips" id="shows"></div>
+  <div class="grid" id="list"><p class="quiet">Loading…</p></div>
+</main>
+<div id="msg" role="status"></div>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SHOWS = {all: 'All', picked: 'Picked', todo: 'Not picked'};
+let niche = '', show = 'all', data = null, timer = null;
+function flash(t){ const m = document.getElementById('msg'); m.textContent = t; m.style.display = 'block'; setTimeout(() => m.style.display = 'none', 3500); }
+const money = n => '$' + Number(n).toFixed(2);
+
+async function load(){
+  const r = await fetch(`/api/shirts?niche=${encodeURIComponent(niche)}&show=${show}`);
+  if(!r.ok){ document.getElementById('list').innerHTML = '<p class="quiet">Could not load.</p>'; return; }
+  data = await r.json();
+  document.getElementById('intro').textContent = 'Pick the approved designs you want to sell as pressed shirts. A pick builds the listing and its mock-ups here; nothing goes to Etsy from this page.'
+    + (data.require_photo ? ' Etsy asks for one real photo of a pressed piece on each listing, so a built listing waits for yours.' : '');
+  document.getElementById('niches').innerHTML = [['', 'All niches', data.total]].concat(data.niches.map(n => [n.name, n.name, n.count]))
+    .map(([k, label, n]) => `<button class="chip ${k===niche?'on':''}" data-niche="${esc(k)}">${esc(label)} <small>${n}</small></button>`).join('');
+  document.getElementById('shows').innerHTML = Object.entries(SHOWS).map(([k, v]) => `<button class="chip ${k===show?'on':''}" data-show="${k}">${v}</button>`).join('');
+  render();
+  clearTimeout(timer);
+  if(data.designs.some(d => Object.values(d.items).some(i => i.on && !i.status))) timer = setTimeout(load, 5000);
+}
+function stateLine(p, i){
+  if(i.cant) return `<p class="state">${esc(i.cant)}</p>`;
+  if(!i.on) return '';
+  if(!i.status) return '<p class="state wait">Building the listing…</p>';
+  if(i.status === 'not_built') return `<p class="state bad">Not built: ${esc((i.holds || []).join('; '))}</p>`;
+  const price = i.prices && i.prices[0] !== i.prices[1] ? `${money(i.prices[0])} to ${money(i.prices[1])}` : money(i.prices ? i.prices[0] : p.price);
+  const head = `${esc((i.colors || []).join(', '))} · ${price}${p.ship ? ' + ' + money(p.ship) + ' shipping' : ', free shipping'}`;
+  if(i.status === 'needs_photo') return `<p class="state wait">Built: ${head}. Waiting for your photo of a pressed one.</p>`;
+  if(i.status === 'ready') return `<p class="state ok">Ready for Etsy: ${head}.</p>`;
+  return `<p class="state">${esc(i.status)}: ${head}</p>`;
+}
+function render(){
+  const list = document.getElementById('list');
+  if(!data.designs.length){ list.innerHTML = '<p class="quiet">Nothing here.</p>'; return; }
+  list.innerHTML = data.designs.map((d, n) => `
+    <div class="card ${Object.values(d.items).some(i => i.on) ? 'picked' : ''}" data-n="${n}">
+      <img src="${esc(d.img)}" alt="${esc(d.phrase || 'design')}" loading="lazy">
+      <div class="meta"><span class="what">${esc(d.phrase || '(no words on record)')}</span><span class="tag">${esc(d.niche)}</span>${d.pair ? '<span class="tag">front + back</span>' : ''}</div>
+      ${data.products.map(p => { const i = d.items[p.key]; return `
+        <div class="prod">
+          <button class="act ${i.on ? 'on' : ''}" data-product="${esc(p.key)}" aria-pressed="${i.on}" ${i.cant ? 'disabled' : ''}>${esc(p.button)} · ${money(p.price)}</button>
+          ${stateLine(p, i)}
+          ${i.on && i.mockups && i.mockups.length ? `<div class="shots">${i.mockups.map(m => `<a href="${esc(m)}" target="_blank" rel="noopener"><img src="${esc(m)}" alt="mock-up" loading="lazy"></a>`).join('')}</div>` : ''}
+        </div>`; }).join('')}
+    </div>`).join('');
+}
+async function pick(n, product){
+  const d = data.designs[n], i = d.items[product], on = !i.on;
+  i.on = on; i.status = null; i.mockups = []; render();
+  const r = await fetch('/api/shirts/pick', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({variant_id: d.variant_id, product, on})});
+  if(!r.ok){ i.on = !on; render(); flash('Not saved. Try again.'); return; }
+  clearTimeout(timer); timer = setTimeout(load, on ? 5000 : 1500);
+}
+document.getElementById('list').addEventListener('click', e => {
+  const b = e.target.closest('button[data-product]'), card = e.target.closest('.card'); if(!b || !card || b.disabled) return;
+  pick(+card.dataset.n, b.dataset.product);
+});
+document.getElementById('niches').addEventListener('click', e => { const b = e.target.closest('[data-niche]'); if(b){ niche = b.dataset.niche; load(); } });
+document.getElementById('shows').addEventListener('click', e => { const b = e.target.closest('[data-show]'); if(b){ show = b.dataset.show; load(); } });
+load();
+</script>
+</body>
+</html>

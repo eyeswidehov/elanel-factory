@@ -12,6 +12,8 @@ meta:
   default_processing_days: [5, 7]            # business days, made to order [hov]
   default_route: press
   shipping_policy: "US free (built into price); international charged (rates TBD)"   # [hov]
+  # 2026-11-11 [hov]: the Comfort Colors tee charges US shipping instead ("ok we can charge shipping", "i will go with $5.50 estimated");
+  # the crewneck stays free. Live prices and shipping for the listed shirts are in config/hardgoods.yaml.
 
 products:
 

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """
 herald-rev33-2026-11-10.py
+rev35 2026-11-15 PST — the brand boundary (agents/brand.py, config/brands.yaml; Hov: "Yes, build it"): publish and update hold any listing whose brand is not
+  EwDsgnCo's shop, any ewhaus listing as files, records that disagree on the brand, and a design that carries a banned brand name. Held first, before Etsy.
 rev33 2026-11-10 PST — the vision hold (Hov: "Yes, build the hold"; agents/visionhold.py): publish holds a design whose last read is FAIL until Hov releases it
   (`vision.py ok <variant_id>`). Listings already on Etsy are not touched.
 Elanel Agent Factory — HERALD (Agent 7: publish + watch)
@@ -148,6 +150,7 @@ from PIL import Image
 
 import darkcheck                      # agents/darkcheck.py (rev18)
 import visionhold                     # agents/visionhold.py (rev33)
+import brand                          # agents/brand.py (rev35): the EwDsgnCo / ewhaus boundary
 import queuefile                      # rev3: the listing records' lock and save
 import listing_rules                  # agents/listing_rules.py (rev20)
 
@@ -704,6 +707,15 @@ def do_publish(limit: int | None, variant: str | None = None):
     todo = [l for l in todo if l not in held]
     for l in held:
         print(f"  {l['variant_id']}\n    HELD: design is {statuses.get(l['variant_id'])}, not approved")
+    p03b = QUEUE / "03-designs.json"                          # rev35: the brand boundary, before anything else is looked at
+    owner = {v.get("variant_id"): (d, v) for d in (json.loads(p03b.read_text()).get("designs", []) if p03b.exists() else []) for v in d.get("variants", [])}
+    walled = {}
+    for l in todo:
+        d_, v_ = owner.get(l["variant_id"], (None, None))
+        why = brand.held(l, d_, card=v_, as_files=l.get("digital", True), for_herald=True)
+        if why:
+            walled[l["variant_id"]] = why; print(f"  {l['variant_id']}\n    HELD: {why}")
+    todo = [l for l in todo if l["variant_id"] not in walled]
     p03 = QUEUE / "03-designs.json"                           # rev18: the dark-background check, on the card's files as they are now
     whole = {v.get("variant_id"): v for d in (json.loads(p03.read_text()).get("designs", []) if p03.exists() else []) for v in d.get("variants", [])}
     cards = {k: v.get("files") or {} for k, v in whole.items()}
@@ -738,7 +750,7 @@ def do_publish(limit: int | None, variant: str | None = None):
     if limit:
         todo = todo[:limit]
     if not todo:
-        print(f"nothing ready to publish, {len(held)} held, {len(dark)} held by the dark-background check, {len(seen_fail)} held by the vision check, {len(remade)} held for new copy, {len(ruled)} held by the listing rules (approve designs, run studio.py files, then scribe.py).{stale_note}"); return
+        print(f"nothing ready to publish, {len(held)} held, {len(walled)} held by the brand boundary, {len(dark)} held by the dark-background check, {len(seen_fail)} held by the vision check, {len(remade)} held for new copy, {len(ruled)} held by the listing rules (approve designs, run studio.py files, then scribe.py).{stale_note}"); return
     try:
         taxonomy_id_for(True)   # fail early, before any draft is created
     except RuntimeError as err:
@@ -780,7 +792,7 @@ def do_publish(limit: int | None, variant: str | None = None):
                 by_variant[L["variant_id"]] = rec; save()
                 print(f"    FAILED (will retry next run): {rec['error'][:200]}")
     made = len(todo) - skipped - failed - late - late_ruled
-    print(f"done — {made} draft(s) complete, {skipped} skipped (physical), {len(held) + late} held (design not approved), {len(dark)} held (white on dark), {len(seen_fail)} held (vision check), {len(remade)} held (files newer than the copy), {len(ruled)} held (listing rules), {failed} failed. Shop Manager > Listings > Drafts. Nothing was activated.{stale_note}")
+    print(f"done — {made} draft(s) complete, {skipped} skipped (physical), {len(held) + late} held (design not approved), {len(walled)} held (brand boundary), {len(dark)} held (white on dark), {len(seen_fail)} held (vision check), {len(remade)} held (files newer than the copy), {len(ruled)} held (listing rules), {failed} failed. Shop Manager > Listings > Drafts. Nothing was activated.{stale_note}")
     if made:
         print(f"NEEDS YOU: on each of the {made} new draft(s), set \"How is this digital content created?\" = With an AI generator in the Etsy editor before publishing (the API has no field for it).")
 
@@ -1026,7 +1038,8 @@ def do_update(args: list[str]):
                 if variant: print(f"  {lid}: state {cur.get('state')}, not a draft: HERALD only updates drafts (an active framed set needs --set-live)")
                 continue
             why = ([f"design is {statuses.get(p['variant_id'])}"] if statuses.get(p["variant_id"]) not in APPROVED else []) + \
-                  ([] if L.get("status") == "ready" else [f"listing is {L.get('status')}"]) + ctx.validate(L)
+                  ([] if L.get("status") == "ready" else [f"listing is {L.get('status')}"]) + ctx.validate(L) + \
+                  [w for w in [brand.held(L, as_files=L.get("digital", True), for_herald=True)] if w]   # rev35
             if why:
                 n_held += 1; print(f"  {lid} {p['variant_id']}\n    HELD: " + "; ".join(why)); continue
             price = listing_rules.ladder_price(listing_rules.design_count(L.get("files") or {}))
@@ -1259,6 +1272,8 @@ def do_stats():
 # ---------------------------------------------------------------- cli
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "help"
+    if cmd in ("publish", "test") and any(x in sys.argv for x in ("--dry-run", "--dry", "-n")):   # rev34: publish has NO dry run; a dry-run flag was once ignored and drafts were made for real (2026-11-12)
+        sys.exit("refused: `herald.py publish` has no dry run and would create real Etsy drafts. Use `python3 agents/listing_rules.py` to see what would be held.")
     if cmd in ("publish", "test", "states") or (cmd in ("update", "attributes", "live-photos", "band-photos") and "--apply" in sys.argv):   # queuefile rev3
         queuefile.hold_records(QUEUE, f"herald {cmd}")
     {"auth": do_auth, "sections": do_sections, "whoami": do_whoami, "test": lambda: do_publish(1), "taxonomy": lambda: do_taxonomy(sys.argv[2:]),

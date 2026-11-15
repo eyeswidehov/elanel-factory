@@ -45,3 +45,9 @@ Picture names: `hero_icon`, `side_icon`, `small_icons[i]`, `third` (the first sm
 - `rules_beside`: a rule and a star on each side of a text line.
 - `border`: a line frame with notched corners (`margin`, `r`, `width`, `H`).
 - `lights`: a string of colored bulbs along two sagging curves through five `points`.
+- `warp` (rev4u, 2026-11-12): one word stretched to fill a shape, the letters still vector outlines (agents/textwarp.py). `text`/`literal`, `case`,
+  `face`, `fill`, the box `x0`, `x1`, `top`, `bottom` (expressions), `shape` (wedge, perspective, arch, valley, bulge, squeeze, flag, rise),
+  `amount` (0 to 0.95, how strong; default 0.6), `flip` (mirror left and right), `spacing`, optional `block: {fill, pad}` (the shape itself filled
+  behind the word, e.g. the white wedge of the rebel-angel reference). The word always fills the box's width, so a long word gets narrow letters
+  and a short one wide letters. Exposes `top`, `bottom`, `left`, `right`, `w`, `h`.
+  Example: `{kind: warp, text: part2, case: upper, face: metal, fill: ink, x0: 1500, x1: 3400, top: 3600, bottom: 4400, shape: wedge, amount: 0.85, block: {fill: paper, pad: 40}}`

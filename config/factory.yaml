@@ -99,7 +99,7 @@ mockups:                            # rev1g 2026-11-08 (agents/mockdeck.py): how
     wedding: {tee: [White, Ivory, Chambray, Blossom, BlueSpruce, Khaki, Black], crew: ["Ivory/Natural", White, Sand, Light Pink, Lilac, Black]}
 
 scout:
-  enabled: false                    # Hov 2026-11-09: held until Etsy answers in writing about the API terms (analytics clause). True lets SCOUT run again; a seed-file change then triggers a real run.
+  enabled: true                     # ON 2026-11-12 (Hov: "turn scout on the next run"), before the Fri 11-13 deadline, without an Etsy reply. Was held from 2026-11-09 over the API terms analytics clause; false holds it again.
 
 comfyui:                            # 2026-11-09 (audit Low 6): the version render times, model loads and the idle-spin fix were measured on
   expected_version: "0.31.0"        # selfcheck notes any other version; re-measure, then change this
@@ -142,6 +142,7 @@ nightly:                            # switches for the nightly cycle; read when 
     herald publish: 90
     herald states: 20
     backup run: 60
+  typeset_per_night: 6
 
 alerts:                             # short status alerts to Hov's phone (Hov 2026-11-09: "Phone alert"); agents/notify.py
   enabled: true
@@ -150,3 +151,17 @@ alerts:                             # short status alerts to Hov's phone (Hov 20
 defringe:                           # 2026-11-10 (Hov: "building the BENCH taps"): art folders shown on BENCH /spots for the paper check (agents/defringe.py)
   art_folders:
     - edgy_grunge/outlaw
+
+video:                              # rev1 2026-11-11 (agents/reel.py): listing and vertical videos from a design's own files. Claude's first numbers; Hov judges the clips on BENCH /videos.
+  open_s: 1.8                       # seconds on the design alone
+  mock_s: 1.5                       # seconds per mock-up photo
+  dark_s: 1.3                       # seconds on charcoal
+  card_s: 2.4                       # seconds on the preview card (the clip ends there)
+  max_mockups: 4
+  push: 0.06                        # how far each scene moves in or out (0.06 = 6%)
+
+social:                             # rev1 2026-11-11 (agents/social.py): post kits for live listings. Nothing is published: no platform is connected.
+  per_run: 6
+  hashtags: 8
+  ai_line: "Made with the help of AI tools."     # added to every caption; clear it to leave it out (Hov's call per platform's rule)
+

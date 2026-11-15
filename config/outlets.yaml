@@ -1,0 +1,490 @@
+# outlets-rev1-2026-11-11.yaml — every place the factory's work could be sold, and what is REAL for each one today.
+# Created 2026-11-11 23:55 PST (Hov: "add the other marketplaces (please research all marketplaces that i can sell digital and physical products)").
+# Read by agents/outlets.py and BENCH /outlets. Hov's own choices (want / skip) are saved apart, in config/outlet-picks.json.
+#
+# WHERE THE FACTS COME FROM: four research passes on 2026-11-11 read each service's own fee, policy, help and developer pages (never etsy.com,
+# no sign-ups). Most pages were read through a fetch tool that summarises, so wording here is a paraphrase of what came back; `src` is the page.
+# `unverified` lists what could NOT be read on a primary page. Before any connector is built or an application is sent, the deciding pages are
+# read again by hand (hard rule 11). Fees and policies change: this file carries the date it was read.
+#
+# built:   live = the factory lists there now | pack = the factory can build an upload pack (files, photos, words) that Hov uploads by hand |
+#          none = nothing built. No outlet but Etsy has an account connected; nothing here claims otherwise.
+# verdict: go = worth opening (Claude's recommendation from the research) | later = fine, not first | avoid | closed
+# line:    digital = the design files | pod = someone else prints and ships | physical = the shirts pressed in-house | traffic = sends buyers, sells nothing
+# pack:    digital | print (the print PNGs and the words, for a print-on-demand upload) | none
+meta: {rev: 1, read: "2026-11-11"}
+
+pack_defaults:
+  digital: {title_max: 140, tags_max: 13, delivery: "Instant download after purchase. Nothing is shipped.", max_photos: 10}
+  print: {title_max: 60, tags_max: 15}
+
+outlets:
+  # ------------------------------------------------------------------ DIGITAL FILES
+  - id: etsy
+    name: Etsy
+    line: digital
+    built: live
+    verdict: go
+    fit: The shop today. The factory makes drafts through Etsy's API and you publish them.
+    fees: Not re-read here (etsy.com is not readable from this box; the API is).
+    ai: label
+    ai_note: The listing editor's "With an AI generator" answer is set by hand on every draft; the API has no field for it.
+    route: api
+    entry: Open, live.
+    pack: none
+    src: ["out/spec/etsy-oas.json"]
+
+  - id: creative_fabrica
+    name: Creative Fabrica
+    line: digital
+    built: pack
+    verdict: go
+    fit: The same crafter audience (PNG, SVG, EPS, DXF graphics). Bundles of similar designs are what it asks for.
+    fees: Seller keeps 50% of the net price on single sales, plus a share of the subscription pool by points. Non-exclusive.
+    ai: label
+    ai_note: Terms V1.6 (2026-04-10) require an AI-made product to be put in the "AI-Generated" category at upload.
+    route: manual
+    route_note: Each product is reviewed. One ZIP per product, no own licence file inside. No upload API found.
+    entry: Application; only designers who already have another online store (the Etsy shop counts).
+    pack: digital
+    pack_rules: {one_zip: true, title_max: 100}
+    src: ["https://www.creativefabrica.com/designers-terms-conditions/", "https://help.creativefabrica.com/hc/en-us/articles/25796577543196", "https://www.creativefabrica.com/the-artistry/designer-stories/how-to-open-a-store-on-creative-fabrica/"]
+    unverified: [payout threshold, any bulk upload]
+
+  - id: gumroad
+    name: Gumroad
+    line: digital
+    built: pack
+    verdict: go
+    fit: Own storefront, no craft shoppers of its own. Better for bundles than 3.50 singles (the fee on a 3.50 single is 0.85).
+    fees: 10% + 0.50 per sale; 30% when the buyer comes through Gumroad Discover.
+    ai: unknown
+    ai_note: The prohibited list (revised 2026-09-16) bans "AI services" and resold private-label products; files made with AI are not named.
+    route: api
+    route_note: The only digital outlet with a documented product API (POST /products, POST /files/presign, POST /files/complete). Publishing to it from the factory needs your account and an access token; not built.
+    entry: Sign-up (not read).
+    pack: digital
+    pack_rules: {min_price: 5.0}
+    src: ["https://gumroad.com/pricing", "https://gumroad.com/api", "https://gumroad.com/prohibited"]
+    unverified: [sign-up requirements]
+
+  - id: creative_market
+    name: Creative Market
+    line: digital
+    built: pack
+    verdict: later
+    fit: Designers more than crafters. Products go live at once, seller sets the price, non-exclusive.
+    fees: Seller gets 50% of net revenue (shop terms updated 2026-09-22).
+    ai: label
+    ai_note: Upload asks whether the product was primarily made with generative AI and shows a label.
+    route: manual
+    entry: Application with an online portfolio and links to where you already sell.
+    pack: digital
+    src: ["https://creativemarket.com/terms/shops", "https://support.creativemarket.com/hc/en-us/articles/26926388691099", "https://creativemarket.com/sell"]
+
+  - id: so_fontsy
+    name: So Fontsy
+    line: digital
+    built: pack
+    verdict: later
+    fit: The closest product match (cut files, sublimation prints, clip art).
+    fees: The split is not published. So Fontsy sets minimum prices, wants a free item on rotation, and a monthly-bundle item is exclusive for 90 days.
+    ai: unknown
+    ai_note: No AI sentence in the sellers agreement or terms (2023-02-28). Ask before applying.
+    route: manual
+    entry: Application, reviewed by hand, up to 14 business days.
+    pack: digital
+    src: ["https://sofontsy.com/pages/open-shop", "https://sofontsy.com/pages/sellers-agreement"]
+    unverified: [revenue split, AI policy]
+
+  - id: shopify_digital
+    name: Own store on Shopify (digital downloads)
+    line: digital
+    built: none
+    verdict: later
+    fit: An own store. The same store is what Google, Meta and Pinterest need for the pressed shirts, so it is counted there.
+    fees: Basic 39 a month (29 billed yearly), cards 2.9% + 0.30. The Digital Downloads app is Shopify's and free.
+    ai: allowed
+    route: api
+    route_note: productCreate (scope write_products). Attaching the download file through the API is not verified.
+    entry: Paid plan.
+    pack: none
+    src: ["https://www.shopify.com/pricing", "https://apps.shopify.com/digital-downloads", "https://shopify.dev/docs/api/admin-graphql/latest/mutations/productCreate"]
+    unverified: [file attach by API]
+
+  - id: payhip
+    name: Payhip
+    line: digital
+    built: pack
+    verdict: later
+    fit: Own storefront, the cheap one. No shoppers of its own.
+    fees: Free plan 5% per sale; 29 a month 2%; 99 a month 0%; PayPal or Stripe fees on top.
+    ai: unknown
+    route: manual
+    route_note: The API covers coupons and licence keys only.
+    entry: Sign-up (not read).
+    pack: digital
+    src: ["https://payhip.com/pricing", "https://payhip.com/api-reference"]
+
+  - id: kofi
+    name: Ko-fi Shop
+    line: digital
+    built: pack
+    verdict: later
+    fit: Own storefront for an existing following.
+    fees: 5% on the free plan, or 0% on Gold at 12 a month; processor fees extra.
+    ai: unknown
+    route: manual
+    entry: Sign-up (not read).
+    pack: digital
+    src: ["https://ko-fi.com/pricing"]
+
+  - id: adobe_stock
+    name: Adobe Stock
+    line: digital
+    built: none
+    verdict: later
+    fit: Single stock vectors and illustrations only (AI, EPS, SVG; PNG not listed), no bundles. Could take the clip-art icons.
+    fees: 33% royalty on still images; 25 minimum payout.
+    ai: label
+    ai_note: The "Created using generative AI tools" box is required (guidelines 2026-06-11).
+    route: manual
+    entry: Not read.
+    pack: none
+    src: ["https://helpx.adobe.com/stock/contributor/help/generative-ai-content.html", "https://contributor.stock.adobe.com/royalties"]
+    unverified: [SFTP or CSV upload]
+
+  - id: magnific
+    name: Freepik (now Magnific)
+    line: digital
+    built: none
+    verdict: later
+    fit: Vectors for subscribers. Its rule against auto-traced vectors is a risk for the factory's traced SVGs.
+    fees: 50% of a subscriber's net revenue, divided by that subscriber's downloads.
+    ai: label
+    route: bulk
+    route_note: Web and CSV; FTP after 500 published files (seen in a search extract only).
+    entry: Sign-up and a first review (search extract only).
+    pack: none
+    src: ["https://www.magnific.com/ai/contributors/ai-generated-resources-general-guidelines", "https://www.magnific.com/ai/contributors/pay-per-download-and-rpi"]
+    unverified: [payout minimum, FTP rule]
+
+  - id: cricut_artist
+    name: Cricut Contributing Artist
+    line: digital
+    built: none
+    verdict: later
+    fit: Single-image SVGs inside Cricut Design Space.
+    fees: 50/50 on single purchases. Non-exclusive.
+    ai: unknown
+    route: manual
+    entry: Sign-ups on hold.
+    pack: none
+    src: ["https://artist.cricut.com/"]
+
+  - id: silhouette_store
+    name: Silhouette Design Store
+    line: digital
+    built: none
+    verdict: later
+    fit: Probably fits (cut files). Terms are not public.
+    fees: Not public.
+    ai: unknown
+    route: manual
+    entry: By email to the artist team.
+    pack: none
+    src: ["https://www.silhouettedesignstore.com/legal"]
+    unverified: [everything but the contact route]
+
+  - id: tpt
+    name: Teachers Pay Teachers
+    line: digital
+    built: none
+    verdict: avoid
+    fit: Classroom clip art only.
+    fees: Basic 29 once, seller keeps 55%, 0.30 per resource. The better tier forces exclusivity.
+    ai: unknown
+    route: manual
+    entry: Paid membership.
+    pack: none
+    src: ["https://help.teacherspayteachers.com/hc/en-us/articles/360044219891"]
+
+  - {id: design_bundles, name: Design Bundles / Font Bundles, line: digital, built: none, verdict: closed, fit: Fits, but it is not taking new stores "for the foreseeable future" (page modified 2023-08-07)., fees: Not verified., ai: unknown, route: manual, entry: Closed to new stores., pack: none, src: ["https://fontbundles.freshdesk.com/en/support/solutions/articles/42000103155-opening-a-store-on-design-bundles"]}
+  - {id: hungry_jpeg, name: TheHungryJPEG, line: digital, built: none, verdict: closed, fit: No longer a marketplace; it is now an AI vector generator., fees: None., ai: unknown, route: manual, entry: None., pack: none, src: ["https://thehungryjpeg.com/about"]}
+  - {id: envato, name: Envato (Market and Elements), line: digital, built: none, verdict: avoid, fit: AI-generated content may not be submitted; new author applications are paused., fees: None read., ai: banned, route: manual, entry: Paused., pack: none, src: ["https://help.author.envato.com/hc/en-us/articles/13313674070681"]}
+  - {id: shutterstock, name: Shutterstock, line: digital, built: none, verdict: avoid, fit: Contributors may not submit AI-generated content., fees: None read., ai: banned, route: manual, entry: None., pack: none, src: ["https://submit.shutterstock.com/help/en/articles/10594676"]}
+  - {id: canva_creators, name: Canva Creators, line: digital, built: none, verdict: avoid, fit: AI-generated content is not permitted (agreement effective 2026-01-14)., fees: Royalty programme., ai: banned, route: manual, entry: Application., pack: none, src: ["https://www.canva.com/help/updates-to-contributor-agreement-jan-2026/"]}
+  - {id: kittl_creators, name: Kittl Creators, line: digital, built: none, verdict: avoid, fit: Templates inside Kittl only; no programme for selling files., fees: Monthly pool by template use., ai: unknown, route: manual, entry: Application and a quiz., pack: none, src: ["https://kittl.com/partners/creators"]}
+  - {id: lemon_squeezy, name: Lemon Squeezy, line: digital, built: none, verdict: avoid, fit: Software sellers; mid-move to Stripe; its product API only reads., fees: 5% + 0.50., ai: unknown, route: manual, entry: Unclear., pack: none, src: ["https://www.lemonsqueezy.com/pricing", "https://docs.lemonsqueezy.com/api/products"]}
+  - {id: sellfy, name: Sellfy, line: digital, built: none, verdict: avoid, fit: Own storefront with no free plan and no shoppers., fees: "29, 79 or 159 a month, 0% fee, yearly sales caps.", ai: unknown, route: api, entry: 14-day trial., pack: none, src: ["https://sellfy.com/pricing/", "https://api.sellfy.com/"]}
+  - {id: stan_whop, name: Stan Store / Whop, line: digital, built: none, verdict: avoid, fit: Creator link pages and communities; a storefront fee with no craft buyers., fees: "Stan 29 or 99 a month; Whop 2.7% + 0.30.", ai: unknown, route: manual, entry: Open., pack: none, src: ["https://stan.store/blog/stan-store-pricing/", "https://docs.whop.com/fees.md"]}
+  - {id: meta_digital, name: Instagram / Facebook Shops (digital), line: digital, built: none, verdict: avoid, fit: Commerce policy bars selling downloadable digital content., fees: None., ai: unknown, route: manual, entry: Not allowed., pack: none, src: ["https://www.facebook.com/policies_center/commerce"]}
+  - {id: tiktok_digital, name: TikTok Shop (digital), line: digital, built: none, verdict: avoid, fit: Virtual goods are invite-only and design files are not on the list., fees: None., ai: unknown, route: manual, entry: Invite only., pack: none, src: ["https://seller-us.tiktok.com/university/essay?knowledge_id=7563407075510030"]}
+
+  # ------------------------------------------------------------------ PRINT ON DEMAND (someone else prints and ships)
+  - id: printify
+    name: Printify
+    line: pod
+    built: pack
+    verdict: go
+    fit: Prints and ships behind your own listings. Comfort Colors 1717 with front and back prints is in its catalog. Connects to Etsy, TikTok Shop (US), eBay, Amazon, Shopify.
+    fees: Free (5 stores) or Premium 39 a month for up to 20% off. You keep the margin over the base cost (CC1717 from 12.65).
+    ai: allowed
+    ai_note: Terms (2026-09-17) make the seller responsible for the content; no ban.
+    route: api
+    route_note: The only service whose docs show a script creating a product and publishing it to a connected Etsy shop (POST /v1/shops/{id}/products.json, then /publish.json; 200 publishes per 30 minutes). Publishing through it from the factory needs your account and an access token; not built.
+    entry: Open.
+    pack: print
+    src: ["https://developers.printify.com", "https://printify.com/pricing/", "https://printify.com/integrations/", "https://printify.com/terms-of-service/"]
+    unverified: [image upload call, sleeve prints]
+
+  - id: amazon_merch
+    name: Amazon Merch on Demand
+    line: pod
+    built: pack
+    verdict: go
+    fit: The largest shopper base. Amazon prints and ships.
+    fees: No fees. A royalty per sale (a standard tee at 19.99 pays 2.44 in the starting group).
+    ai: unknown
+    ai_note: No AI rule on its Content Policies or FAQ pages.
+    route: manual
+    route_note: By hand in its portal; a new account starts at 10 designs. PNG only.
+    entry: Application. A rejected request cannot be sent again, so it is worth doing carefully, once.
+    pack: print
+    src: ["https://merch.amazon.com/resource/201858630", "https://merch.amazon.com/resource/201858580", "https://merch.amazon.com/resource/201846470"]
+    unverified: [required pixel size]
+
+  - id: threadless
+    name: Threadless Artist Shops
+    line: pod
+    built: pack
+    verdict: go
+    fit: An own shop on Threadless plus its marketplace. No limit on submissions.
+    fees: Free. You keep retail minus the base fee, paid monthly.
+    ai: label
+    ai_note: AI is allowed when the product description names the tools used. Designs that look bulk-made with no artistic intent can be removed.
+    route: manual
+    entry: Open (from memory).
+    pack: print
+    pack_rules: {ai_line: "Designed with the assistance of AI tools: a local Qwen image model for any pictures, a local Qwen text model for wording help. The lettering is set in code."}
+    src: ["https://www.threadless.com/info/anti-hate", "https://artistshopshelp.threadless.com/article/207-what-is-your-policy-on-payment-of-artist-earnings"]
+
+  - id: zazzle
+    name: Zazzle
+    line: pod
+    built: pack
+    verdict: later
+    fit: A marketplace with many product types.
+    fees: You set the royalty; fees apply above 10%. Payout from 50.
+    ai: label
+    ai_note: Designs with AI content are tagged generativecontent (policy as quoted on Zazzle's own forum, 2023).
+    route: manual
+    route_note: Scripts for posting products are barred by the creator agreement.
+    entry: Open (from memory).
+    pack: print
+    pack_rules: {extra_tags: [generativecontent]}
+    src: ["https://www.zazzle.com/terms/updated_creator_license_agreement", "https://community.zazzle.com/t/how-to-post-and-tag-ai-generated-products-on-zazzle/10778"]
+
+  - id: printful
+    name: Printful
+    line: pod
+    built: none
+    verdict: later
+    fit: Better streetwear blanks (Comfort Colors 1717, Shaka Wear heavyweight). Connects to Etsy, Shopify, TikTok, Amazon, eBay.
+    fees: Free, or Growth 24.99 a month. Margin over base cost.
+    ai: allowed
+    ai_note: No AI clause in its terms (2026-09-15).
+    route: api
+    route_note: Its Products API is for own-store setups; it says it will never manage products on outside platforms.
+    entry: Open.
+    pack: none
+    src: ["https://developers.printful.com/docs/", "https://www.printful.com/pricing", "https://www.printful.com/integrations"]
+
+  - id: gelato
+    name: Gelato
+    line: pod
+    built: none
+    verdict: later
+    fit: For an own-brand store later; streetwear blanks (AS Colour, Shaka Wear, Stanley/Stella).
+    fees: No commission; margin over base cost.
+    ai: unknown
+    route: api
+    entry: Open.
+    pack: none
+    src: ["https://www.gelato.com/pricing", "https://dashboard.gelato.com/docs/ecommerce/products/create-from-template/"]
+    unverified: [AI policy]
+
+  - id: redbubble
+    name: Redbubble
+    line: pod
+    built: pack
+    verdict: later
+    fit: Workable but costly on the starting tier.
+    fees: A platform fee on monthly earnings by tier (Standard 50%, Premium 20%, Pro none); Redbubble assigns the tier.
+    ai: allowed
+    ai_note: No AI clause found in the user agreement or guidelines beyond a nudity rule.
+    route: manual
+    route_note: 30 works a day. An account uploading by bot or any automated means can be deleted.
+    entry: Open (from memory).
+    pack: print
+    src: ["https://help.redbubble.com/hc/en-us/articles/50959863016724", "https://help.redbubble.com/hc/en-us/articles/202270929-Community-and-Content-Guidelines"]
+
+  - id: teepublic
+    name: TeePublic
+    line: pod
+    built: pack
+    verdict: later
+    fit: Workable; new accounts may not show in search until reviewed.
+    fees: Fixed earnings per sale by account category; payout from 20.
+    ai: allowed
+    route: manual
+    route_note: 25 designs a day. Wants files of at least 5000 x 5500 px for every product (search extract); the factory's PNGs are 3600 px.
+    entry: Open, "Pending" until reviewed.
+    pack: print
+    src: ["https://www.teepublic.com/terms", "https://teepublic.zendesk.com/hc/en-us/articles/15382498334231"]
+    unverified: [earnings chart, file size rule]
+
+  - {id: spreadshirt, name: Spreadshirt / Spreadshop, line: pod, built: none, verdict: later, fit: Marketplace plus a free own storefront., fees: Commission amounts not verified., ai: allowed, route: manual, entry: Open (from memory)., pack: none, src: ["https://www.spreadshirt.com/blog/2024/06/07/ai-and-designs-dos-donts/", "https://www.spreadshop.com"]}
+  - {id: apliiq_tapstitch, name: Apliiq / Tapstitch, line: pod, built: none, verdict: later, fit: Streetwear-minded fulfilment behind a Shopify store (heavyweight and oversized blanks)., fees: Margin over base cost., ai: unknown, route: manual, entry: Open; needs a Shopify or WooCommerce store., pack: none, src: ["https://www.apliiq.com/site/dropshipping", "https://tapstitch.com"]}
+  - {id: customcat_gooten, name: CustomCat / Gooten, line: pod, built: none, verdict: avoid, fit: "Fulfilment with no listing API (CustomCat) or sales-led onboarding (Gooten).", fees: "CustomCat Pro 30 a month; Gooten not public.", ai: unknown, route: manual, entry: Open / by sales contact., pack: none, src: ["https://customcat.com/integrations/customcat-api/", "https://www.gooten.com"]}
+  - {id: society6, name: Society6, line: pod, built: none, verdict: avoid, fit: Curated and application-only; "No AI-generated art"., fees: 5-10% markup., ai: banned, route: manual, entry: Application with a portfolio., pack: none, src: ["https://help.society6.com/en-US/how-do-i-become-an-artist-with-society6-6266671"]}
+  - {id: spring, name: Spring (Teespring), line: pod, built: none, verdict: closed, fit: Closed; stores stopped taking orders 2026-10-28., fees: None., ai: unknown, route: manual, entry: Closed., pack: none, src: ["https://www.amazecommerce.com/spring-update"]}
+  - {id: dbh, name: Design By Humans, line: pod, built: none, verdict: closed, fit: The site did not load on 2026-11-11; treated as gone until you see it open., fees: Not verified., ai: unknown, route: manual, entry: Unknown., pack: none, src: [], unverified: [everything]}
+  - {id: wall_art, name: Displate / Fine Art America, line: pod, built: none, verdict: avoid, fit: Posters and wall art, not apparel., fees: Per-size royalty / own markup., ai: unknown, route: manual, entry: Open., pack: none, src: ["https://displate.com/about-faq", "https://fineartamerica.com/membershipplans.html"]}
+  - {id: bonfire_contrado, name: Bonfire / Contrado, line: pod, built: none, verdict: avoid, fit: Bonfire brings no shoppers; Contrado makes cut-and-sew all-over prints., fees: Profit over base / 20-25% commission., ai: unknown, route: manual, entry: Open., pack: none, src: ["https://www.bonfire.com/pro/terms/", "https://www.contrado.com/sell-art-online"]}
+
+  # ------------------------------------------------------------------ PRESSED SHIRTS (made in-house)
+  - id: etsy_physical
+    name: Etsy (pressed shirts)
+    line: physical
+    built: pack
+    verdict: go
+    fit: The shop that already has the buyers. The Shirts page builds the listing and mock-ups for each design you pick; nothing has been sent to Etsy yet.
+    fees: Not re-read here.
+    ai: label
+    route: api
+    route_note: The calls for sizes, colors, shipping and the production partner exist; publishing pressed shirts is still switched off.
+    entry: Open, live shop.
+    pack: none
+    src: ["out/spec/etsy-oas.json"]
+
+  - id: shopify_store
+    name: Own store on Shopify
+    line: physical
+    built: none
+    verdict: go
+    fit: The hub. Google free listings, Meta Shops, Pinterest catalogs and the Shop app all need an own site with its own checkout.
+    fees: Basic 39 a month (29 billed yearly), cards 2.9% + 0.30.
+    ai: allowed
+    route: api
+    route_note: productCreate, API version 2026-10.
+    entry: Open, paid plan.
+    pack: none
+    src: ["https://www.shopify.com/pricing", "https://shopify.dev/docs/api/admin-graphql/latest/mutations/productCreate"]
+
+  - id: free_feeds
+    name: Google free listings, Meta Shops, Pinterest catalogs, Shop app
+    line: physical
+    built: none
+    verdict: go
+    fit: Free product feeds from an own store. Meta Shops has had no checkout of its own since September 2025; buyers finish on your site.
+    fees: No selling fee read on any of them.
+    ai: label
+    ai_note: Google wants AI-made listing images and text labelled in the feed (IPTC DigitalSourceType; structured_title / structured_description).
+    route: feed
+    entry: After the own store. Meta's commerce review can take up to 4 weeks; Pinterest needs a claimed site with shipping and refund pages.
+    pack: none
+    src: ["https://support.google.com/merchants/answer/9199328", "https://support.google.com/merchants/answer/14743464", "https://www.facebook.com/business/help/1314349509894768", "https://help.pinterest.com/en/business/article/before-you-get-started-with-catalogs"]
+
+  - id: tiktok_shop
+    name: TikTok Shop (US)
+    line: physical
+    built: none
+    verdict: go
+    fit: A streetwear audience and the lowest marketplace fee read. The catch is dispatch within 2 business days until its Made-to-Order feature unlocks.
+    fees: 6% referral on the menswear rows read (page updated 2026-10-08). Blogs report a rise to 8%; not confirmed on a TikTok page.
+    ai: label
+    ai_note: Content fully made or heavily edited with AI must be disclosed, and images must match the product. Nothing read bans AI artwork on the shirt.
+    route: api
+    route_note: A partner API exists; its docs did not load.
+    entry: Open sign-up with business documents (ID, EIN, W-9). No follower rule on the page read.
+    pack: none
+    src: ["https://seller-us.tiktok.com/university/essay?knowledge_id=5988482086864682", "https://seller-us.tiktok.com/university/essay?knowledge_id=3995852763301633", "https://seller-us.tiktok.com/university/essay?knowledge_id=6719693841286958"]
+    unverified: [current referral fee, partner API]
+
+  - id: ebay
+    name: eBay
+    line: physical
+    built: none
+    verdict: go
+    fit: Open entry and you set your own handling time, which suits made-to-order.
+    fees: 250 free listings a month, then 0.35; 13.6% of the sale plus 0.30 or 0.40 per order (most categories).
+    ai: allowed
+    ai_note: eBay's AI page sets no seller rule.
+    route: api
+    route_note: Inventory API; needs a developer account. Listings made by API can only be changed by API.
+    entry: Open.
+    pack: none
+    src: ["https://www.ebay.com/help/selling/fees-credits-invoices/selling-fees?id=4822", "https://developer.ebay.com/api-docs/sell/inventory/overview.html"]
+
+  - id: depop
+    name: Depop
+    line: physical
+    built: none
+    verdict: later
+    fit: A streetwear buyer base. Its rules on new self-made goods could not be read.
+    fees: No selling fee in the US; 3.3% + 0.45 payment processing; optional boost 12%.
+    ai: unknown
+    route: manual
+    entry: Open.
+    pack: none
+    src: ["https://depophelp.zendesk.com/hc/en-gb/articles/360001791127-Seller-fees-and-charges"]
+    unverified: [item rules, shipping rules]
+
+  - id: faire
+    name: Faire (wholesale)
+    line: physical
+    built: none
+    verdict: later
+    fit: Selling to shops in quantity.
+    fees: 15% on marketplace orders plus 10 on a new retailer's first order; 0% for retailers you bring.
+    ai: unknown
+    route: manual
+    entry: Application.
+    pack: none
+    src: ["https://faire.com/how-faire-works"]
+    unverified: [eligibility detail, lead-time rules]
+
+  - id: amazon_handmade
+    name: Amazon Handmade
+    line: physical
+    built: none
+    verdict: later
+    fit: Its own page names "a t-shirt or mug with a graphic" as eligible. Application and audit; how it treats printed blanks in practice is not verified.
+    fees: 15% (minimum 0.30); the 39.99 monthly fee is waived after the first month.
+    ai: unknown
+    route: api
+    entry: Application and audit.
+    pack: none
+    src: ["https://sell.amazon.com/programs/handmade", "https://sell.amazon.com/pricing"]
+
+  - id: whatnot
+    name: Whatnot (live selling)
+    line: physical
+    built: none
+    verdict: later
+    fit: Stocked drops sold live; poor for made-to-order.
+    fees: 8% on fashion plus 2.9% + 0.30.
+    ai: unknown
+    route: api
+    entry: Seller sign-up (steps not verified).
+    pack: none
+    src: ["https://help.whatnot.com/hc/en-us/articles/4847069165965-Whatnot-seller-fees"]
+
+  - {id: square_bigcartel, name: Square Online / Big Cartel, line: physical, built: none, verdict: later, fit: Cheaper own-store options. Square shares one catalog with a card reader for pop-ups., fees: "Square free plan 3.3% + 0.30; Big Cartel free, 15 or 30 a month.", ai: allowed, route: manual, entry: Open., pack: none, src: ["https://squareup.com/us/en/pricing", "https://www.bigcartel.com/pricing"]}
+  - {id: amazon_seller, name: Amazon (regular seller), line: physical, built: none, verdict: later, fit: Possible; clothing gating and barcode rules could not be read without a login., fees: "39.99 a month; clothing 5%, 10% or 17% by price.", ai: unknown, route: api, entry: Open with documents., pack: none, src: ["https://sell.amazon.com/pricing"], unverified: [category gating, GTIN exemption]}
+  - {id: walmart, name: Walmart Marketplace, line: physical, built: none, verdict: avoid, fit: Wants GS1 barcodes and a history of marketplace success., fees: "No monthly fee; apparel 5%, 10% or 15%.", ai: unknown, route: api, entry: Application., pack: none, src: ["https://marketplace.walmart.com/"]}
+  - {id: poshmark_mercari, name: Poshmark / Mercari, line: physical, built: none, verdict: avoid, fit: Resale apps; marginal for new made-to-order goods., fees: "Poshmark 20% (2.95 under 15); Mercari 10%.", ai: unknown, route: manual, entry: Open., pack: none, src: ["https://support.poshmark.com/s/article/297755057", "https://www.mercari.com/us/help_center/article/169/"]}
+  - {id: handmade_com, name: handmade.com, line: physical, built: none, verdict: avoid, fit: Bans AI-generated designs and printing on bought blanks., fees: Not read., ai: banned, route: manual, entry: None., pack: none, src: ["https://handmade.com/prohibited-items"]}
+  - {id: goimagine, name: Goimagine, line: physical, built: none, verdict: closed, fit: The domain is parked; treated as gone., fees: None., ai: unknown, route: manual, entry: Gone., pack: none, src: ["https://goimagine.com/pricing/"]}
+  - {id: others_physical, name: Bonanza / Storenvy / Temu / Shein / Michaels MakerPlace / YouTube Shopping, line: physical, built: none, verdict: avoid, fit: "A joining fee with unknown traffic (Bonanza), unverifiable or unpublished terms (Storenvy, Temu, Shein, MakerPlace), or a partner-programme channel first (YouTube Shopping).", fees: Mostly not verified., ai: unknown, route: manual, entry: Varies., pack: none, src: ["https://bonanza.zendesk.com/hc/en-us/articles/360000605292-Bonanza-Pricing", "https://seller.temu.com/"], unverified: [most terms]}

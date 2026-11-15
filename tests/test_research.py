@@ -34,7 +34,8 @@ R.llm_json = lambda s, u, log=print, retries=2: {"findings": [
     {"kind": "event", "subject": "Galentine's Day", "summary": "Friends celebrate the day before.", "evidence_text": "celebrated on February 13 by women who honor their female friendships"},
     {"kind": "saying", "subject": "made up", "summary": "Invented.", "evidence_text": "Galentine's Day was invented by a famous candy company in 1950"},
     {"kind": "imagery", "subject": "short", "summary": "Too short.", "evidence_text": "small candies"}]}
-(tmp / "inbox" / "hov.txt").write_text("# my finds\nPalentine's brunch shirts sell\n")
+(tmp / "inbox" / "testniche-hov.txt").write_text("# my finds\nPalentine's brunch shirts sell\n")   # 2026-11-12: ALMANAC reads only <niche>-*.txt
+(tmp / "inbox" / "othernich-hov.txt").write_text("Another niche's line\n")
 a = types.SimpleNamespace(niche="testniche", topics="Galentine's Day", peak="02-14", max_articles=5, chunks=1, dry_run=False, no_discover=True, discover_top=0)
 almanac.cmd_run(a)
 lib = R.read_library("testniche")
@@ -43,6 +44,7 @@ check("evidence not in the text: dropped", not any("candy company" in f["evidenc
 check("evidence under 25 characters: dropped", not any(f["evidence_text"] == "small candies" for f in lib))
 check("every finding has source, license and date", all(f["source"] and f["license"] and f["fetched"] for f in lib))
 check("Hov's inbox line kept as hov_note", any(f["kind"] == "hov_note" and "Palentine" in f["summary"] for f in lib))
+check("another niche's inbox file not read", not any("Another niche" in f["summary"] for f in lib))
 almanac.cmd_run(a); check("a second run adds no duplicates", len(R.read_library("testniche")) == len(lib))
 
 # 3. MUSE: limits, WARDEN, duplicates, then approve -> write

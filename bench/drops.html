@@ -1,0 +1,202 @@
+<!doctype html>
+<!-- bench/drops.html rev2 — 2026-11-15 PST — in the ewhaus palette (Hov: "can the color way of the the ewhaus suit in bench be the color palette that ewhaus uses?"). Drops: the ewhaus drop line (agents/drops.py; Hov: "let's build what's not built yet on the ewhaus side").
+     A drop is 12 pieces, one niche, one story. Hov adds candidates, keeps or kills each with a note, sets each kept piece's print spec, and
+     makes the DTF files for his own press. Nothing here goes to Etsy or the nightly cycle; ewhaus artwork is never sold as files. -->
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BENCH Drops</title>
+<style>
+  /* ewhaus palette (refs/ewhaus color-swatch.ai): logo #F4B8A6, highlight 1 #E6A89C, highlight 2 #FF9E80, white, black */
+  :root{--bg:#000;--panel:#121010;--line:#2c2523;--ink:#fff;--quiet:#c9b4ad;--purple:#f4b8a6;--peridot:#e6a89c;--red:#ff9e80;--peach:#f4b8a6;--amber:#ff9e80}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  header{display:flex;align-items:center;gap:18px;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5;flex-wrap:wrap}
+  header a{color:var(--quiet);text-decoration:none;padding:6px 10px;border-radius:8px} header a.on{color:var(--ink);background:var(--panel)}
+  main{padding:16px;max-width:1500px;margin:0 auto} .quiet{color:var(--quiet);font-size:13px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+  .chip{font:inherit;font-size:13px;background:none;border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer;color:var(--quiet);min-height:36px}
+  .chip.on{color:var(--ink);border-color:var(--peach)} .chip small{opacity:.75}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}
+  .panel h2{margin:0 0 4px;font-size:18px} .story{margin:4px 0 8px}
+  .bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:8px 0} .bar i{display:block;height:100%;background:var(--peach)}
+  .stage{font-size:12px;border:1px solid var(--peach);color:var(--peach);border-radius:999px;padding:1px 9px;margin-left:6px;vertical-align:2px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px;margin-top:12px}
+  .card{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:8px;min-width:0} .card.keep{border-color:var(--peach)} .card.kill{opacity:.45}
+  .shot{border-radius:8px;aspect-ratio:1;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .shot img{max-width:92%;max-height:92%;display:block}
+  .bg-dark .shot{background:#2a2a2c} .bg-light .shot{background:#c9c7c3}
+  .meta{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0 6px;font-size:13px} .pid{font-weight:700}
+  .tag{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--quiet);overflow-wrap:anywhere}
+  .warn{color:var(--amber);font-size:13px;margin:4px 0} .hold{color:var(--red);font-size:13px;margin:4px 0;font-weight:600}
+  .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}
+  .act{font:inherit;font-size:13px;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 14px;cursor:pointer;min-height:40px}
+  .act:disabled{opacity:.4;cursor:default}
+  button.keep.on{background:var(--peach);border-color:var(--peach);color:#2a1712} button.kill.on{background:#000;border-color:var(--red);color:var(--red)}
+  button.main{background:var(--peach);border-color:var(--peach);color:#000;font-weight:600}
+  input,select,textarea{font:inherit;font-size:14px;background:#000;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px;min-height:40px;max-width:100%}
+  textarea{width:100%;min-height:56px;resize:vertical} input.num{width:72px}
+  details{margin-top:6px} summary{cursor:pointer;color:var(--quiet);font-size:13px;padding:6px 0}
+  .form{display:grid;gap:8px;max-width:640px} .form label{display:grid;gap:4px;font-size:13px;color:var(--quiet)}
+  .dtf a{color:var(--peach);font-size:13px;overflow-wrap:anywhere}
+  #msg{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:var(--red);color:#000;padding:8px 14px;border-radius:8px;display:none;max-width:90vw;z-index:9}
+  #msg.ok{background:var(--peach)}
+  .wm{font-weight:800;letter-spacing:-.02em;color:var(--peach)} .wm i{font-family:Georgia,'Times New Roman',serif;font-weight:400}
+  header a.on{color:#000;background:var(--peach)}
+  :focus-visible{outline:2px solid #fff;outline-offset:1px}
+</style>
+</head>
+<body>
+<header><b>BENCH <span class="wm">ew<i>haus</i></span></b><a href="/">Approve</a><a href="/designs">Designs</a><a href="/floor">Floor</a><a href="/desk">Desk</a><a href="/spots">Spots</a><a href="/fonts">Fonts</a><a href="/pictures">Pictures</a><a href="/shirts">Shirts</a><a href="/videos">Videos</a><a href="/social">Social</a><a href="/outlets">Outlets</a><a href="/run">Run</a><a href="/control">Control</a><a href="/drops" class="on">Drops</a></header>
+<main>
+  <p class="quiet">ewhaus drops: 12 pieces, one niche, one story, released together. Add candidates, keep or kill each with a note, give each kept piece its print spec, then make the DTF files for your press. Nothing here goes to Etsy or the nightly run, and ewhaus artwork is never sold as files.</p>
+  <div class="chips" id="drops"></div>
+  <details id="newbox" class="panel"><summary>New drop</summary>
+    <form class="form" id="newform">
+      <label>Title <input name="title" required maxlength="80" placeholder="Sovereign Children"></label>
+      <label>Niche <select name="niche" id="niche"></select></label>
+      <label>Story, in a sentence or two <textarea name="story" required maxlength="600"></textarea></label>
+      <div><button class="act main" type="submit">Make the drop</button></div>
+    </form>
+  </details>
+  <div id="drop"></div>
+</main>
+<div id="msg" role="status"></div>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function localGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+function localSet(k, v){ try { localStorage.setItem(k, v); } catch(e){} }
+function flash(t, ok){ const m = document.getElementById('msg'); m.textContent = t; m.className = ok ? 'ok' : ''; m.style.display = 'block'; clearTimeout(flash.t); flash.t = setTimeout(() => m.style.display = 'none', 4000); }
+const SHOWS = {todo: 'To judge', keep: 'Kept', kill: 'Killed', all: 'All'};
+let cur = localGet('drops-drop') || '', show = localGet('drops-show') || 'all', bg = localGet('drops-bg') || 'dark', D = null, LOC = {}, BLANKS = [];
+
+async function post(url, body){
+  const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const j = await r.json().catch(() => ({}));
+  if(!r.ok) throw new Error(j.detail || `Not saved (${r.status})`);
+  return j;
+}
+async function load(){
+  const r = await fetch('/api/drops' + (cur ? `?drop=${encodeURIComponent(cur)}` : ''));
+  if(r.status === 404 && cur){ cur = ''; localSet('drops-drop', ''); return load(); }
+  if(!r.ok){ document.getElementById('drop').innerHTML = '<p class="quiet">Could not load.</p>'; return; }
+  const d = await r.json(); LOC = d.locations; BLANKS = d.blanks;
+  document.getElementById('niche').innerHTML = d.niches.map(n => `<option>${esc(n)}</option>`).join('');
+  if(!cur && d.drops.length){ cur = d.drops[d.drops.length - 1].drop_id; return load(); }
+  document.getElementById('drops').innerHTML = d.drops.map(s => `<button class="chip ${s.drop_id===cur?'on':''}" data-drop="${esc(s.drop_id)}">${esc(s.title)} <small>${s.kept}/${s.target} kept · ${esc(s.stage)}</small></button>`).join('')
+    || '<p class="quiet">No drops yet. Make the first one below.</p>';
+  if(!d.drops.length) document.getElementById('newbox').open = true;
+  D = d.drop || null; render();
+}
+function render(){
+  const box = document.getElementById('drop');
+  if(!D){ box.innerHTML = ''; return; }
+  const pct = Math.min(100, Math.round(100 * D.kept / D.target));
+  const missing = Object.entries(D.missing || {}).map(([p, g]) => `<li>${esc(p)}: ${g.map(esc).join('; ')}</li>`).join('');
+  const ps = D.pieces.filter(p => show === 'all' || (show === 'todo' ? !p.verdict : p.verdict === show));
+  box.innerHTML = `
+    <section class="panel">
+      <h2>${esc(D.title)}<span class="stage">${esc(D.stage)}</span></h2>
+      <div class="quiet">${esc(D.niche)} · words file <code>${esc(D.words_file)}</code></div>
+      <p class="story">${esc(D.story)}</p>
+      <div class="bar" role="img" aria-label="${D.kept} of ${D.target} kept"><i style="width:${pct}%"></i></div>
+      <div class="quiet">${D.kept} of ${D.target} kept · ${D.to_judge} to judge · ${D.killed} killed${D.held ? ` · <b style="color:var(--red)">${D.held} held</b>` : ''}</div>
+      ${missing ? `<details><summary>What the kept pieces still need</summary><ul class="quiet">${missing}</ul></details>` : ''}
+      <div class="row">
+        <label class="act" style="display:inline-flex;align-items:center;cursor:pointer">Add images<input type="file" id="files" accept="image/png,image/jpeg,image/webp" multiple hidden></label>
+        <button class="act" data-act="export-all" ${D.kept ? '' : 'disabled'}>Make DTF files for every kept piece</button>
+        <button class="act main" data-act="release" ${D.stage === 'ready' ? '' : 'disabled'} title="Marks the drop released. Sends nothing anywhere.">Mark released</button>
+      </div>
+      <div class="row quiet">Shirt behind the art:
+        <button class="chip ${bg==='dark'?'on':''}" data-bg="dark">Washed black</button><button class="chip ${bg==='light'?'on':''}" data-bg="light">Light gray</button>
+      </div>
+      <div class="chips">${Object.entries(SHOWS).map(([k, v]) => `<button class="chip ${k===show?'on':''}" data-show="${k}">${v}</button>`).join('')}</div>
+    </section>
+    <div class="grid bg-${bg}">${ps.map(card).join('') || '<p class="quiet">Nothing here.</p>'}</div>`;
+  document.getElementById('files').addEventListener('change', upload);
+}
+function specRows(p){
+  const rows = (p.spec && p.spec.prints && p.spec.prints.length) ? p.spec.prints : [{location: 'back', w_in: '', h_in: ''}];
+  return rows.map(r => `<div class="row sp">
+      <select aria-label="Print location">${Object.entries(LOC).map(([k, v]) => `<option value="${k}" ${k===r.location?'selected':''}>${esc(v)}</option>`).join('')}</select>
+      <input class="num" inputmode="decimal" aria-label="Width in inches" placeholder="W in" value="${esc(r.w_in)}"> ×
+      <input class="num" inputmode="decimal" aria-label="Height in inches" placeholder="H in" value="${esc(r.h_in)}">
+      <button class="act" type="button" data-act="rmrow" aria-label="Remove this print">✕</button></div>`).join('');
+}
+function card(p){
+  const i = D.pieces.indexOf(p), held = !!p.hold;
+  const sp = p.spec && p.spec.prints ? p.spec.prints.map(x => `${esc(LOC[x.location] || x.location)} ${x.w_in}×${x.h_in} in`).join(' · ') : 'no spec yet';
+  return `<div class="card ${p.verdict || ''}" data-i="${i}">
+    <div class="shot">${p.img ? `<img src="${esc(p.img)}" alt="Piece ${esc(p.piece_id)}, from ${esc(p.from)}" loading="lazy">` : '<span class="quiet">no preview</span>'}</div>
+    <div class="meta"><span class="pid">${esc(p.piece_id)}</span><span class="tag">${esc(p.source)}</span><span class="tag">${esc(p.from)}</span><span class="tag">${p.px ? p.px.join('×') + ' px' : ''}</span></div>
+    ${held ? `<div class="hold">HELD: ${esc(p.hold)}</div>` : ''}
+    ${p.transparent ? '' : '<div class="warn">No transparent background: fine to judge, but not a print file. Replace it with a cut-out PNG before making DTF files.</div>'}
+    ${p.ocr_checked ? '' : '<div class="warn">Its words were not read when it was added (OCR unavailable), so the name check did not run.</div>'}
+    <div class="row">
+      <button class="act keep ${p.verdict==='keep'?'on':''}" data-act="keep" ${held ? 'disabled' : ''}>Keep</button>
+      <button class="act kill ${p.verdict==='kill'?'on':''}" data-act="kill">Kill</button>
+    </div>
+    <textarea aria-label="Note on ${esc(p.piece_id)}" placeholder="Note: what to change, or why">${esc(p.note)}</textarea>
+    <div class="row"><button class="act" data-act="note">Save note</button>${p.notes && p.notes.length > 1 ? `<span class="quiet">${p.notes.length} notes so far</span>` : ''}</div>
+    <details ${p.verdict==='keep' && !(p.spec && p.spec.prints) ? 'open' : ''}><summary>Print spec: ${sp}</summary>
+      <div class="specs">${specRows(p)}</div>
+      <div class="row"><button class="act" data-act="addrow">Add a print location</button></div>
+      <div class="row"><input class="colors" aria-label="Shirt colors" placeholder="Shirt colors, comma separated" value="${esc((p.spec && p.spec.colors || []).join(', '))}">
+        <select class="blank" aria-label="Blank">${BLANKS.map(b => `<option ${p.spec && p.spec.blank===b ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></div>
+      <div class="row"><button class="act main" data-act="spec">Save spec</button><button class="act" data-act="export" ${p.spec && p.spec.prints && !held ? '' : 'disabled'}>Make DTF files</button></div>
+      ${(p.dtf || []).length ? `<div class="dtf">${p.dtf.map(f => `<div><a href="${esc(f.url)}" download>${esc(LOC[f.location] || f.location)}: ${f.px.join('×')} px, prints ${f.print_in.join('×')} in</a>${f.soft ? ` <span class="warn">soft: the source gives ${f.source_dpi} DPI at this size</span>` : ''}</div>`).join('')}</div>` : ''}
+    </details>
+  </div>`;
+}
+async function upload(e){
+  const files = [...e.target.files]; let n = 0;
+  for(const f of files){
+    flash(`Adding ${f.name}…`, true);
+    try {
+      const r = await fetch(`/api/drops/upload?drop=${encodeURIComponent(cur)}&name=${encodeURIComponent(f.name)}`, {method: 'POST', headers: {'Content-Type': 'application/octet-stream'}, body: f});
+      const j = await r.json().catch(() => ({}));
+      if(!r.ok) throw new Error(j.detail || r.status);
+      n++; if(j.hold) flash(`${j.piece} is held: ${j.hold}`);
+    } catch(err){ flash(`${f.name} not added: ${err.message}`); }
+  }
+  if(n) flash(`${n} added`, true);
+  load();
+}
+document.getElementById('drop').addEventListener('click', async e => {
+  const b = e.target.closest('[data-act],[data-show],[data-bg]'); if(!b) return;
+  if(b.dataset.show){ show = b.dataset.show; localSet('drops-show', show); return render(); }
+  if(b.dataset.bg){ bg = b.dataset.bg; localSet('drops-bg', bg); return render(); }
+  const act = b.dataset.act, c = b.closest('.card'), p = c ? D.pieces[+c.dataset.i] : null;
+  try {
+    if(act === 'keep' || act === 'kill'){ await post('/api/drops/verdict', {drop: cur, piece: p.piece_id, verdict: p.verdict === act ? null : act, note: ''}); return load(); }
+    if(act === 'note'){ await post('/api/drops/note', {drop: cur, piece: p.piece_id, text: c.querySelector('textarea').value}); flash('Note saved', true); return load(); }
+    if(act === 'addrow'){ c.querySelector('.specs').insertAdjacentHTML('beforeend', specRows({spec: {prints: [{location: 'front_chest', w_in: '', h_in: ''}]}})); return; }
+    if(act === 'rmrow'){ const rows = c.querySelectorAll('.sp'); if(rows.length > 1) b.closest('.sp').remove(); return; }
+    if(act === 'spec'){
+      const prints = [...c.querySelectorAll('.sp')].map(r => ({location: r.querySelector('select').value, w_in: parseFloat(r.querySelectorAll('input')[0].value), h_in: parseFloat(r.querySelectorAll('input')[1].value)}));
+      if(prints.some(x => !(x.w_in > 0 && x.h_in > 0))) return flash('Give every print a width and a height in inches.');
+      await post('/api/drops/spec', {drop: cur, piece: p.piece_id, prints, colors: c.querySelector('.colors').value.split(','), blank: c.querySelector('.blank').value});
+      flash('Spec saved', true); return load();
+    }
+    if(act === 'export' || act === 'export-all'){
+      b.disabled = true; flash('Making DTF files…', true);
+      const j = await post('/api/drops/export', {drop: cur, piece: act === 'export' ? p.piece_id : null});
+      const bad = j.made.filter(m => m.error);
+      flash(bad.length ? bad.map(m => `${m.piece_id}: ${m.error}`).join(' · ') : `${j.made.reduce((n, m) => n + (m.files || []).length, 0)} DTF file(s) made`, !bad.length); return load();
+    }
+    if(act === 'release'){
+      if(!confirm(`Mark "${D.title}" released? This only records the date. Nothing is sent anywhere.`)) return;
+      await post('/api/drops/release', {drop: cur}); flash('Marked released', true); return load();
+    }
+  } catch(err){ flash(err.message); }
+});
+document.getElementById('drops').addEventListener('click', e => { const b = e.target.closest('[data-drop]'); if(b){ cur = b.dataset.drop; localSet('drops-drop', cur); load(); } });
+document.getElementById('newform').addEventListener('submit', async e => {
+  e.preventDefault(); const f = new FormData(e.target);
+  try { const j = await post('/api/drops/new', {title: f.get('title'), niche: f.get('niche'), story: f.get('story')}); cur = j.drop; localSet('drops-drop', cur); e.target.reset(); document.getElementById('newbox').open = false; flash('Drop made', true); load(); }
+  catch(err){ flash(err.message); }
+});
+load();
+</script>
+</body>
+</html>

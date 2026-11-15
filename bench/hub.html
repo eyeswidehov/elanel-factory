@@ -1,0 +1,361 @@
+<!doctype html>
+<!-- bench/hub.html rev2 — 2026-11-12 PST — rev2: /control (switches and What to make). rev1: Videos, Social, Outlets and Run on one page; the address picks the view (/videos, /social, /outlets, /run, /control).
+     Server: bench/hub.py. Everything shown is read from the factory's files when the page asks; a control that is here does something real.
+     Nothing on this page reaches Etsy or any social platform: no account but Etsy is connected to the factory, and this page says so. -->
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BENCH</title>
+<style>
+  :root{--bg:#0f0b16;--panel:#19122a;--line:#2b2140;--ink:#efeaf7;--quiet:#a79cc0;--purple:#6b3fd9;--peridot:#9ccf2a;--red:#e05a5a;--amber:#e0b04a}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  header{display:flex;align-items:center;gap:6px 14px;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5;flex-wrap:wrap}
+  header a{color:var(--quiet);text-decoration:none;padding:6px 10px;border-radius:8px} header a.on{color:var(--ink);background:var(--panel)}
+  main{padding:16px;max-width:1500px;margin:0 auto} .quiet{color:var(--quiet);font-size:13px} h2{font-size:17px;margin:22px 0 4px} h3{font-size:14px;margin:14px 0 6px;color:var(--quiet);font-weight:600}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0} .chip{font:inherit;font-size:13px;background:none;border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer;color:var(--quiet);min-height:34px}
+  .chip.on{color:var(--ink);border-color:var(--purple)}
+  .tiles{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0} .tile{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px;min-width:110px} .tile b{display:block;font-size:22px} .tile span{font-size:12px;color:var(--quiet)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px;margin-top:12px}
+  .card{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:10px;min-width:0} .card.keep{border-color:var(--peridot)} .card.dim{opacity:.5}
+  .card video,.card img.shot{width:100%;height:auto;display:block;border-radius:6px;background:#000}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px} .pair figure{margin:0} figcaption{font-size:11px;color:var(--quiet);margin-top:3px}
+  .meta{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0 6px;font-size:13px} .name{font-weight:600;flex:1 1 100%;overflow-wrap:anywhere}
+  .tag{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--quiet);white-space:nowrap} .tag.good{border-color:var(--peridot);color:var(--peridot)} .tag.warn{border-color:var(--amber);color:var(--amber)} .tag.bad{border-color:var(--red);color:var(--red)}
+  .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px}
+  button.act,a.act{font:inherit;font-size:13px;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;min-height:36px;text-decoration:none;display:inline-flex;align-items:center}
+  button.act:disabled{opacity:.45;cursor:default} button.go{background:var(--purple);border-color:var(--purple)} button.keep.on{background:var(--peridot);border-color:var(--peridot);color:#17210a} button.no.on,button.halt{background:var(--red);border-color:var(--red);color:#fff}
+  textarea,input[type=text],input[type=number],input[type=url]{font:inherit;font-size:13px;width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
+  textarea{min-height:92px;resize:vertical} input[type=number]{width:84px} label{font-size:12px;color:var(--quiet);display:block;margin:8px 0 3px}
+  .count{font-size:11px;color:var(--quiet);float:right} .count.over{color:var(--red)}
+  table{border-collapse:collapse;width:100%;font-size:13px} th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top} th{color:var(--quiet);font-weight:600;font-size:12px}
+  .tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;margin-top:8px} details{margin-top:4px} summary{cursor:pointer;color:var(--quiet);font-size:12px}
+  pre{background:#0a0710;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px;overflow:auto;max-height:320px;white-space:pre-wrap;overflow-wrap:anywhere}
+  .note{border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:8px;padding:10px 12px;margin:10px 0;font-size:13px;color:var(--quiet)}
+  #msg{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:8px;display:none;z-index:9;max-width:92vw} #msg.bad{background:var(--red);border-color:var(--red)}
+  :focus-visible{outline:2px solid #fff;outline-offset:1px}
+  @media (max-width:520px){ th:nth-child(4),td:nth-child(4){display:none} }
+  /* rev2: /control */
+  .sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)} .sw:last-child{border-bottom:0}
+  .sw .what{flex:1;min-width:0} .sw .what b{display:block;font-weight:600;font-size:14px} .sw .what span{font-size:12px;color:var(--quiet)}
+  button.toggle{flex:none;width:52px;height:30px;border-radius:999px;border:1px solid var(--line);background:var(--bg);position:relative;cursor:pointer;padding:0}
+  button.toggle::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--quiet);transition:left .15s}
+  button.toggle[aria-checked=true]{background:var(--peridot);border-color:var(--peridot)} button.toggle[aria-checked=true]::after{left:25px;background:#17210a}
+  .sw input[type=number]{flex:none} .sw select{flex:none;font:inherit;font-size:13px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 8px;min-height:36px}
+  .boxes{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px} .boxes label{display:flex;align-items:center;gap:6px;margin:0;font-size:13px;color:var(--ink);min-height:32px}
+  .boxes input{width:18px;height:18px;accent-color:var(--peridot)}
+  .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:12px;margin-top:10px}
+  .refs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(46%,150px),1fr));gap:10px;margin-top:8px}
+  .refs figure{margin:0;background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:6px;min-width:0} .refs figure.built{border-color:var(--peridot)} .refs figure.build{border-color:var(--amber)} .refs figure.skip{opacity:.45}
+  .refs img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;display:block;background:#000} .refs .row{gap:4px} .refs button.act{padding:5px 8px;min-height:32px;font-size:12px}
+  ul.plain{margin:6px 0;padding-left:18px;font-size:13px} ul.plain li{margin:2px 0}
+  .idea{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap} .idea .t{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header><b>BENCH</b><a href="/">Approve</a><a href="/designs">Designs</a><a href="/floor">Floor</a><a href="/desk">Desk</a><a href="/spots">Spots</a><a href="/fonts">Fonts</a><a href="/pictures">Pictures</a><a href="/shirts">Shirts</a><a href="/videos" data-v="videos">Videos</a><a href="/social" data-v="social">Social</a><a href="/outlets" data-v="outlets">Outlets</a><a href="/run" data-v="run">Run</a><a href="/control" data-v="control">Control</a><a href="/drops">Drops</a></header>
+<main id="main"><p class="quiet">Loading…</p></main>
+<div id="msg" role="status" aria-live="polite"></div>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const view = (location.pathname.replace(/\/+$/, '').split('/').pop()) || 'videos', main = document.getElementById('main');
+document.querySelectorAll('header a[data-v]').forEach(a => a.classList.toggle('on', a.dataset.v === view));
+document.title = 'BENCH ' + view[0].toUpperCase() + view.slice(1);
+function flash(t, bad){ const m = document.getElementById('msg'); m.textContent = t; m.className = bad ? 'bad' : ''; m.style.display = 'block'; clearTimeout(flash.t); flash.t = setTimeout(() => m.style.display = 'none', bad ? 5000 : 2500); }
+async function api(path, body){
+  const r = await fetch(path, body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  let j = null; try { j = await r.json(); } catch(e){}
+  if(!r.ok) throw new Error((j && j.detail) || ('Could not do that (' + r.status + ')'));
+  return j;
+}
+const chips = (id, opts, cur) => `<div class="chips" id="${id}">${Object.entries(opts).map(([k, v]) => `<button class="chip ${k===cur?'on':''}" data-k="${k}" aria-pressed="${k===cur}">${esc(v)}</button>`).join('')}</div>`;
+const tiles = t => `<div class="tiles">${t.map(([n, l]) => `<div class="tile"><b>${esc(n)}</b><span>${esc(l)}</span></div>`).join('')}</div>`;
+const when = s => s ? String(s).replace('T', ' ').slice(5, 16) : '';
+const jobButton = (name, label) => `<button class="act go" data-job="${name}">${esc(label)}</button>`;
+async function startJob(name, params){
+  try { const j = await api('/api/hub/jobs/start', {name, params: params || null}); flash(`${j.run.label}: started. Progress is on the Run page.`); }
+  catch(e){ flash(e.message, true); }
+}
+main.addEventListener('click', e => { const b = e.target.closest('[data-job]'); if(b && view !== 'run') startJob(b.dataset.job); });
+
+/* ---------------------------------------------------------------- Videos */
+const V = {show: 'todo', rows: [], total: 0};
+async function videos(append){
+  if(!append) V.rows = [];
+  const d = await api(`/api/hub/videos?show=${V.show}&offset=${V.rows.length}&limit=12`); V.rows = V.rows.concat(d.videos); V.total = d.total; const c = d.counts;
+  main.innerHTML = `<p class="quiet">Each video is built from that design's own files: the design, its mock-ups, the design on a dark color, and the preview card. Keep the ones that look right; Redo marks one for another try. A kept listing video goes onto its Etsy listing only when the upload is run on purpose, never from this page.</p>
+    ${tiles([[c.todo, 'to judge'], [c.keep, 'kept'], [c.redo, 'marked redo'], [c.no_video, 'designs with no video yet'], [c.on_etsy, 'on Etsy']])}
+    <div class="row">${c.no_video ? jobButton('reel_make', `Make videos for the ${c.no_video} without one`) : ''}</div>
+    ${chips('vshow', {todo: 'To judge', keep: 'Kept', redo: 'Redo', all: 'All'}, V.show)}
+    <div class="grid" id="vlist">${V.rows.length ? V.rows.map((v, i) => `
+      <div class="card ${v.verdict==='keep'?'keep':v.verdict==='redo'?'dim':''}" data-i="${i}">
+        <div class="pair">
+          <figure><video src="${esc(v.listing)}" controls muted loop playsinline preload="metadata" aria-label="Listing video for ${esc(v.phrase)}"></video><figcaption>Listing, square, ${esc(v.seconds)} s</figcaption></figure>
+          ${v.vertical ? `<figure><video src="${esc(v.vertical)}" controls muted loop playsinline preload="metadata" aria-label="Vertical video for ${esc(v.phrase)}"></video><figcaption>Social, vertical</figcaption></figure>` : '<figure><figcaption>No vertical clip</figcaption></figure>'}
+        </div>
+        <div class="meta"><span class="name">${esc(v.phrase)}</span><span class="tag">${esc(v.niche)}</span>${v.etsy_state ? `<span class="tag">Etsy: ${esc(v.etsy_state)}</span>` : '<span class="tag">not on Etsy</span>'}${v.on_etsy ? '<span class="tag good">video on Etsy</span>' : ''}</div>
+        <div class="row"><button class="act keep ${v.verdict==='keep'?'on':''}" data-act="keep" aria-pressed="${v.verdict==='keep'}">Keep</button><button class="act no ${v.verdict==='redo'?'on':''}" data-act="redo" aria-pressed="${v.verdict==='redo'}">Redo</button></div>
+        <label for="vn${i}">What is wrong with it (saved with Redo)</label><input type="text" id="vn${i}" value="${esc(v.note)}" maxlength="500">
+      </div>`).join('') : '<p class="quiet">Nothing here.</p>'}</div>
+    ${V.rows.length < V.total ? '<div class="row"><button class="act" id="vmore">Show more</button></div>' : ''}`;
+}
+async function videoVerdict(i, verdict){
+  const v = V.rows[i], next = v.verdict === verdict ? null : verdict, note = document.getElementById('vn' + i).value;
+  try { await api('/api/hub/videos/verdict', {variant_id: v.variant_id, verdict: next, note}); v.verdict = next; v.note = note; flash(next ? (next === 'keep' ? 'Kept.' : 'Marked redo.') : 'Verdict cleared.'); videos(); }
+  catch(e){ flash(e.message, true); }
+}
+
+/* ---------------------------------------------------------------- Social */
+const S = {show: 'draft', d: null};
+const CAPS = [['instagram', 'Instagram caption'], ['pinterest_title', 'Pinterest title'], ['pinterest', 'Pinterest description'], ['tiktok', 'TikTok caption'], ['youtube_title', 'YouTube Shorts title'], ['youtube', 'YouTube description'], ['facebook', 'Facebook post']];
+async function social(){
+  const d = S.d = await api('/api/hub/social?show=' + S.show), c = d.counts, plats = Object.keys(d.platforms);
+  main.innerHTML = `<div class="note">No social account is connected to the factory, so nothing here posts by itself. Approve a post, save its pictures or video to your phone, copy the caption, post it, then mark it posted. Connecting an account so the factory can publish an approved post is a separate step that needs your sign-in on that platform.</div>
+    ${tiles([[c.draft, 'drafts to judge'], [c.approved, 'approved'], [c.posted, 'posted somewhere'], [d.waiting, 'live listings with no post yet']])}
+    <div class="row">${d.waiting ? jobButton('social_make', 'Make 6 more posts') : ''}${plats.map(p => `<span class="tag ${d.platforms[p].connected ? 'good' : ''}">${esc(p)}: ${d.platforms[p].connected ? 'connected' : 'not connected'}</span>`).join('')}</div>
+    ${chips('sshow', {draft: 'Drafts', approved: 'Approved', discarded: 'Discarded', all: 'All'}, S.show)}
+    <div class="grid" id="slist" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr))">${d.posts.length ? d.posts.map((p, i) => `
+      <div class="card ${p.status==='approved'?'keep':p.status==='discarded'?'dim':''}" data-i="${i}">
+        <div class="pair">
+          <figure>${p.portrait ? `<a href="${esc(p.portrait)}" download><img class="shot" src="${esc(p.portrait)}" alt="Feed picture for ${esc(p.phrase)}" loading="lazy"></a>` : ''}<figcaption>Feed picture, 1080 x 1350 (tap to save)</figcaption></figure>
+          <figure>${p.video ? `<video src="${esc(p.video)}" controls muted loop playsinline preload="metadata" aria-label="Vertical video for ${esc(p.phrase)}"></video>` : (p.pin ? `<a href="${esc(p.pin)}" download><img class="shot" src="${esc(p.pin)}" alt="Pin for ${esc(p.phrase)}" loading="lazy"></a>` : '')}<figcaption>${p.video ? 'Vertical video' : 'Pin, 1000 x 1500'}</figcaption></figure>
+        </div>
+        <div class="meta"><span class="name">${esc(p.phrase)}</span><span class="tag">${esc(p.niche)}</span><span class="tag">${p.words_by === 'model' ? 'caption by the text model' : 'caption from the listing'}</span>${p.edited ? '<span class="tag">edited by you</span>' : ''}<a class="tag" href="${esc(p.url)}" target="_blank" rel="noopener">Etsy listing ${esc(p.listing_id)}</a></div>
+        <div class="row"><button class="act keep ${p.status==='approved'?'on':''}" data-act="approved" aria-pressed="${p.status==='approved'}">Approve</button><button class="act no ${p.status==='discarded'?'on':''}" data-act="discarded" aria-pressed="${p.status==='discarded'}">Discard</button>
+          ${p.pin ? `<a class="act" href="${esc(p.pin)}" download>Save pin</a>` : ''}${p.video ? `<a class="act" href="${esc(p.video)}" download>Save video</a>` : ''}</div>
+        <details ${i === 0 ? 'open' : ''}><summary>Captions (edit, then Save; Copy puts one on your clipboard)</summary>
+          ${CAPS.map(([k, label]) => `<label for="c${i}${k}">${label} <span class="count" id="n${i}${k}">${(p.captions[k] || '').length} / ${d.limits[k]}</span></label>
+            <textarea id="c${i}${k}" data-k="${k}" ${k.endsWith('_title') ? 'style="min-height:44px"' : ''}>${esc(p.captions[k])}</textarea>
+            <div class="row"><button class="act" data-act="save" data-k="${k}">Save</button><button class="act" data-act="copy" data-k="${k}">Copy</button></div>`).join('')}
+        </details>
+        <details><summary>Posted (${Object.keys(p.posted || {}).length ? esc(Object.keys(p.posted).join(', ')) : 'nowhere yet'})</summary>
+          ${plats.map(pl => { const x = (p.posted || {})[pl]; return `<div class="row"><span style="min-width:84px">${esc(pl)}</span>${x ? `<span class="tag good">posted ${esc(when(x.at))}</span>${x.url ? `<a class="tag" href="${esc(x.url)}" target="_blank" rel="noopener">link</a>` : ''}<button class="act" data-act="unpost" data-p="${pl}">Undo</button>` : `<input type="url" placeholder="Link to the post (optional)" aria-label="Link to the ${esc(pl)} post" data-url="${pl}" style="flex:1;min-width:140px;width:auto"><button class="act" data-act="post" data-p="${pl}" ${p.status==='approved'?'':'disabled title="Approve the post first"'}>I posted it</button>`}</div>`; }).join('')}
+        </details>
+      </div>`).join('') : '<p class="quiet">Nothing here.</p>'}</div>`;
+}
+async function socialAct(card, b){
+  const i = +card.dataset.i, p = S.d.posts[i], act = b.dataset.act; let body = null;
+  if(act === 'approved' || act === 'discarded') body = {id: p.id, status: p.status === act ? 'draft' : act};
+  else if(act === 'save') body = {id: p.id, key: b.dataset.k, text: document.getElementById('c' + i + b.dataset.k).value};
+  else if(act === 'copy'){ try { await navigator.clipboard.writeText(document.getElementById('c' + i + b.dataset.k).value); flash('Copied.'); } catch(e){ flash('Could not copy; select the text and copy it by hand.', true); } return; }
+  else if(act === 'post') body = {id: p.id, platform: b.dataset.p, url: card.querySelector(`[data-url="${b.dataset.p}"]`).value.trim()};
+  else if(act === 'unpost') body = {id: p.id, platform: b.dataset.p, undo: true};
+  if(!body) return;
+  try { await api('/api/hub/social/change', body); flash('Saved.'); if(act !== 'save') social(); else p.captions[b.dataset.k] = body.text; }
+  catch(e){ flash(e.message, true); }
+}
+
+/* ---------------------------------------------------------------- Outlets */
+const O = {line: 'digital', d: null, open: null};
+const LINE = {digital: 'Digital files', pod: 'Print on demand', physical: 'Pressed shirts'}, VERD = {go: 'Worth opening', later: 'Later', avoid: 'Avoid', closed: 'Closed or gone'};
+const BUILT = {live: ['good', 'live'], pack: ['warn', 'upload pack only'], none: ['', 'nothing built']}, AI = {allowed: ['good', 'AI allowed'], label: ['warn', 'AI with a label'], banned: ['bad', 'AI banned'], unknown: ['', 'AI rule unknown']};
+async function outlets(){
+  const d = O.d = O.d || await api('/api/hub/outlets'), rows = d.outlets.filter(o => o.line === O.line), wanted = d.outlets.filter(o => o.want && o.pack !== 'none');
+  main.innerHTML = `<div class="note">Every place researched on ${esc(d.meta.read)}, from each service's own fee, policy and developer pages. Only Etsy has an account connected to the factory. "Upload pack only" means the factory can build the buyer files, photos and words for that outlet and you upload them by hand in your own account; nothing is sent anywhere from here. Opening an account is yours to do.</div>
+    ${tiles([[d.outlets.filter(o => o.built === 'live').length, 'live'], [d.outlets.filter(o => o.pack !== 'none').length, 'can get an upload pack'], [wanted.length, 'you want, with a pack'], [d.packable, 'designs ready to pack']])}
+    <div class="row">${wanted.length ? jobButton('outlets_export', `Build packs for ${wanted.map(o => o.name).join(', ')}`) : '<span class="quiet">Mark an outlet "Want" to build its packs.</span>'}</div>
+    ${chips('oline', LINE, O.line)}
+    ${Object.keys(VERD).map(v => { const rs = rows.filter(o => o.verdict === v); return rs.length ? `<h2>${VERD[v]}</h2><div class="tablewrap"><table><thead><tr><th>Outlet</th><th>Fit and fees</th><th>Today</th><th>Getting in</th><th>Your call</th></tr></thead><tbody>${rs.map(o => `
+      <tr><td><b>${esc(o.name)}</b><br><span class="tag ${AI[o.ai][0]}">${AI[o.ai][1]}</span></td>
+      <td>${esc(o.fit)}<br><span class="quiet">${esc(o.fees)}</span>
+        <details><summary>AI rule, listing route, sources</summary><p>${esc(o.ai_note || 'No more detail read.')}</p><p>Listing route: ${esc(o.route)}. ${esc(o.route_note || '')}</p>${(o.unverified || []).length ? `<p>Not verified: ${esc(o.unverified.join(', '))}</p>` : ''}<p>${(o.src || []).filter(s => s.startsWith('http')).map((s, i) => `<a class="tag" href="${esc(s)}" target="_blank" rel="noopener">source ${i + 1}</a>`).join(' ')}</p></details></td>
+      <td><span class="tag ${BUILT[o.built][0]}">${BUILT[o.built][1]}</span>${o.packs ? `<br><button class="act" data-packs="${esc(o.id)}" style="margin-top:6px">${o.packs} pack${o.packs === 1 ? '' : 's'}</button>` : ''}</td>
+      <td>${esc(o.entry)}</td>
+      <td><div class="row" style="margin:0"><button class="act keep ${o.want===true?'on':''}" data-want="1" data-id="${esc(o.id)}" aria-pressed="${o.want===true}">Want</button><button class="act no ${o.want===false?'on':''}" data-want="0" data-id="${esc(o.id)}" aria-pressed="${o.want===false}">Skip</button></div></td></tr>`).join('')}</tbody></table></div>` : ''; }).join('')}
+    <div id="packs"></div>`;
+  if(O.open) showPacks(O.open);
+}
+async function showPacks(id){
+  O.open = id; const o = O.d.outlets.find(x => x.id === id), box = document.getElementById('packs');
+  try {
+    const d = await api('/api/hub/outlets/packs?id=' + encodeURIComponent(id) + '&limit=60');
+    box.innerHTML = `<h2>Packs for ${esc(o.name)} (${d.total})</h2>${d.sheet ? `<p><a class="act" href="${esc(d.sheet)}" download>Download the sheet (CSV)</a></p>` : ''}
+      <div class="tablewrap"><table><thead><tr><th>Design</th><th>Words</th><th>Files</th><th>Photos</th></tr></thead><tbody>${d.packs.map(p => `<tr><td>${esc(p.title)}<br><span class="quiet">${p.price ? '$' + Number(p.price).toFixed(2) : 'price set on the outlet'}</span></td>
+        <td><a class="act" href="${esc(p.listing)}" target="_blank" rel="noopener">Listing text</a></td><td>${p.files.map(f => `<a class="tag" href="${esc(f)}" download>${esc(f.split('/').pop())}</a>`).join(' ')}</td>
+        <td>${p.photos.length ? p.photos.map((f, i) => `<a class="tag" href="${esc(f)}" download>${i + 1}</a>`).join(' ') : '<span class="quiet">none (the outlet draws its own)</span>'}</td></tr>`).join('')}</tbody></table></div>`;
+    box.scrollIntoView({behavior: 'smooth', block: 'start'});
+  } catch(e){ flash(e.message, true); }
+}
+
+/* ---------------------------------------------------------------- Run */
+const R = {log: null, timer: null};
+async function run(){
+  const d = await api('/api/hub/jobs'), live = d.runs.filter(r => r.state === 'queued' || r.state === 'running');
+  const keepLog = document.getElementById('logbox') ? document.getElementById('logbox').textContent : '', vals = {};
+  document.querySelectorAll('[data-param]').forEach(i => vals[i.dataset.param] = i.value);
+  const st = {queued: '', running: 'warn', done: 'good', failed: 'bad', stopped: ''};
+  main.innerHTML = `<p class="quiet">Jobs you can start here. One runs at a time; a second waits in line; none starts while the nightly cycle is running. Halt stops every job and a running nightly cycle. It does not switch the nightly timer off.</p>
+    ${tiles([[d.cycle_running ? 'running' : 'idle', 'nightly cycle'], [d.next_cycle ? d.next_cycle.replace(/^\w+ /, '').slice(0, 16) : 'no timer', 'next cycle'], [live.length, 'jobs waiting or running']])}
+    <div class="row"><button class="act go" id="cycnow" ${live.length || d.cycle_running ? 'disabled' : ''} title="${d.cycle_running ? 'A cycle is running' : live.length ? 'Wait for the job to finish' : 'Start a real nightly cycle now'}">Run a cycle now</button><button class="act halt" id="halt" ${live.length || d.cycle_running ? '' : 'disabled'}>Halt everything</button></div>
+    <p class="quiet">Run a cycle now starts the real nightly cycle at once, with the settings on Control: the same steps, time limits, phone alert and report as 02:00. The 02:00 cycle still runs. To see the steps first, start "Preview tonight's cycle".</p>
+    <h2>Jobs</h2><div class="grid">${d.jobs.map(j => { const busy = live.find(r => r.name === j.name); return `<div class="card"><div class="meta"><span class="name">${esc(j.label)}</span></div><p class="quiet" style="margin:0 0 8px">${esc(j.what)} Time limit ${j.limit_min} min.</p>
+      <div class="row">${j.params.map(p => `<label for="p${j.name}${p.key}" style="margin:0">${esc(p.label)}</label>${p.choices ? `<select id="p${j.name}${p.key}" data-param="${j.name}.${p.key}" style="font:inherit;font-size:13px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 8px">${p.choices.map(c => `<option ${c === (vals[j.name + '.' + p.key] ?? p.default) ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>` : `<input type="number" id="p${j.name}${p.key}" data-param="${j.name}.${p.key}" min="${p.min}" max="${p.max}" value="${esc(vals[j.name + '.' + p.key] ?? p.default)}">`}`).join('')}
+      <button class="act go" data-start="${j.name}" ${busy ? 'disabled' : ''}>${busy ? (busy.state === 'running' ? 'Running…' : 'Waiting…') : 'Start'}</button></div></div>`; }).join('')}</div>
+    <h2>Runs</h2>${d.runs.length ? `<div class="tablewrap"><table><thead><tr><th>Job</th><th>State</th><th>Result</th><th>When</th><th></th></tr></thead><tbody>${d.runs.map(r => `<tr><td>${esc(r.label)}</td><td><span class="tag ${st[r.state]}">${esc(r.state)}</span></td>
+      <td>${esc(r.result || r.waiting || '')}${r.seconds != null ? ` <span class="quiet">(${r.seconds} s)</span>` : ''}</td><td>${esc(when(r.started_at || r.queued_at))}</td>
+      <td><div class="row" style="margin:0">${r.state === 'queued' || r.state === 'running' ? `<button class="act no on" data-stop="${esc(r.id)}">Stop</button>` : ''}<button class="act" data-log="${esc(r.id)}">Log</button></div></td></tr>`).join('')}</tbody></table></div>` : '<p class="quiet">No job has been run yet.</p>'}
+    <h3 id="loghead">${R.log ? 'Log' : ''}</h3><pre id="logbox" ${R.log ? '' : 'hidden'}>${esc(keepLog)}</pre>`;
+  if(R.log){ try { const l = await api('/api/hub/jobs/log?id=' + encodeURIComponent(R.log)); document.getElementById('logbox').textContent = l.log || '(empty)'; } catch(e){} }
+  clearTimeout(R.timer); if(!document.hidden && (live.length || d.cycle_running)) R.timer = setTimeout(() => { if(!document.querySelector('input[data-param]:focus')) run(); else R.timer = setTimeout(run, 3000); }, 3000);
+}
+
+/* ---------------------------------------------------------------- Control (rev2) */
+const C = {d: null, niche: null, w: null};
+const pct = v => Math.round((v || 0) * 100) + '%';
+const toggle = (key, on, label, help) => `<div class="sw"><div class="what"><b id="l-${key}">${esc(label)}</b><span>${esc(help)}</span></div><button class="toggle" role="switch" aria-checked="${!!on}" aria-labelledby="l-${key}" data-set="${key}"></button></div>`;
+const number = (key, v, label, help, min, max, step) => `<div class="sw"><div class="what"><b><label for="n-${key}" style="all:unset">${esc(label)}</label></b><span>${esc(help)}</span></div><input type="number" id="n-${key}" data-num="${key}" min="${min}" max="${max}" step="${step || 1}" value="${esc(v)}"></div>`;
+const share = (key, v, label, help) => number(key, v, label, help + ` Now ${pct(v)}.`, 0, 1, 0.05);
+async function control(){
+  const d = C.d = await api('/api/hub/control'), v = d.values, t = d.tonight, tm = d.timer, timerOn = tm.enabled && tm.active;
+  const ns = d.niches, off = new Set(v.typeset_niches_off || []), per = v.typeset_per_niche || {}, setsOff = new Set(v.sets_off || []);
+  const only = v.typeset_only && String(v.typeset_only.cycle) === d.next_cycle_date ? v.typeset_only.niche : '';
+  main.innerHTML = `<p class="quiet">What the nightly cycle does. A change is saved at once into the factory's settings files and takes effect at the next cycle; a cycle that is already running finishes as it started. Every change is logged below.</p>
+    <h2>Tonight</h2>
+    ${tiles([[timerOn ? (d.next_cycle_date ? d.next_cycle_date.slice(5) : 'on') : 'off', timerOn ? 'next cycle, 02:00' : 'timer off: no nightly cycle'], [d.cycle_running ? 'running' : 'idle', 'cycle now'],
+      [t.typeset_count ? `${t.typeset_count} ${t.typeset_niche}` : 'none', 'lettered designs'], [t.pictures ?? '?', 'pictures to draw'],
+      [t.drafts_max ? `up to ${t.drafts_max}` : 'off', `Etsy drafts (${t.ready_listings} ready listings not on Etsy)`], [v.scout ? (t.scout.due ? 'runs' : 'on, not due') : 'held', 'SCOUT']])}
+    ${d.last.head ? `<p class="quiet">Last cycle: ${esc(d.last.head)}${d.last.problems.length ? ' · ' + d.last.problems.map(esc).join(' · ') : ' · no failed steps'}</p>` : ''}
+    <div class="cgrid">
+      <div class="card"><h3 style="margin-top:0">The timer</h3>
+        ${toggle('timer', timerOn, 'Nightly cycle', 'The 02:00 run. Off means nothing runs at night until it is turned back on. Turning it on can start a cycle at once when a night was missed while it was off.')}</div>
+      <div class="card"><h3 style="margin-top:0">Lettered designs (TYPESET)</h3>
+        ${toggle('typeset', v.typeset, 'Make lettered designs', 'Words set in real fonts, from each niche\'s word file. Off: none are briefed or built.')}
+        ${number('typeset_per_night', v.typeset_per_night, 'Designs a night', 'For any niche without its own number below.', 0, 24)}
+        <div class="sw"><div class="what"><b>Takes turns</b><span>Ticked niches take turns, one a night, the one that waited longest first. Each can have its own number (blank = the number above).</span>
+          <div class="boxes">${ns.map(n => `<label><input type="checkbox" data-rot="${n}" ${off.has(n) ? '' : 'checked'}> ${esc(n)} <input type="number" aria-label="Designs a night for ${esc(n)}" data-per="${n}" min="0" max="24" value="${per[n] ?? ''}" placeholder="${v.typeset_per_night}" style="width:64px;padding:5px"></label>`).join('')}</div></div></div>
+        <div class="sw"><div class="what"><b><label for="only" style="all:unset">Only this niche at the next cycle</label></b><span>${d.next_cycle_date ? `For the cycle of ${esc(d.next_cycle_date)} only, then the turns go on.` : 'The timer is off, so there is no next cycle to set.'}</span></div>
+          <select id="only" ${d.next_cycle_date ? '' : 'disabled'}><option value="">No, take turns</option>${ns.map(n => `<option ${n === only ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div></div>
+      <div class="card"><h3 style="margin-top:0">The look</h3>
+        ${share('streetwear_share', v.streetwear_share, 'Streetwear look on theme niches', 'Share of a Christmas or Valentine\'s batch set in the streetwear layouts, with that niche\'s own words.')}
+        ${share('western_share', v.western_share, 'Streetwear look on western', 'Western\'s own number (0 = western keeps its own look).')}
+        ${share('other_layouts_share', v.other_layouts_share, 'Streetwear in the other layouts', 'Share of a streetwear batch set in the layouts written for other niches (varsity, bubble, echo...).')}</div>
+      <div class="card"><h3 style="margin-top:0">Pictures (PICSET)</h3>
+        ${toggle('picture_sets', v.picture_sets, 'Draw picture sets', 'New pictures for clip art bundles, in the image window.')}
+        ${number('per_set_per_night', v.per_set_per_night, 'Pictures per set a night', 'A set becomes a bundle card once 8 new pictures are ready.', 0, 20)}
+        <div class="sw"><div class="what"><b>Sets that draw</b><span>Unticked: it keeps its pictures and bundles, draws nothing new.</span>
+          <div class="boxes">${d.sets.map(s => `<label><input type="checkbox" data-set-on="${esc(s.name)}" ${setsOff.has(s.name) ? '' : 'checked'}> ${esc(s.name)} <span class="quiet">(${s.left ?? '?'} left)</span></label>`).join('')}</div></div></div></div>
+      <div class="card"><h3 style="margin-top:0">Etsy</h3>
+        ${toggle('auto_draft', v.auto_draft, 'Make Etsy drafts', 'Approved listings that pass every hold become drafts. Never published: you publish in Shop Manager.')}
+        ${number('max_new_drafts_per_night', v.max_new_drafts_per_night, 'Drafts a night, at most', 'Oldest ready listing first.', 0, 50)}
+        ${toggle('scout', v.scout, 'SCOUT (Etsy demand per keyword)', 'Reads Etsy search results for every seed keyword through the shop\'s API key. ' + (t.scout.why || ''))}</div>
+      <div class="card"><h3 style="margin-top:0">Other steps</h3>
+        ${toggle('vision', v.vision, 'Read designs back (vision check)', 'The text model reads each new design; a missing or doubled word holds it from Etsy.')}
+        ${toggle('picture_line', v.picture_line, 'Old picture line (FORGE)', 'Whole picture designs by the image model. Off since 2026-11-06.')}</div>
+    </div>
+    <h2>What to make</h2><div id="wtm"><p class="quiet">Loading…</p></div>
+    <h2>Changes</h2>${d.changes.length ? `<div class="tablewrap"><table><thead><tr><th>When</th><th>Switch</th><th>From → to</th><th>By</th></tr></thead><tbody>${d.changes.map(c => `<tr><td>${esc(when(c.ts))}</td><td>${esc(c.key)}</td><td>${esc(JSON.stringify(c.old))} → ${esc(JSON.stringify(c.new))}</td><td>${esc(c.by)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="quiet">No change made from here yet.</p>'}`;
+  whatToMake();
+}
+async function setControl(key, value, el){
+  if(el) el.disabled = true;
+  try {
+    if(key === 'timer'){ const r = await api('/api/hub/control/timer', {on: value}); flash(value ? `Timer on; next cycle ${r.timer.next || ''}.` : 'Timer off: no nightly cycle until it is on again.'); }
+    else { const r = await api('/api/hub/control/set', {key, value}); flash(r.saved.changed ? 'Saved. It takes effect at the next cycle.' : 'Already set.'); }
+  } catch(e){ flash(e.message, true); }
+  control();
+}
+const SCOUT_WARN = 'SCOUT reads Etsy search results for every seed keyword with the shop\'s API key, the same key HERALD uses. Etsy\'s API terms bar analytics without written OK, and no answer has come; if Etsy objects, the whole shop connection is at risk. A full run also uses a large part of the 10,000 calls a day. Turn SCOUT on?';
+const TIMER_WARN = 'Turn the nightly timer on? If a night was missed while it was off, a cycle can start right away.';
+
+const KIND = {built: ['good', 'built'], build: ['warn', 'to build'], waiting: ['', 'not used yet'], skip: ['', 'skipped']};
+async function whatToMake(){
+  const box = document.getElementById('wtm'); if(!box) return;
+  C.niche = C.niche || 'streetwear';
+  let w; try { w = C.w = await api('/api/hub/direction?niche=' + encodeURIComponent(C.niche)); } catch(e){ box.innerHTML = `<p class="quiet">${esc(e.message)}</p>`; return; }
+  const k = w.words.counts, rc = w.ref_counts, sh = w.shop, idl = w.ideas;
+  box.innerHTML = `${chips('wn', Object.fromEntries(w.niches.map(n => [n, n])), C.niche)}
+    <div class="note">What the factory makes comes from three things: the words in the niche's files, the layouts built from your references, and what you approve. Popularity reaches it only through you: paste what you see trending into Finds, have MUSE turn it into lines, and say yes or no. Your shop's own numbers show what is earning attention.</div>
+    <div class="cgrid">
+      <div class="card"><h3 style="margin-top:0">Words</h3>
+        ${tiles([[k.pool, 'main phrases'], [k.made, 'made at least once'], [k.never_made, 'never made'], [k.small_lines, 'small lines']])}
+        <ul class="plain">${w.words.wordfile_notes.map(n => `<li>${esc(n)}</li>`).join('')}${w.words.phrasefile_notes.slice(0, 1).map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+        <p class="quiet">Phrase list: ${k.phrase_list_hov} lines above the "mined" line, ${k.phrase_list_mined} below it (added from ideas).</p>
+        ${w.words.never_made_sample.length ? `<details><summary>Never made yet (first ${w.words.never_made_sample.length})</summary><ul class="plain">${w.words.never_made_sample.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}</div>
+      <div class="card"><h3 style="margin-top:0">Finds: what you see trending</h3>
+        <p class="quiet" style="margin-top:0">Paste phrases, topics or styles you see doing well, one per line. They are kept as your notes; only MUSE reads them.</p>
+        <label for="ftext">Finds for ${esc(C.niche)}</label><textarea id="ftext" placeholder="e.g. Pinterest Trends: 'quiet luxury' up 40% this month"></textarea>
+        <label for="fsrc">Where you saw it</label><select id="fsrc" style="font:inherit;font-size:13px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 8px;min-height:36px">${['Pinterest Trends', 'Pinterest Predicts', 'Pinterest', 'Instagram', 'Facebook', 'Kittl', 'TikTok', 'A shop or store', 'Other'].map(s => `<option>${s}</option>`).join('')}</select>
+        <div class="row"><button class="act go" id="fadd">Add finds</button><button class="act" id="fideas" ${w.finds.length ? '' : 'disabled title="Add finds first"'}>Turn finds into ideas</button></div>
+        ${w.finds.length ? `<details><summary>${w.finds.length} recent finds</summary><ul class="plain">${w.finds.map(f => `<li>${esc(f.text)}</li>`).join('')}</ul></details>` : '<p class="quiet">No finds for this niche yet.</p>'}
+        <p class="quiet">"Turn finds into ideas" runs as a job on the Run page. It needs the text model running and waits while a nightly cycle runs.</p></div>
+      <div class="card"><h3 style="margin-top:0">Ideas waiting for you (${idl.pending_total})</h3>
+        ${idl.pending.length ? `<div class="row" style="margin-top:0"><button class="act" id="iall">Yes to all shown</button></div>${idl.pending.map(p => `<div class="idea"><span class="t">${esc(p.text)} <span class="tag">${esc(p.kind)}</span>${p.score != null ? ` <span class="tag ${p.score >= 70 ? 'good' : ''}">${p.score}</span>` : ''}${p.reason ? `<br><span class="quiet">${esc(p.reason)}</span>` : ''}</span><button class="act keep" data-idea="${esc(p.id)}" data-st="approved">Yes</button><button class="act no" data-idea="${esc(p.id)}" data-st="rejected">No</button></div>`).join('')}` : '<p class="quiet">None waiting.</p>'}
+        ${idl.approved_to_add.length ? `<div class="row"><button class="act go" id="iadd">Add ${idl.approved_to_add.length} approved line${idl.approved_to_add.length === 1 ? '' : 's'} to the phrase list</button></div><p class="quiet">They go below the "mined" line of ${esc(w.words.phrasefile || 'the phrase list')}; lettered designs take main phrases from there. The file is backed up first.</p>` : ''}</div>
+      <div class="card"><h3 style="margin-top:0">Your shop's numbers</h3>
+        ${sh.read ? `${tiles([[sh.listings, 'live listings read'], [sh.views, 'views'], [sh.favorites, 'favourites']])}<p class="quiet">From the weekly read of ${esc(when(sh.read))}. Traffic is small, so only a large gap means anything.</p>
+          ${sh.by_layout.length ? `<div class="tablewrap"><table><thead><tr><th>Layout</th><th>Listings</th><th>Views</th><th>Favs</th></tr></thead><tbody>${sh.by_layout.map(r => `<tr><td>${esc(r.name)}</td><td>${r.listings}</td><td>${r.views}</td><td>${r.favorites}</td></tr>`).join('')}</tbody></table></div>` : ''}
+          ${sh.top.length ? `<details><summary>Top listings</summary><ul class="plain">${sh.top.map(r => `<li>${esc(r.title)} · ${r.views} views, ${r.favorites} favs</li>`).join('')}</ul></details>` : ''}` : '<p class="quiet">No shop numbers read yet.</p>'}</div>
+    </div>
+    <h3>References for ${esc(C.niche)}: ${rc.built} built, ${rc.build} marked to build, ${rc.waiting} not used yet, ${rc.skip} skipped · ${rc.graphic} text + graphic</h3>
+    ${w.refs.length ? `<div class="refs">${w.refs.map(r => `<figure class="${r.status}"><a href="${esc(r.url)}" target="_blank" rel="noopener"><img src="${esc(r.url)}" alt="Reference ${esc(r.key)}" loading="lazy"></a>
+      <figcaption><span class="tag ${KIND[r.status][0]}">${KIND[r.status][1]}</span>${r.kind === 'graphic' ? ' <span class="tag good">text + graphic</span>' : ''} ${esc(r.built || '')}</figcaption>
+      <div class="row"><button class="act ${r.status === 'build' ? 'keep on' : ''}" data-ref="${esc(r.key)}" data-st="build" aria-pressed="${r.status === 'build'}">Build</button><button class="act ${r.status === 'skip' ? 'no on' : ''}" data-ref="${esc(r.key)}" data-st="skip" aria-pressed="${r.status === 'skip'}">Skip</button><button class="act ${r.kind === 'graphic' ? 'keep on' : ''}" data-kind="${esc(r.key)}" aria-pressed="${r.kind === 'graphic'}">Text + graphic</button></div></figure>`).join('')}</div>
+      <p class="quiet">"Build" puts a reference on the list for a new layout or art style; building one is my work, done when you ask, so this list is what I take from. "Skip" says you are fine leaving it unused. "Text + graphic" marks a reference where words and a picture work together as one statement; those are the ones the statement-graphics line is built from, in the order you tag them. Tap again to clear.</p>` : '<p class="quiet">No reference images for this niche (add them to refs/' + esc(C.niche) + '/).</p>'}
+    <h3>Trend sources: what the factory can read</h3>
+    <div class="tablewrap"><table><thead><tr><th>Source</th><th>Route</th><th>What it gives</th></tr></thead><tbody>${w.sources.map(s => `<tr><td><b>${esc(s.name)}</b><br><span class="tag ${s.status === 'use now' ? 'good' : s.status === 'no route' ? 'bad' : 'warn'}">${esc(s.status)}</span></td><td>${esc(s.route)}</td><td>${esc(s.what)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+/* ---------------------------------------------------------------- wiring */
+main.addEventListener('click', async e => {
+  const t = e.target, b = t.closest('button');
+  if(view === 'videos'){
+    const c = t.closest('#vshow .chip'); if(c){ V.show = c.dataset.k; return videos(); }
+    if(t.id === 'vmore') return videos(true);
+    const card = t.closest('.card'); if(card && b && b.dataset.act) return videoVerdict(+card.dataset.i, b.dataset.act);
+  } else if(view === 'social'){
+    const c = t.closest('#sshow .chip'); if(c){ S.show = c.dataset.k; return social(); }
+    const card = t.closest('.card'); if(card && b && b.dataset.act) return socialAct(card, b);
+  } else if(view === 'outlets'){
+    const c = t.closest('#oline .chip'); if(c){ O.line = c.dataset.k; O.open = null; return outlets(); }
+    if(b && b.dataset.packs) return showPacks(b.dataset.packs);
+    if(b && b.dataset.want !== undefined){
+      const o = O.d.outlets.find(x => x.id === b.dataset.id), want = b.dataset.want === '1', next = o.want === want ? null : want;
+      try { await api('/api/hub/outlets/pick', {id: o.id, want: next}); o.want = next; outlets(); } catch(err){ flash(err.message, true); }
+    }
+  } else if(view === 'control'){
+    const c = t.closest('#wn .chip'); if(c){ C.niche = c.dataset.k; return whatToMake(); }
+    if(!b) return;
+    if(b.dataset.set){ const on = b.getAttribute('aria-checked') !== 'true';
+      if(b.dataset.set === 'scout' && on && !confirm(SCOUT_WARN)) return;
+      if(b.dataset.set === 'timer' && on && !confirm(TIMER_WARN)) return;
+      if(b.dataset.set === 'timer' && !on && !confirm('Turn the nightly timer off? Nothing runs at night until it is on again.')) return;
+      return setControl(b.dataset.set, on, b); }
+    try {
+      if(b.dataset.ref){ const r = C.w.refs.find(x => x.key === b.dataset.ref), st = r.status === b.dataset.st ? null : b.dataset.st; await api('/api/hub/direction/ref', {key: r.key, status: st}); flash(st ? (st === 'build' ? 'On the list to build.' : 'Skipped.') : 'Cleared.'); return whatToMake(); }
+      if(b.dataset.kind){ const r = C.w.refs.find(x => x.key === b.dataset.kind), k = r.kind === 'graphic' ? null : 'graphic'; await api('/api/hub/direction/ref', {key: r.key, kind: k, set_kind: true}); flash(k ? 'Tagged text + graphic.' : 'Tag cleared.'); return whatToMake(); }
+      if(b.dataset.idea){ await api('/api/hub/direction/ideas', {ids: [b.dataset.idea], status: b.dataset.st}); flash(b.dataset.st === 'approved' ? 'Yes.' : 'No.'); return whatToMake(); }
+      if(b.id === 'iall'){ if(!confirm(`Say yes to all ${C.w.ideas.pending.length} shown?`)) return; await api('/api/hub/direction/ideas', {ids: C.w.ideas.pending.map(p => p.id), status: 'approved'}); flash('All shown approved.'); return whatToMake(); }
+      if(b.id === 'iadd'){ const r = await api('/api/hub/direction/add', {niche: C.niche}); flash(`${r.added} line(s) added to ${r.file || 'the phrase list'}.`); return whatToMake(); }
+      if(b.id === 'fadd'){ const text = document.getElementById('ftext').value, source = document.getElementById('fsrc').value; const r = await api('/api/hub/direction/find', {niche: C.niche, text, source}); flash(`${r.added} find(s) added.`); return whatToMake(); }
+      if(b.id === 'fideas'){ await api('/api/hub/jobs/start', {name: 'ideas_from_finds', params: {niche: C.niche}}); flash('Started. Progress is on the Run page; the ideas appear here when it is done.'); return; }
+    } catch(err){ flash(err.message, true); }
+  } else if(view === 'run' && b){
+    try {
+      if(b.dataset.start){ const params = {}; document.querySelectorAll(`[data-param^="${b.dataset.start}."]`).forEach(i => params[i.dataset.param.split('.')[1]] = i.value); await api('/api/hub/jobs/start', {name: b.dataset.start, params: Object.keys(params).length ? params : null}); flash('Started.'); }
+      else if(b.dataset.stop){ await api('/api/hub/jobs/stop', {id: b.dataset.stop}); flash('Stopping.'); }
+      else if(b.dataset.log){ R.log = b.dataset.log; }
+      else if(b.id === 'cycnow'){
+        const c = await api('/api/hub/control'), t = c.tonight, v = c.values;
+        const parts = [t.typeset_count ? `${t.typeset_count} ${t.typeset_niche} lettered designs` : 'no lettered designs', `${t.pictures ?? '?'} pictures`, t.drafts_max ? `up to ${t.drafts_max} Etsy drafts` : 'no Etsy drafts'];
+        if(v.scout && t.scout.due) parts.push(`a full SCOUT run over every seed keyword (${t.scout.why})`);
+        if(!confirm(`Start a real cycle now? It makes ${parts.join(', ')}. It stops the text model for the picture step. Tonight's 02:00 cycle still runs.`)) return;
+        const r = await api('/api/hub/cycle/start', {}); flash(`Cycle started at ${when(r.cycle.at)}. Progress shows here; the report lands on Floor.`); }
+      else if(b.id === 'halt'){ if(!confirm('Stop every job and the running nightly cycle?')) return; const h = await api('/api/hub/jobs/halt', {}); flash(`Halted: ${h.halt.jobs.length} job(s)${h.halt.cycle_stopped ? ' and the nightly cycle' : ''}.`); }
+      else return;
+      run();
+    } catch(err){ flash(err.message, true); }
+  }
+});
+main.addEventListener('input', e => { const t = e.target; if(view === 'social' && t.tagName === 'TEXTAREA'){ const card = t.closest('.card'), n = document.getElementById('n' + card.dataset.i + t.dataset.k), lim = S.d.limits[t.dataset.k]; n.textContent = `${t.value.length} / ${lim}`; n.classList.toggle('over', t.value.length > lim); } });
+main.addEventListener('change', e => {           /* rev2: /control numbers, ticks and the niche picker save on change */
+  if(view !== 'control' || !C.d) return; const t = e.target, v = C.d.values;
+  if(t.dataset.num){ const n = Number(t.value); if(t.value === '' || isNaN(n)) return flash('A number, please.', true); return setControl(t.dataset.num, n, t); }
+  if(t.dataset.rot){ const off = new Set(v.typeset_niches_off || []); t.checked ? off.delete(t.dataset.rot) : off.add(t.dataset.rot); return setControl('typeset_niches_off', [...off], t); }
+  if(t.dataset.per){ const per = {...(v.typeset_per_niche || {})}; if(t.value === '') delete per[t.dataset.per]; else per[t.dataset.per] = Number(t.value); return setControl('typeset_per_niche', per, t); }
+  if(t.dataset.setOn !== undefined){ const off = new Set(v.sets_off || []); t.checked ? off.delete(t.dataset.setOn) : off.add(t.dataset.setOn); return setControl('sets_off', [...off], t); }
+  if(t.id === 'only') return setControl('typeset_only', t.value ? {niche: t.value, cycle: C.d.next_cycle_date} : null, t);
+});
+document.addEventListener('visibilitychange', () => { if(view === 'run' && !document.hidden) run(); });
+({videos, social, outlets, run, control}[view] || videos)().catch(e => { main.innerHTML = `<p class="quiet">Could not load: ${esc(e.message)}</p>`; });
+</script>
+</body>
+</html>

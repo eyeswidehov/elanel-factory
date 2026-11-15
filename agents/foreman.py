@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """
+rev31 2026-11-12 PST — BENCH /control (agents/controls.py): lettered designs per night from config (nightly.typeset, typeset_per_night, typeset_per_niche) and "only this niche tonight" (nightly.typeset_only).
 foreman-rev29-2026-11-10.py
 rev30 2026-11-11 PST — Needs you counts the streetwear pictures waiting for a keep or drop on BENCH /pictures (agents/picset.py rev2).
 rev29 2026-11-10 PST — config nightly.picture_sets: PICSET draws the next pictures in the image window, prepares BENCH Spots and builds bundle cards (agents/picset.py; Hov: western nights are pictures).
@@ -331,7 +332,12 @@ class Cycle:
 # ---------------------------------------------------------------- what is waiting
 def typeset_niche():
     """rev11: the niche typeset works tonight: of the niches with a word file, the one whose newest typeset batch is oldest (never
-    briefed first, then by name), so they take turns. "" when there is no word file."""
+    briefed first, then by name), so they take turns. "" when there is no word file.
+    rev31: BENCH /control "only this niche tonight" (nightly.typeset_only {niche, cycle}) wins for the cycle that starts on that date."""
+    only = nightly("typeset_only", None) or {}
+    if isinstance(only, dict) and only.get("niche") and str(only.get("cycle")) == datetime.now().strftime("%Y-%m-%d") \
+            and (ROOT / "seeds" / "typeset" / f"{only['niche']}.txt").exists():
+        return only["niche"]
     off = set(nightly("typeset_niches_off", []) or [])                         # rev25: Hov 2026-11-09, full on Christmas typeset designs
     niches = sorted(p.stem for p in (ROOT / "seeds" / "typeset").glob("*.txt") if p.stem not in off)
     if not niches: return ""
@@ -343,6 +349,16 @@ def typeset_niche():
         except Exception:
             continue
     return min(niches, key=lambda n: (last.get(n, ""), n))
+
+
+def typeset_count(niche: str) -> int:
+    """rev31 (BENCH /control): lettered designs tonight = nightly.typeset_per_niche[niche], else nightly.typeset_per_night, else 6;
+    0 when nightly.typeset is off."""
+    if not nightly("typeset", True): return 0
+    per = nightly("typeset_per_niche", {}) or {}
+    n = per.get(niche) if isinstance(per, dict) and niche in per else nightly("typeset_per_night", TYPESET_PER_NIGHT)
+    try: return max(0, int(n))
+    except (TypeError, ValueError): return TYPESET_PER_NIGHT
 
 
 def typeset_missing() -> int:
@@ -552,7 +568,11 @@ def cmd_run(args):
     interrupted = None
     try:
         preflight(cy)
-        tniche = typeset_niche() if args.typeset else ""                         # rev26 (audit Low 1): asked once; the brief moves the rotation on
+        tniche = typeset_niche() if args.typeset != 0 else ""                    # rev26 (audit Low 1): asked once; the brief moves the rotation on
+        if args.typeset is None:                                                 # rev31: no --typeset given: the count comes from BENCH /control
+            args.typeset = typeset_count(tniche) if tniche else 0
+            if not args.typeset: tniche = ""
+        log(f"  lettered designs tonight: {args.typeset} {('for ' + tniche) if tniche else '(none)'}")
         # ---- text window
         if cy.text_window():
             due, why = scout_due()
@@ -793,7 +813,7 @@ def main():
     r.add_argument("--scout", action="store_true"); r.add_argument("--no-render", action="store_true")
     r.add_argument("--render-limit", type=int, default=RENDER_LIMIT, help=f"concepts rendered per cycle (default {RENDER_LIMIT}; fixes are extra)")
     r.add_argument("--no-publish", action="store_true"); r.add_argument("--dry-run", action="store_true")
-    r.add_argument("--typeset", type=int, default=TYPESET_PER_NIGHT, help=f"typeset designs made per cycle (default {TYPESET_PER_NIGHT}; 0 = none)")   # rev7
+    r.add_argument("--typeset", type=int, default=None, help=f"typeset designs made per cycle (default: config nightly.typeset_per_niche / typeset_per_night, else {TYPESET_PER_NIGHT}; 0 = none)")   # rev31   # rev7
     sub.add_parser("status")
     sub.add_parser("drafts", help="rev16: listings still in draft on Etsy, with the AI answer to set before publishing")
     k = sub.add_parser("render-check", help="rev6: render times and model loads for a past window, from ComfyUI's journal")

@@ -1,0 +1,54 @@
+# hardgoods-rev1-2026-11-11.yaml, 2026-11-11 22:40 PST. Read by agents/hardgoods.py rev1 and BENCH /shirts.
+# Pressed shirts made to order (Hov 2026-11-11: "Designs and listings"; first products the Gildan 18000 crewneck and the Comfort Colors 1717 tee;
+# "I pick each one on BENCH"; pricing "standard retail pricing on the respective marketplace but with a slight price hike"; tee: "ok we can charge
+# shipping", "i will go with $5.50 estimated"). Edit freely: a change takes effect at the next build (hardgoods.py build --redo to rebuild).
+
+# Etsy's listing image page (help.etsy.com article 44297885802647, read 2026-11-11): "For customized items you make yourself, use photos of real,
+# finished items you've made in the past" and "At least one photo needs to be unedited." So a listing waits for one real photo of a pressed piece
+# (hardgoods.py photo <listing> <file>). Set false only on Hov's say-so.
+require_real_photo: true
+quantity: 10                      # stock shown per size and color (made to order, so this is only a cap)
+processing_days: [5, 7]           # business days, catalog/products.yaml default_processing_days [hov]; the Etsy readiness state holds the live value
+
+products:
+  crew:
+    label: Crewneck Sweatshirt
+    short: Sweatshirt
+    button: Crewneck
+    garment: G18000                # catalog/garments.yaml
+    catalog_product: gildan_crew   # catalog/products.yaml (size upcharges)
+    family: crew                   # mock-up family in catalog/blanks/mock_scenes.yaml
+    scene: crew-a
+    taxonomy_id: 2202              # Etsy: Gender-Neutral Adult Sweatshirts (out/spec/etsy-seller-taxonomy-2026-11-11.json)
+    price: 39.99                   # SCOUT 2026-11-04: Etsy median for crewneck sweatshirts 37.03 (quartiles 35.25-38.16), plus 8% (Claude's stand-in for "slight")
+    shipping: {charge: 0, profile_env: ETSY_SHIPPING_PROFILE_US}          # the free US profile that exists on Etsy (318823483874)
+    colors: {White: White, Black: Black, Sand: Sand}                      # garment color: mock-up swatch. Ash and Sport Grey have no swatch yet, so they are not offered
+    pairs: true                    # a front + back design: left chest print and back print
+    pair_colors: [Black, Sand]     # the two crewneck cutouts with a front and a back view
+    title: "{phrase} Sweatshirt, {niche} Crewneck Sweatshirt, Unisex Graphic Pullover, Made to Order"
+    tags: ["{niche} sweatshirt", "crewneck sweatshirt", "graphic sweatshirt", "unisex sweatshirt", "{niche} crewneck", "{niche} gift", "made to order", "gift for her", "gift for him", "{niche} pullover", "printed sweatshirt", "cozy sweatshirt"]
+    materials: []                  # fabric content not filled in: Claude has not read Gildan's spec sheet
+  tee:
+    label: T-Shirt
+    short: T-Shirt
+    button: Tee
+    garment: CC1717
+    catalog_product: cc_front_tee
+    family: tee
+    scene: tee-flat-front
+    taxonomy_id: 482               # Etsy: Gender-Neutral Adult T-shirts
+    price: 25.99                   # SCOUT 2026-11-04: Etsy median for graphic tees 23.99 (quartiles 21.99-25.57), plus 8%
+    shipping: {charge: 5.50, profile_env: ETSY_SHIPPING_PROFILE_US_PAID}  # Hov 2026-11-11: "i will go with $5.50 estimated". This profile is NOT on Etsy yet
+    colors: {Pepper: Pepper, Ivory: Ivory, White: White, Grey: Grey, Black: Black}
+    pairs: false                   # no left-chest or back mock-up for the tee yet: front + back designs are crewneck only for now
+    title: "{phrase} T-Shirt, {niche} Graphic Tee, Comfort Colors Unisex Shirt, Made to Order"
+    tags: ["{niche} shirt", "{niche} tee", "graphic tee", "comfort colors tee", "unisex t-shirt", "{niche} gift", "made to order", "gift for her", "gift for him", "{niche} tshirt", "printed t-shirt", "garment dyed tee"]
+    materials: []
+
+niche_words: {streetwear: Streetwear, christmas: Christmas, western: Western, valentines: "Valentine's Day", bachelorette: Bachelorette, wedding: Wedding,
+              bride: Bride, bridal-party: Bridal Party, nurse: Nurse, teacher: Teacher, mama: Mama, dog-mom: Dog Mom, 1980s: Retro 80s}   # a niche not listed adds no word
+
+care:                              # Claude's draft for Hov to edit: general care for a heat-pressed print, not from a supplier's sheet
+  - Wash inside out in cold water
+  - Tumble dry low or hang dry
+  - Do not iron over the print

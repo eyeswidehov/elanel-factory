@@ -1,0 +1,24 @@
+# brands-rev1-2026-11-15 (2026-11-15 PST, Claude). The two brands and the hard boundary between them.
+# Hov 2026-11-13: "We definitely need to create a hard boundary between ewdsgnco and ewhaus".
+# Read by agents/brand.py; every agent that sells imports that file instead of reading this one.
+#
+# A record's brand is decided ONCE, where the record is born, and carried through (like `digital`, CLAUDE.md rule 4).
+# A record with no `brand` field is EwDsgnCo: everything the nightly factory has made and makes. Only the ewhaus drop tool
+# (not built) may write `brand: ewhaus`. Nothing downstream re-infers or changes it.
+
+default: ewdsgnco
+herald_shop: ewdsgnco          # the Etsy shop HERALD's token belongs to (EwDsgnCo). HERALD refuses any brand whose etsy_shop differs.
+
+brands:
+  ewdsgnco:
+    label: EwDsgnCo
+    sells_files: true            # digital downloads for crafters
+    etsy_shop: ewdsgnco
+    nightly: true                # the 02:00 cycle makes it
+    banned_names_on_design: [ewhaus, ewdsgnco, ewdsgn]     # Hov: neither name ever on a digital graphic
+  ewhaus:
+    label: ewhaus
+    sells_files: false           # Hov: ewhaus artwork is never sold as files (it gets DTF files for Hov's own press, never listings of them)
+    etsy_shop: null              # no shop yet: one Etsy shop or two is Hov's open decision
+    nightly: false               # made in drops, never by the nightly cycle
+    banned_names_on_design: [ewdsgnco, ewdsgn]              # ewhaus hardgoods may carry the ewhaus brand, never EwDsgnCo

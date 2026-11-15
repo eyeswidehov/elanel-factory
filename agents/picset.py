@@ -91,10 +91,16 @@ def todo(s):
     return [w for w, _ in subjects(s) if not (d / f"{slug(w)}.png").exists() and not (d / f"{slug(w)}.rejected.png").exists()]
 
 
+def drawing_sets(c):
+    """rev3 (BENCH /control): the sets drawn tonight; a set named in `sets_off` keeps its pictures and bundles but draws nothing new."""
+    off = set(c.get("sets_off") or [])
+    return [s for s in c["sets"] if s["name"] not in off]
+
+
 def missing():
     """How many pictures tonight's render would draw: FOREMAN opens the image window on this."""
     c = load(); n = c["per_set_per_night"]
-    return sum(min(n, len(todo(s))) for s in c["sets"])
+    return sum(min(n, len(todo(s))) for s in drawing_sets(c))
 
 
 def earlier_bundles(s):
@@ -143,7 +149,7 @@ def cmd_render(a):
     if subprocess.run(["pgrep", "-x", "llama-server"], capture_output=True).returncode == 0: sys.exit("llama-server is running: it and the image model never run together")
     if not forge.comfy_up(): sys.exit("ComfyUI not reachable")
     ok = bad = rej = streak = 0; t0 = time.time()
-    for s in c["sets"]:
+    for s in (c["sets"] if a.set else drawing_sets(c)):                   # rev3: --set still draws a set that is off
         if a.set and s["name"] != a.set: continue                        # rev2
         for what in todo(s)[:per]:
             if streak >= 3: break

@@ -1,4 +1,5 @@
-# catalog/garments.yaml — rev2 — 2026-10-30 13:30 PDT — anchors from Hov's placement sheet (27 of 36 rows); open cells kept as [assume]
+# catalog/garments.yaml — rev3 — 2026-11-11 21:35 PST — CC1717 blank cost from Hov's S&S price page (was 8.00, which had his own markup in it); inbound freight split out; G18000: White price added, the old figures confirmed as the colored price (22:00); S&S freight rule in meta, the 1.18 per-piece guess removed (22:10)
+# rev2 — 2026-10-30 13:30 PDT — anchors from Hov's placement sheet (27 of 36 rows); open cells kept as [assume]
 # One entry per blank Hov stocks or orders on demand. Every downstream agent reads this file;
 # nobody re-infers placement, size or cost. Sources per value:
 #   [hov]      Hov's own numbers, stated 2026-10-30 (press print areas, S&S invoice prices, colors)
@@ -11,6 +12,10 @@ meta:
   rev: 2
   updated: "2026-10-30T13:30:00-07:00"
   supplier_blanks: "S&S Activewear"          # [hov] account + API key still to be added to .env
+  supplier_blanks_freight:                   # [hov] 2026-11-11, his words: "the freight on s&s orders is free on orders over $200 - however there is an option to ship orders to a local fedex store for $9.99 as long as the shipment is under 5 boxes"
+    free_over_usd: 200
+    fedex_store_pickup_usd: 9.99             # flat per order, under 5 boxes
+    to_door_under_200_usd: null              # not known
   gutter_in: 0.25                             # [spec] nesting gutter from the PRESS spec; PillowLA edge margin unknown — ask them
 
 # ---------------------------------------------------------------- shared cost inputs
@@ -18,8 +23,8 @@ meta:
 # PRESS computes it from the nest (area / efficiency * pillowla.price_per_sq_in).
 costs:
   margin_target: 0.35                         # [hov] chosen 2026-10-30
-  etsy_fee_rate: 0.095                        # [assume] 6.5% transaction + 3% processing; offsite ads (12–15%) not included
-  etsy_fee_fixed: 0.25                        # [assume] payment processing fixed part, US
+  etsy_fee_rate: 0.095                        # [etsy] help.etsy.com articles 115014483627 and 115015628847, read 2026-11-11: 6.5% transaction + 3% processing, both also on the shipping the buyer pays. NOT in this rate: the $0.20 listing fee, and Offsite Ads (15% of the order under $10,000 a year in sales, 12% above)
+  etsy_fee_fixed: 0.25                        # [etsy] payment processing fixed part, US (same pages)
   labor_per_piece: {tee: 3.00, fleece: 3.00, cap: 2.00}        # [assume]
   shipping_us:     {tee: 5.50, fleece: 5.50, cap: 4.50}        # [assume] fleece likely higher; measure first real order
   packaging:       {tee: 0.50, fleece: 0.50, cap: 0.50}        # [assume]
@@ -45,7 +50,8 @@ garments:
     class: tee
     size_groups: {adult: [S, M, L, XL], plus: [2XL, 3XL]}       # [hov] S–3XL
     colors: [Pepper, Ivory, White, Grey, Black]                 # [hov] chosen from [etsy] mockup-demand probe
-    blank_cost: {adult: 8.00, plus_2xl: null, plus_3xl: null}  # [hov] 8.00 implied by $19.50 all-in; 2XL/3XL invoice prices still needed
+    blank_cost: {adult: 6.82, plus_2xl: 8.45, plus_3xl: 10.29}  # [hov] S&S price page, Black, screenshot 2026-11-11 (regular price; sale 6.68 / 8.13 / 10.11 ends 12/1, not used; other colors not checked; 4XL also 10.29, not listed)
+    # (2026-11-11 22:10: the per-piece freight guess of 1.18 is gone; see meta.supplier_blanks_freight. Blanks bought in $200+ orders cost nothing to get in.)
     locations:
       full_front: {aspect: portrait, max_in: {adult: [11, 16], plus: [13, 16]}, anchor: {down_in: 3.0, from: collar_seam, across: centered}}   # [hov] 2026-10-30 sheet
       full_back:  {aspect: portrait, max_in: {adult: [13, 16], plus: [14, 16]}, anchor: {down_in: 4.0, from: collar_seam, across: centered}}   # [hov]
@@ -98,7 +104,8 @@ garments:
     class: fleece
     size_groups: {adult: [S, M, L, XL], plus: [2XL, 3XL, 4XL, 5XL]}   # [hov]
     colors: [White, Black, Sand, Ash, "Sport Grey"]             # [hov] from [etsy] probe
-    blank_cost: {adult: 9.60, plus_2xl: 10.83, plus_3xl_up: 12.37}   # [hov] corrected figures 07:33
+    blank_cost: {adult: 9.60, plus_2xl: 10.83, plus_3xl_up: 12.37}   # [hov] corrected figures 07:33 (2026-10-30). CONFIRMED 2026-11-11 as the colored price: Hov's S&S page for Black shows exactly these (sale 7.42 / 10.48 / 11.64 ends 12/1, not used); Hov: "this is the pricing for colors". No markup in them. White is cheaper (next line)
+    blank_cost_white: {adult: 7.30, plus_2xl: 8.94, plus_3xl_up: 9.90}   # [hov] S&S price page, White, screenshot 2026-11-11 (regular price; sale 6.65 / 8.59 / 9.27 ends 12/1, not used; 3XL, 4XL and 5XL all 9.90)
     locations:
       full_front: {aspect: portrait, max_in: {adult: [12, 16], plus: [13, 16]}, anchor: {down_in: {adult: 3.0, plus: 3.5}, from: collar_seam, across: centered}}   # [hov] plus starts 3.5
       full_back:  {aspect: portrait, max_in: {adult: [12, 16], plus: [14, 16]}, anchor: {down_in: 4.0, from: collar_seam, across: centered}}   # [hov]
