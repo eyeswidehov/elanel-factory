@@ -211,4 +211,41 @@ check("a print over the press says how many pressings", pp(16, 20)["pressings"] 
 check("a long print on the film is still one transfer", pp(22, 40)["transfers"] == 1 and pp(22, 40)["pressings"] == 3)
 check("a print wider than the film both ways needs more transfers", pp(30, 30)["transfers"] == 2 and "2 transfers" in pp(30, 30)["note"])
 check("no press or film in config means no note", drops.production({"w_in": 30, "h_in": 30}, {})["note"] == "")
+# ---- rev6: candidate requests (Hov asks, Claude fills them from Kittl)
+qd = drops.new_drop("Ask Test", "source", "A drop for requests.")["drop_id"]
+ra = drops.add_ref(qd, art("askref.png"), "the halftone", ["color"])["ref_id"]
+refused("a request with no reference and nothing asked", lambda: drops.request(qd, [], "WORDS", ""), word="tick at least one")
+refused("a request naming a reference the drop does not have", lambda: drops.request(qd, ["r99"]), exc=KeyError)
+refused("five candidates in one request", lambda: drops.request(qd, [ra], count=5), word="1 to 4")
+q = drops.request(qd, [ra, ra], "  Proof over propaganda ", "angel, redacted", 3)
+check("a request is saved waiting, with Hov's words as given", q["status"] == "open" and q["words"] == "Proof over propaganda" and q["refs"] == [ra] and q["req_id"] == "q01")
+check("it says about what it will cost", q["est_tokens"] == 3 * drops.kittl_cfg()["tokens_per_image"])
+check("asking makes no piece", drops.find(drops.read(), qd)["pieces"] == [])
+w = [x for x in drops.waiting() if x["drop_id"] == qd]
+check("Claude's list carries the reference's file, note and take", len(w) == 1 and w[0]["refs"][0]["note"] == "the halftone" and w[0]["refs"][0]["take"] == ["color"])
+drops.save_brief("empty-niche", {"means": "x"}); drops.save_brief("empty-niche", {"means": ""})
+ed = drops.new_drop("No Brief", "empty-niche", "s")["drop_id"]
+refused("a request for a niche with no brief", lambda: drops.request(ed, [], "", "anything"), word="no brief yet")
+f = drops.fill_request(qd, "q01", [art("k1.png"), art("k2.png")], "MAI Image 2.7", 42, "the prompt")
+pc = drops.find(drops.read(), qd)["pieces"]
+check("filling adds the images as kittl pieces tied to the request", f["pieces"] == ["p01", "p02"] and all(p["source"] == "kittl" and p["request"] == "q01" and p["brand"] == "ewhaus" for p in pc))
+check("the pieces carry Hov's words and the model and prompt", pc[0]["lines"] == ["Proof over propaganda"] and pc[0]["kittl"] == {"model": "MAI Image 2.7", "prompt": "the prompt"})
+check("the request is marked made with what it cost", f["status"] == "made" and f["tokens"] == 42 and not [x for x in drops.waiting() if x["drop_id"] == qd])
+refused("filling a request twice", lambda: drops.fill_request(qd, "q01", [art("k3.png")]), word="not waiting")
+q2 = drops.request(qd, [], "", "a picture only", 1)
+check("a request with no words is a picture with no words", q2["words"] == "" and q2["req_id"] == "q02")
+drops.cancel_request(qd, "q02")
+check("a cancelled request leaves the page and the waiting list", [x["req_id"] for x in drops.requests_view(drops.find(drops.read(), qd))] == ["q01"])
+refused("cancelling it again", lambda: drops.cancel_request(qd, "q02"), word="not waiting")
+check("a cancelled request's id is not reused", drops.request(qd, [ra])["req_id"] == "q03")
+q4 = drops.request(qd, [ra], "boss babe", "")
+f4 = drops.fill_request(qd, q4["req_id"], [art("k4.png")])
+check("a piece whose asked words are on the never-list is held", "never says" in drops.piece_hold(drops.piece(drops.find(drops.read(), qd), f4["pieces"][0])))
+j = A.drops_request(A.DropRequest(drop=qd, refs=[ra], words="Hi", ask="", count=2))["request"]
+g = json.loads(A.drops_data(drop=qd).body)["drop"]
+check("BENCH saves a request and lists it", j["status"] == "open" and g["requests"][0]["req_id"] == j["req_id"] and g["kittl"]["max_per_request"] == 4)
+check("BENCH shows which request a piece came from", g["pieces"][0]["request"] == "q01")
+check("BENCH cancels a request", A.drops_request_cancel(A.DropRequestOnly(drop=qd, request=j["req_id"]))["cancelled"] == j["req_id"])
+try: A.drops_request(A.DropRequest(drop=qd, refs=["r99"])); check("BENCH: an unknown reference is a 404", False)
+except Exception as e: check("BENCH: an unknown reference is a 404", getattr(e, "status_code", 0) == 404)
 print("ALL PASS" if not fails else f"{len(fails)} FAILED: {fails}"); sys.exit(1 if fails else 0)

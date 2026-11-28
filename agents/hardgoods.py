@@ -102,6 +102,31 @@ def save_pick(variant_id: str, product: str, on: bool) -> dict:
     return queuefile.update_json(PICKS, {}, mutate)[variant_id]
 
 
+def clear(variant_id: str, on: bool = True) -> dict:
+    """rev2 (Hov 2026-11-27: "we need to figure out a way for me to clear designs from the queue"): a design Hov does not want as a shirt
+    leaves BENCH /shirts. Only the shirts list changes; the design, its files and its listings are untouched. on=False puts it back."""
+    if not any(v["variant_id"] == variant_id for _, v in designs()):
+        raise KeyError(variant_id)
+    if on and any((read_picks().get(variant_id) or {}).get(k) for k in cfg()["products"]):
+        raise ValueError("this design is picked as a shirt: unpick it first")
+    def mutate(p):
+        row = p.setdefault(variant_id, {})
+        row["cleared"] = bool(on); row["at"] = now()
+    return queuefile.update_json(PICKS, {}, mutate)[variant_id]
+
+
+def clear_many(variant_ids: list) -> dict:
+    """Clear every listed design that is not picked as a shirt, in one write (BENCH /shirts "Clear all shown")."""
+    ok = {v["variant_id"] for _, v in designs()} & set(variant_ids); prods = list(cfg()["products"]); done = []
+    def mutate(p):
+        for vid in sorted(ok):
+            row = p.setdefault(vid, {})
+            if any(row.get(k) for k in prods): continue
+            row["cleared"] = True; row["at"] = now(); done.append(vid)
+    queuefile.update_json(PICKS, {}, mutate)
+    return {"cleared": len(done), "skipped": len(variant_ids) - len(done)}
+
+
 def read_listings() -> list:
     return queuefile.read_json(LISTINGS, {"listings": []}).get("listings", [])
 

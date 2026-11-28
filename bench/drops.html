@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- bench/drops.html rev5 — 2026-11-27 PST — references: a pinboard on each drop, apart from the pieces (Hov: "the 4 current reference images are asking for keep or kill and i am confused by what i am being asked to do"; "checkboxes plus a note"). Two upload buttons, "Add references" and "Add finished designs"; a piece added by mistake moves with "This is a reference". rev4 — 2026-11-15 PST — niche briefs: a form per niche and an Interview button that asks the script's questions one at a time (Hov: "maybe add an interview button, because it is definitely less stressful when i am being asked the questions"). rev3 — the six steps are always shown (Hov: "some features you mentioned are on the drops page are not actually there": an empty page hid them) and a kept piece's print spec is open. rev2 — in the ewhaus palette (Hov: "can the color way of the the ewhaus suit in bench be the color palette that ewhaus uses?"). Drops: the ewhaus drop line (agents/drops.py; Hov: "let's build what's not built yet on the ewhaus side").
+<!-- bench/drops.html rev6 — 2026-11-28 PST — "Ask for candidates": tick references, give the words, ask for 1-4; the request waits for a Claude session, which makes them through Kittl and adds them as pieces (Hov: "yes build kittl generation into drops"). rev5 — 2026-11-27 PST — references: a pinboard on each drop, apart from the pieces (Hov: "the 4 current reference images are asking for keep or kill and i am confused by what i am being asked to do"; "checkboxes plus a note"). Two upload buttons, "Add references" and "Add finished designs"; a piece added by mistake moves with "This is a reference". rev4 — 2026-11-15 PST — niche briefs: a form per niche and an Interview button that asks the script's questions one at a time (Hov: "maybe add an interview button, because it is definitely less stressful when i am being asked the questions"). rev3 — the six steps are always shown (Hov: "some features you mentioned are on the drops page are not actually there": an empty page hid them) and a kept piece's print spec is open. rev2 — in the ewhaus palette (Hov: "can the color way of the the ewhaus suit in bench be the color palette that ewhaus uses?"). Drops: the ewhaus drop line (agents/drops.py; Hov: "let's build what's not built yet on the ewhaus side").
      A drop is 12 pieces, one niche, one story. Hov adds candidates, keeps or kills each with a note, sets each kept piece's print spec, and
      makes the DTF files for his own press. Nothing here goes to Etsy or the nightly cycle; ewhaus artwork is never sold as files. -->
 <html lang="en">
@@ -58,6 +58,7 @@
   fieldset.take{border:0;padding:0;margin:8px 0 6px;min-width:0} fieldset.take legend{font-size:12px;color:var(--quiet);padding:0;margin-bottom:4px}
   .take label{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 12px 6px 9px;margin:0 6px 6px 0;font-size:13px;cursor:pointer;min-height:36px}
   .take input{min-height:0;width:16px;height:16px;padding:0;accent-color:var(--peach)} .take label:has(:checked){border-color:var(--peach)}
+  .req{border-top:1px solid var(--line);padding-top:8px;font-size:13px}
   .act.plain{border-color:transparent;color:var(--quiet);text-decoration:underline;padding-left:6px;padding-right:6px}
 </style>
 </head>
@@ -148,9 +149,10 @@ function render(){
       </div>
     </section>
     <h2 class="sec">References<small>${refs.length} · what inspires this drop</small></h2>
-    <p class="quiet">Never printed, never judged, and not counted in the 12. Tick what to take from each and say what you like about it. This is a pinboard for now: nothing is made from a reference yet.</p>
+    <p class="quiet">Never printed, never judged, and not counted in the 12. Tick what to take from each and say what you like about it. Candidates are made from them with Ask for candidates, below the pinboard.</p>
     <div class="row"><label class="act" style="display:inline-flex;align-items:center;cursor:pointer">Add references<input type="file" id="rfiles" accept="image/png,image/jpeg,image/webp" multiple hidden></label></div>
     <div class="grid rgrid">${refs.map(refCard).join('') || '<p class="quiet">No references yet.</p>'}</div>
+    ${askPanel()}
     <h2 class="sec">Pieces<small>${D.pieces.length} · finished designs that may be released</small></h2>
     <p class="quiet">Keep or kill each one. 12 kept at most.</p>
     <div class="row"><label class="act" style="display:inline-flex;align-items:center;cursor:pointer">Add finished designs<input type="file" id="files" accept="image/png,image/jpeg,image/webp" multiple hidden></label></div>
@@ -225,7 +227,7 @@ document.getElementById('briefbox').addEventListener('click', async e => {
 document.getElementById('niche').addEventListener('change', nicheHint);
 const STEPS = [
   ['Make a drop', 'Title, niche and story. Use the New drop form below.'],
-  ['Add designs', 'Pin references first if you like (never printed). Then upload finished designs with Add finished designs.'],
+  ['Add designs', 'Pin references (never printed), then Ask for candidates made from them, or upload finished designs yourself.'],
   ['Keep or kill', 'Keep, Kill and a note on every piece. 12 kept at most.'],
   ['Print spec', 'On each kept piece: location, width and height in inches, shirt colors, blank.'],
   ['DTF files', 'Make DTF files: one transparent 300 DPI PNG per print location.'],
@@ -251,6 +253,33 @@ function specRows(p){
       <input class="num" inputmode="decimal" aria-label="Height in inches" placeholder="H in" value="${esc(r.h_in)}">
       <button class="act" type="button" data-act="rmrow" aria-label="Remove this print">✕</button></div>`).join('');
 }
+const ASK = {refs: [], words: '', ask: '', count: 0};
+function askPanel(){
+  const refs = D.refs || [], rq = D.requests || [], K = D.kittl || {max_per_request: 4, default_count: 3, tokens_per_image: 0};
+  if(!ASK.count) ASK.count = K.default_count;
+  ASK.refs = ASK.refs.filter(id => refs.some(r => r.ref_id === id));
+  const open = rq.filter(q => q.status === 'open'), made = rq.filter(q => q.status === 'made');
+  const line = q => `${esc(q.req_id)} · ${q.count} candidate${q.count > 1 ? 's' : ''}${q.refs.length ? ' from ' + q.refs.map(esc).join(', ') : ''} · ${q.words ? 'words: “' + esc(q.words) + '”' : 'no words'}${q.ask ? ' · ' + esc(q.ask) : ''}`;
+  return `<section class="panel askbox">
+    <h2>Ask for candidates</h2>
+    <p class="quiet">Claude makes candidates through your Kittl account from the references you tick, your notes on them, the niche brief and your words. They arrive under Pieces for you to keep or kill. Pressing the button only saves the request: it is made when you next tell Claude to make it, because only a Claude session can reach Kittl.</p>
+    <fieldset class="take"><legend>Made from these references</legend>${refs.map(r => `<label><input type="checkbox" data-askref value="${esc(r.ref_id)}" ${ASK.refs.includes(r.ref_id) ? 'checked' : ''}>${r.img ? `<img src="${esc(r.img)}" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:6px">` : ''}${esc(r.ref_id)}${r.note ? '' : ' (no note yet)'}</label>`).join('') || '<span class="quiet">Pin a reference first.</span>'}</fieldset>
+    <label class="bq"><b>Words on the piece</b><span class="quiet">Exactly as you want them. Claude adds none of its own. Leave empty for a picture with no words.</span><textarea data-ask="words" maxlength="600">${esc(ASK.words)}</textarea></label>
+    <label class="bq"><b>What you want</b><span class="quiet">Anything the references and your notes on them don't already say.</span><textarea data-ask="ask" maxlength="2000">${esc(ASK.ask)}</textarea></label>
+    <div class="row"><label class="quiet">How many <select data-ask="count">${Array.from({length: K.max_per_request}, (_, i) => `<option ${i + 1 === +ASK.count ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>
+      <span class="quiet" id="askcost">${K.tokens_per_image ? `about ${ASK.count * K.tokens_per_image} Kittl tokens` : ''}</span>
+      <button class="act main" data-act="ask">Ask for candidates</button></div>
+    ${open.map(q => `<div class="row req"><span class="tag">waiting for Claude</span><span>${line(q)}${q.est_tokens ? ` · about ${q.est_tokens} tokens` : ''}</span><span style="flex:1"></span><button class="act plain" data-act="cancelreq" data-q="${esc(q.req_id)}">Cancel</button></div>`).join('')}
+    ${made.length ? `<details><summary>Made so far: ${made.length} request${made.length > 1 ? 's' : ''}, ${made.reduce((n, q) => n + (q.tokens || 0), 0)} tokens</summary>${made.map(q => `<div class="quiet" style="margin:6px 0">${line(q)} · made ${esc((q.made_at || '').replace('T', ' '))} · ${q.pieces.map(esc).join(', ')} · ${q.tokens || 0} tokens${q.model ? ' · ' + esc(q.model) : ''}</div>`).join('')}</details>` : ''}
+  </section>`;
+}
+document.getElementById('drop').addEventListener('input', e => {
+  const t = e.target;
+  if(t.matches('[data-askref]')){ ASK.refs = [...document.querySelectorAll('[data-askref]:checked')].map(x => x.value); return; }
+  if(!t.dataset.ask) return;
+  ASK[t.dataset.ask] = t.dataset.ask === 'count' ? +t.value : t.value;
+  const K = D.kittl || {}, c = document.getElementById('askcost'); if(c && K.tokens_per_image) c.textContent = `about ${ASK.count * K.tokens_per_image} Kittl tokens`;
+});
 function refCard(r){
   const i = D.refs.indexOf(r), take = r.take || [];
   return `<div class="card rcard" data-r="${i}">
@@ -266,7 +295,7 @@ function card(p){
   const sp = p.spec && p.spec.prints ? p.spec.prints.map((x, k) => `${esc(LOC[x.location] || x.location)} ${x.w_in}×${x.h_in} in${p.production && p.production[k] && p.production[k].note ? ' (' + esc(p.production[k].note) + ')' : ''}`).join(' · ') : 'no spec yet';
   return `<div class="card ${p.verdict || ''}" data-i="${i}">
     <div class="shot">${p.img ? `<img src="${esc(p.img)}" alt="Piece ${esc(p.piece_id)}, from ${esc(p.from)}" loading="lazy">` : '<span class="quiet">no preview</span>'}</div>
-    <div class="meta"><span class="pid">${esc(p.piece_id)}</span><span class="tag">${esc(p.source)}</span><span class="tag">${esc(p.from)}</span><span class="tag">${p.px ? p.px.join('×') + ' px' : ''}</span></div>
+    <div class="meta"><span class="pid">${esc(p.piece_id)}</span><span class="tag">${esc(p.source)}${p.request ? ' ' + esc(p.request) : ''}</span><span class="tag">${esc(p.from)}</span><span class="tag">${p.px ? p.px.join('×') + ' px' : ''}</span></div>
     ${held ? `<div class="hold">HELD: ${esc(p.hold)}</div>` : ''}
     ${p.transparent ? '' : '<div class="warn">No transparent background: fine to judge, but not a print file. Replace it with a cut-out PNG before making DTF files.</div>'}
     ${p.ocr_checked ? '' : '<div class="warn">Its words were not read when it was added (OCR unavailable), so the name check did not run.</div>'}
@@ -307,6 +336,11 @@ document.getElementById('drop').addEventListener('click', async e => {
   if(b.dataset.bg){ bg = b.dataset.bg; localSet('drops-bg', bg); return render(); }
   const act = b.dataset.act, c = b.closest('.card'), p = c && c.dataset.i !== undefined ? D.pieces[+c.dataset.i] : null, rf = c && c.dataset.r !== undefined ? D.refs[+c.dataset.r] : null;
   try {
+    if(act === 'ask'){
+      const j = await post('/api/drops/request', {drop: cur, refs: ASK.refs, words: ASK.words, ask: ASK.ask, count: +ASK.count});
+      ASK.refs = []; ASK.words = ''; ASK.ask = ''; flash(`${j.request.req_id} saved. Tell Claude to make it.`, true); return load();
+    }
+    if(act === 'cancelreq'){ await post('/api/drops/request/cancel', {drop: cur, request: b.dataset.q}); flash('Request cancelled', true); return load(); }
     if(act === 'saveref'){
       await post('/api/drops/ref', {drop: cur, ref: rf.ref_id, note: c.querySelector('textarea').value, take: [...c.querySelectorAll('.take input:checked')].map(x => x.value)});
       flash('Reference saved', true); return load();

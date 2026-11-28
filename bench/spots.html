@@ -32,7 +32,7 @@
 <body>
 <header><b>BENCH</b><a href="/">Approve</a><a href="/designs">Designs</a><a href="/floor">Floor</a><a href="/desk">Desk</a><a href="/spots" class="on">Spots</a><a href="/fonts">Fonts</a><a href="/pictures">Pictures</a><a href="/shirts">Shirts</a><a href="/videos">Videos</a><a href="/social">Social</a><a href="/outlets">Outlets</a><a href="/run">Run</a><a href="/control">Control</a><a href="/drops">Drops</a></header>
 <main>
-  <p class="quiet">The white outline is already gone. A green dot marks each pale patch that is left. Tap a dot only if that patch is blank paper, such as white in a gap or beside the subject. Leave bone, teeth, flame and metal highlights alone. For thin white streaks, use Box and drag over them. Changes save as you go and apply the next time the bundle is built.</p>
+  <p class="quiet">The white outline is already gone. A green dot marks each pale patch that is left. Tap a dot only if that patch is blank paper, such as white in a gap or beside the subject. Leave bone, teeth, flame and metal highlights alone. For thin white streaks, use Box and drag over them. Changes save as you go and apply the next time the bundle is built. Remove takes a picture off every page for good.</p>
   <div class="chips" id="chips"></div>
   <div id="list"><p class="quiet">Loading…</p></div>
 </main>
@@ -67,7 +67,7 @@ function card(f, p, fi, pi){
   const rects = boxes.map((b, i) => `<div class="box" style="left:${b[0]*100}%;top:${b[1]*100}%;width:${(b[2]-b[0])*100}%;height:${(b[3]-b[1])*100}%"><button data-unbox="${i}" aria-label="Remove box">×</button></div>`).join('');
   return `<div class="card ${r.checked?'done':''}" data-card="${id}">
     <div class="top"><span class="name">${esc(nice(p.stem))}</span><span class="quiet">${on.size} paper · ${boxes.length} box${boxes.length===1?'':'es'}</span>
-      <button class="act" data-boxmode aria-pressed="false">Box</button><button class="act go ${r.checked?'on':''}" data-done aria-pressed="${!!r.checked}">${r.checked?'Done ✓':'Done'}</button></div>
+      <button class="act" data-remove>Remove</button><button class="act" data-boxmode aria-pressed="false">Box</button><button class="act go ${r.checked?'on':''}" data-done aria-pressed="${!!r.checked}">${r.checked?'Done ✓':'Done'}</button></div>
     <div class="stage"><img src="/files/defringe/${esc(p.img)}" width="${p.w}" height="${p.h}" alt="${esc(nice(p.stem))} on black" draggable="false">${rects}${dots}</div></div>`;
 }
 function at(el){ const [fi, pi] = el.closest('[data-card]').dataset.card.split('-').map(Number); const f = data.folders[fi]; return [f, f.pictures[pi]]; }
@@ -82,6 +82,9 @@ document.addEventListener('click', e => {
   if(dot){ const [f, p] = at(dot), r = rec(f, p), n = +dot.dataset.spot, s = new Set(r.spots || []); s.has(n) ? s.delete(n) : s.add(n); r.spots = [...s].sort((a, b) => a - b); save(f, p); redraw(dot); return; }
   const ub = e.target.closest('[data-unbox]');
   if(ub){ const [f, p] = at(ub), r = rec(f, p); r.boxes.splice(+ub.dataset.unbox, 1); save(f, p); redraw(ub); return; }
+  const rm = e.target.closest('[data-remove]');
+  if(rm){ const [f, p] = at(rm); if(!confirm(`Remove ${nice(p.stem)} from every page? It will not be drawn again.`)) return;
+    fetch('/api/pictures/remove', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({key: `${f.art}/${p.stem}`})}).then(async res => { if(!res.ok) alert('Could not remove: ' + await res.text()); load(); }); return; }
   const done = e.target.closest('[data-done]');
   if(done){ const [f, p] = at(done), r = rec(f, p); r.checked = !r.checked; save(f, p); render(); return; }
   const bm = e.target.closest('[data-boxmode]');

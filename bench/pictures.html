@@ -25,20 +25,32 @@
   button.keep.on{background:var(--peridot);border-color:var(--peridot);color:#17210a} button.drop.on{background:var(--red);border-color:var(--red);color:#fff}
   #msg{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:var(--red);color:#fff;padding:8px 14px;border-radius:8px;display:none}
   :focus-visible{outline:2px solid #fff;outline-offset:1px}
+  .shot{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in} .bulk{margin:10px 0 0}
+  dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px;width:min(96vw,1500px);max-height:96vh;box-sizing:border-box}
+  dialog::backdrop{background:rgba(0,0,0,.85)} .bigtop{display:flex;gap:10px;align-items:center;margin:0 0 8px} .bigtop .what{flex:1}
+  #bigimg{width:100%;max-height:74vh;object-fit:contain;display:block;border-radius:6px;background:#222} .bigrow{margin-top:10px;justify-content:center}
+  a.act{font-size:13px;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 14px;text-decoration:none;min-height:36px;box-sizing:border-box;display:inline-flex;align-items:center}
+  #msg button{font:inherit;margin-left:10px;background:#fff;color:#000;border:0;border-radius:6px;padding:4px 10px;cursor:pointer}
 </style>
 </head>
 <body>
 <header><b>BENCH</b><a href="/">Approve</a><a href="/designs">Designs</a><a href="/floor">Floor</a><a href="/desk">Desk</a><a href="/spots">Spots</a><a href="/fonts">Fonts</a><a href="/pictures" class="on">Pictures</a><a href="/shirts">Shirts</a><a href="/videos">Videos</a><a href="/social">Social</a><a href="/outlets">Outlets</a><a href="/run">Run</a><a href="/control">Control</a><a href="/drops">Drops</a></header>
 <main>
-  <p class="quiet">Keep the pictures you want on designs; drop the ones you don't. Each is shown cut out the way it will print, on a light shirt and a dark one. Only kept pictures are paired with statements or go in a bundle. The moods decide which statements a picture can go with.</p>
+  <p class="quiet">Keep the pictures you want on designs. Remove takes a picture off every page (Pictures, Spots, bundles) and it is not drawn again. Tap a picture to see it large. Each is shown cut out the way it will print, on a light shirt and a dark one. Only kept pictures are paired with statements or go in a bundle. The moods decide which statements a picture can go with.</p>
   <div class="chips" id="sets"></div>
   <div class="chips" id="shows"></div>
+  <div class="bulk" id="bulk"></div>
   <div class="grid" id="list"><p class="quiet">Loading…</p></div>
 </main>
 <div id="msg" role="status"></div>
+<dialog id="big" aria-label="Enlarged picture">
+  <div class="bigtop"><span class="what" id="bigwhat"></span><span class="quiet" id="bigpos"></span><button class="act" data-big="close">Close</button></div>
+  <img id="bigimg" alt="">
+  <div class="row bigrow"><button class="act" data-big="prev">← Previous</button><button class="act keep" data-big="keep">Keep</button><button class="act drop" data-big="remove">Remove</button><a class="act" id="bigfull" target="_blank" rel="noopener">Open the full-size file</a><button class="act" data-big="next">Next →</button></div>
+</dialog>
 <script>
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const SHOWS = {todo: 'To judge', kept: 'Kept', dropped: 'Dropped', all: 'All'};
+const SHOWS = {todo: 'To judge', kept: 'Kept', dropped: 'Dropped earlier', all: 'All'};
 let set = localGet('pictures-set') || '', show = 'todo', pics = [];
 function localGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
 function localSet(k, v){ try { localStorage.setItem(k, v); } catch(e){} }
@@ -56,27 +68,71 @@ async function load(){
 }
 function render(){
   const list = document.getElementById('list');
+  document.getElementById('bulk').innerHTML = show === 'dropped' && pics.length ? `<button class="act drop" id="rmall">Remove all ${pics.length} dropped</button>` : '';
   if(!pics.length){ list.innerHTML = '<p class="quiet">Nothing here.</p>'; return; }
   list.innerHTML = pics.map((p, i) => `
     <div class="card ${p.keep===true?'keep':p.keep===false?'drop':''}" data-i="${i}">
-      ${p.img ? `<img src="${esc(p.img)}" alt="${esc(p.what)}, cut out, on a light and a dark shirt color" loading="lazy" data-act="tap">` : '<div class="noimg">Preview not made yet: it is made in the nightly run (picset prepare).</div>'}
+      ${p.img ? `<button class="shot" data-act="open" aria-label="Enlarge ${esc(p.what)}"><img src="${esc(p.img)}" alt="${esc(p.what)}, cut out, on a light and a dark shirt color" loading="lazy"></button>` : '<div class="noimg">Preview not made yet: it is made in the nightly run (picset prepare).</div>'}
       <div class="meta"><span class="what">${esc(p.what)}</span>${p.moods.map(m => `<span class="tag">${esc(m)}</span>`).join('')}</div>
       <div class="row">
         <button class="act keep ${p.keep===true?'on':''}" data-act="keep">Keep</button>
-        <button class="act drop ${p.keep===false?'on':''}" data-act="drop">Drop</button>
+        <button class="act drop" data-act="remove">Remove</button>
+        <button class="act" data-act="open">Enlarge</button>
       </div>
     </div>`).join('');
 }
 async function save(i, keep){
-  const p = pics[i], before = p.keep; p.keep = keep; render();
+  const p = pics[i], before = p.keep; p.keep = keep; render(); showBig();
   const r = await fetch('/api/pictures/pick', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({key: p.key, keep})});
-  if(!r.ok){ p.keep = before; render(); flash('Not saved. Try again.'); }
+  if(!r.ok){ p.keep = before; render(); showBig(); flash('Not saved. Try again.'); }
 }
+let undoTimer = null;
+async function removePic(i){
+  const p = pics[i];
+  const r = await fetch('/api/pictures/remove', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({key: p.key})});
+  if(!r.ok){ flash('Not removed. Try again.'); return; }
+  pics.splice(i, 1); render();
+  if(big.open){ if(!pics.length) big.close(); else { cur = Math.min(cur, pics.length - 1); showBig(); } }
+  const m = document.getElementById('msg'); m.innerHTML = `Removed ${esc(p.what)}. <button id="undo">Undo</button>`; m.style.display = 'block';
+  clearTimeout(undoTimer); undoTimer = setTimeout(() => { m.style.display = 'none'; load(); }, 7000);
+  document.getElementById('undo').onclick = async () => {
+    clearTimeout(undoTimer); m.style.display = 'none';
+    const u = await fetch('/api/pictures/remove', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({key: p.key, undo: true})});
+    if(!u.ok) flash('Could not bring it back.');
+    load();
+  };
+}
+const big = document.getElementById('big'); let cur = 0;
+function showBig(){
+  if(!big.open || !pics[cur]) return;
+  const p = pics[cur];
+  document.getElementById('bigimg').src = p.img || p.full; document.getElementById('bigimg').alt = p.what + ', enlarged';
+  document.getElementById('bigwhat').textContent = p.what; document.getElementById('bigpos').textContent = `${cur + 1} of ${pics.length}`;
+  document.getElementById('bigfull').href = p.full;
+  const k = big.querySelector('[data-big=keep]'); k.classList.toggle('on', p.keep === true); k.setAttribute('aria-pressed', p.keep === true);
+}
+function openBig(i){ cur = i; big.showModal(); showBig(); }
+function step(d){ if(pics.length){ cur = (cur + d + pics.length) % pics.length; showBig(); } }
+big.addEventListener('click', e => {
+  if(e.target === big){ big.close(); return; }
+  const b = e.target.closest('[data-big]'); if(!b) return;
+  const a = b.dataset.big;
+  if(a === 'close') big.close(); else if(a === 'prev') step(-1); else if(a === 'next') step(1);
+  else if(a === 'keep') save(cur, pics[cur].keep === true ? null : true); else if(a === 'remove') removePic(cur);
+});
+big.addEventListener('keydown', e => { if(e.key === 'ArrowLeft') step(-1); else if(e.key === 'ArrowRight') step(1); });
 document.getElementById('list').addEventListener('click', e => {
-  const act = e.target.dataset.act, card = e.target.closest('.card'); if(!card || !act) return;
-  const i = +card.dataset.i, p = pics[i];
-  if(act === 'tap' || act === 'keep') save(i, p.keep === true ? null : true);
-  else if(act === 'drop') save(i, p.keep === false ? null : false);
+  const b = e.target.closest('[data-act]'), card = e.target.closest('.card'); if(!card || !b) return;
+  const act = b.dataset.act, i = +card.dataset.i, p = pics[i];
+  if(act === 'open') openBig(i);
+  else if(act === 'keep') save(i, p.keep === true ? null : true);
+  else if(act === 'remove') removePic(i);
+});
+document.getElementById('bulk').addEventListener('click', async e => {
+  if(e.target.id !== 'rmall' || !confirm(`Remove all ${pics.length} dropped pictures of this set from every page?`)) return;
+  const r = await fetch('/api/pictures/remove-dropped', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({set})});
+  if(!r.ok) flash('Not removed. Try again.');
+  load();
 });
 document.getElementById('sets').addEventListener('click', e => { const b = e.target.closest('[data-set]'); if(b){ set = b.dataset.set; localSet('pictures-set', set); load(); } });
 document.getElementById('shows').addEventListener('click', e => { const b = e.target.closest('[data-show]'); if(b){ show = b.dataset.show; load(); } });

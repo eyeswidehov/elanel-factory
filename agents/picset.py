@@ -134,6 +134,61 @@ def pool(s):
     return stems
 
 
+# ---------------------------------------------------------------- rev4: Hov removes a picture (gone from every page)
+REMOVED_LOG = ROOT / "out" / "picset" / "removed.jsonl"
+
+
+def _art_key(key):
+    art, _, stem = str(key).rpartition("/")
+    if not art or not stem or ".." in key or key.startswith("/") or not (ART / art).is_dir(): raise KeyError(key)
+    return art, stem
+
+
+def remove(key, by="bench"):
+    """rev4 (Hov 2026-11-27: "if i want something to disappear i want it gone from everywhere"). '<art>/<stem>' is renamed
+    <stem>.rejected.png, the mark every reader skips (Pictures, Spots, bundles, pairing, clip art; the nightly draw counts it as tried and
+    does not redraw it). Its keep and its paper taps go too. Nothing is deleted: restore(key) brings it back. A bundle already built keeps
+    its own copy."""
+    from queuefile import update_json
+    from datetime import datetime
+    art, stem = _art_key(key); f = ART / art / f"{stem}.png"
+    if not f.exists(): raise KeyError(key)
+    old = {"pick": read_picks().get(key), "paper": picks({"art": art}).get(stem)}
+    f.rename(f.with_suffix(".rejected.png"))
+    if old["pick"] is not None: update_json(PICKS, {}, lambda d: (d.pop(key, None), None)[1])
+    if old["paper"] is not None: update_json(ART / art / "paper-picks.json", {}, lambda d: (d.pop(stem, None), None)[1])
+    try:
+        import defringe; defringe.forget(art, stem)
+    except Exception as e:                                               # the Spots cache only; it re-prepares itself
+        print(f"  spots cache not updated for {key}: {e}", file=sys.stderr)
+    REMOVED_LOG.parent.mkdir(parents=True, exist_ok=True)
+    with REMOVED_LOG.open("a") as fh:
+        fh.write(json.dumps({"at": datetime.now().isoformat(timespec="seconds"), "key": key, "by": by, **old}) + "\n")
+    return {"removed": key}
+
+
+def restore(key):
+    """Undo of remove(): the picture, its keep and its paper taps come back (Spots prepares the folder again by itself)."""
+    from queuefile import update_json
+    art, stem = _art_key(key); f = ART / art / f"{stem}.png"; r = f.with_suffix(".rejected.png")
+    rows = [json.loads(x) for x in REMOVED_LOG.read_text().splitlines() if x.strip()] if REMOVED_LOG.exists() else []
+    last = next((x for x in reversed(rows) if x["key"] == key), None)
+    if last is None or not r.exists() or f.exists(): raise KeyError(key)
+    r.rename(f)
+    if last.get("pick") is not None: update_json(PICKS, {}, lambda d: d.__setitem__(key, last["pick"]))
+    if last.get("paper") is not None: update_json(ART / art / "paper-picks.json", {}, lambda d: d.__setitem__(stem, last["paper"]))
+    return {"restored": key}
+
+
+def remove_dropped(set_name):
+    """Every picture of an approve set that Hov dropped (keep false) is removed."""
+    s = next((x for x in approval_sets() if x["name"] == set_name), None)
+    if s is None: raise KeyError(set_name)
+    k = read_picks(); keys = [f"{s['art']}/{st}" for st, _, _ in drawn(s) if (k.get(f"{s['art']}/{st}") or {}).get("keep") is False]
+    for key in keys: remove(key)
+    return {"removed": len(keys)}
+
+
 def waiting_taps():
     """Pictures waiting for Hov on BENCH /spots."""
     n = 0

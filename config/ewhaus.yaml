@@ -100,3 +100,10 @@ never:
     mom wine humor: [mommy juice, wine mom, wine o clock, mama needs wine]
     a team or a specific institution: [democrat, democrats, republican, republicans, gop, maga, trump, biden, harris, obama, clinton, cnn, fox news, msnbc, fbi, cia, irs, fda, cdc, nsa, federal reserve, pfizer, blackrock]
     profanity: [fuck, fucks, fucked, fucking, fuckin, shit, shits, bullshit, bitch, bitches, asshole, assholes, dick, pussy, cunt, wtf]
+
+# rev6 2026-11-28: candidate requests on /drops (Hov: "yes build kittl generation into drops"). Claude makes them in a session through the
+# Kittl connector; these only shape the request form and its cost line.
+kittl:
+  max_per_request: 4
+  default_count: 3
+  tokens_per_image: 21        # measured 2026-11-27: 3 images cost 63 tokens; it varies by model

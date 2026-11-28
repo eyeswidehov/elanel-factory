@@ -34,12 +34,13 @@
   <p class="quiet" id="intro">Pick the approved designs you want to sell as pressed shirts. A pick builds the listing and its mock-ups here; nothing goes to Etsy from this page.</p>
   <div class="chips" id="niches"></div>
   <div class="chips" id="shows"></div>
+  <div class="chips" id="bulk"></div>
   <div class="grid" id="list"><p class="quiet">Loading…</p></div>
 </main>
 <div id="msg" role="status"></div>
 <script>
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const SHOWS = {all: 'All', picked: 'Picked', todo: 'Not picked'};
+const SHOWS = {all: 'All', picked: 'Picked', todo: 'Not picked', cleared: 'Cleared'};
 let niche = '', show = 'all', data = null, timer = null;
 function flash(t){ const m = document.getElementById('msg'); m.textContent = t; m.style.display = 'block'; setTimeout(() => m.style.display = 'none', 3500); }
 const money = n => '$' + Number(n).toFixed(2);
@@ -48,7 +49,7 @@ async function load(){
   const r = await fetch(`/api/shirts?niche=${encodeURIComponent(niche)}&show=${show}`);
   if(!r.ok){ document.getElementById('list').innerHTML = '<p class="quiet">Could not load.</p>'; return; }
   data = await r.json();
-  document.getElementById('intro').textContent = 'Pick the approved designs you want to sell as pressed shirts. A pick builds the listing and its mock-ups here; nothing goes to Etsy from this page.'
+  document.getElementById('intro').textContent = 'Pick the approved designs you want to sell as pressed shirts. A pick builds the listing and its mock-ups here; nothing goes to Etsy from this page. Clear takes a design you do not want as a shirt off this list; the design itself is not touched.'
     + (data.require_photo ? ' Etsy asks for one real photo of a pressed piece on each listing, so a built listing waits for yours.' : '');
   document.getElementById('niches').innerHTML = [['', 'All niches', data.total]].concat(data.niches.map(n => [n.name, n.name, n.count]))
     .map(([k, label, n]) => `<button class="chip ${k===niche?'on':''}" data-niche="${esc(k)}">${esc(label)} <small>${n}</small></button>`).join('');
@@ -68,19 +69,23 @@ function stateLine(p, i){
   if(i.status === 'ready') return `<p class="state ok">Ready for Etsy: ${head}.</p>`;
   return `<p class="state">${esc(i.status)}: ${head}</p>`;
 }
+function unpicked(){ return data.designs.filter(d => !d.cleared && !Object.values(d.items).some(i => i.on)); }
 function render(){
-  const list = document.getElementById('list');
+  const list = document.getElementById('list'), u = unpicked();
+  document.getElementById('bulk').innerHTML = u.length > 1 ? `<button class="act" id="clearall">Clear all ${u.length} shown that are not picked</button>` : '';
   if(!data.designs.length){ list.innerHTML = '<p class="quiet">Nothing here.</p>'; return; }
   list.innerHTML = data.designs.map((d, n) => `
     <div class="card ${Object.values(d.items).some(i => i.on) ? 'picked' : ''}" data-n="${n}">
       <img src="${esc(d.img)}" alt="${esc(d.phrase || 'design')}" loading="lazy">
       <div class="meta"><span class="what">${esc(d.phrase || '(no words on record)')}</span><span class="tag">${esc(d.niche)}</span>${d.pair ? '<span class="tag">front + back</span>' : ''}</div>
-      ${data.products.map(p => { const i = d.items[p.key]; return `
+      ${d.cleared ? '<div class="prod"><button class="act" data-clear="0">Put back</button></div>' : ''}
+      ${d.cleared ? '' : data.products.map(p => { const i = d.items[p.key]; return `
         <div class="prod">
           <button class="act ${i.on ? 'on' : ''}" data-product="${esc(p.key)}" aria-pressed="${i.on}" ${i.cant ? 'disabled' : ''}>${esc(p.button)} · ${money(p.price)}</button>
           ${stateLine(p, i)}
           ${i.on && i.mockups && i.mockups.length ? `<div class="shots">${i.mockups.map(m => `<a href="${esc(m)}" target="_blank" rel="noopener"><img src="${esc(m)}" alt="mock-up" loading="lazy"></a>`).join('')}</div>` : ''}
         </div>`; }).join('')}
+      ${!d.cleared && !Object.values(d.items).some(i => i.on) ? '<div class="prod"><button class="act" data-clear="1">Clear from Shirts</button></div>' : ''}
     </div>`).join('');
 }
 async function pick(n, product){
@@ -91,8 +96,17 @@ async function pick(n, product){
   clearTimeout(timer); timer = setTimeout(load, on ? 5000 : 1500);
 }
 document.getElementById('list').addEventListener('click', e => {
+  const c = e.target.closest('button[data-clear]');
+  if(c){ const d = data.designs[+c.closest('.card').dataset.n];
+    fetch('/api/shirts/clear', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({variant_id: d.variant_id, on: c.dataset.clear === '1'})}).then(r => { if(!r.ok) flash('Not saved. Try again.'); load(); }); return; }
   const b = e.target.closest('button[data-product]'), card = e.target.closest('.card'); if(!b || !card || b.disabled) return;
   pick(+card.dataset.n, b.dataset.product);
+});
+document.getElementById('bulk').addEventListener('click', async e => {
+  const u = unpicked(); if(e.target.id !== 'clearall' || !confirm(`Clear ${u.length} designs from Shirts? The designs themselves are not touched, and they can be put back from the Cleared tab.`)) return;
+  const r = await fetch('/api/shirts/clear-many', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({variant_ids: u.map(d => d.variant_id)})});
+  if(!r.ok) flash('Not saved. Try again.');
+  load();
 });
 document.getElementById('niches').addEventListener('click', e => { const b = e.target.closest('[data-niche]'); if(b){ niche = b.dataset.niche; load(); } });
 document.getElementById('shows').addEventListener('click', e => { const b = e.target.closest('[data-show]'); if(b){ show = b.dataset.show; load(); } });

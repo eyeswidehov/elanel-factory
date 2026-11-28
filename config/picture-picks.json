@@ -35,14 +35,6 @@
     "keep": true,
     "at": "2026-11-12T03:30:38"
   },
-  "street_airbrush/street/a-cassette-tape-with-its-tape-tangled": {
-    "keep": true,
-    "at": "2026-11-12T03:30:43"
-  },
-  "street_airbrush/street/a-snake-coiled-around-a-red-apple": {
-    "keep": true,
-    "at": "2026-11-12T03:30:52"
-  },
   "street_airbrush/street/a-hand-grenade-with-a-flower-growing-out-of-it": {
     "keep": false,
     "at": "2026-11-12T03:39:31"
@@ -62,10 +54,6 @@
   "street_airbrush/street/a-heart-shaped-padlock-with-a-key": {
     "keep": true,
     "at": "2026-11-13T04:45:30"
-  },
-  "street_airbrush/street/a-sneaker-with-wings": {
-    "keep": true,
-    "at": "2026-11-13T04:45:35"
   },
   "street_airbrush/street/a-red-boxing-glove": {
     "keep": true,
@@ -90,26 +78,6 @@
   "street_statue/street/the-head-of-a-greek-god": {
     "keep": false,
     "at": "2026-11-16T03:08:20"
-  },
-  "street_statue/street/an-angel-covering-its-face-with-its-hands": {
-    "keep": true,
-    "at": "2026-11-15T03:10:41"
-  },
-  "street_statue/street/a-lion-head": {
-    "keep": true,
-    "at": "2026-11-15T03:10:52"
-  },
-  "street_statue/street/a-weeping-angel": {
-    "keep": true,
-    "at": "2026-11-27T17:25:00"
-  },
-  "street_statue/street/medusa-s-head-with-snakes-for-hair": {
-    "keep": true,
-    "at": "2026-11-15T03:11:25"
-  },
-  "street_statue/street/an-angel-with-spread-wings": {
-    "keep": true,
-    "at": "2026-11-16T03:08:23"
   },
   "street_statue/street/a-cherub-holding-a-bow": {
     "keep": false,

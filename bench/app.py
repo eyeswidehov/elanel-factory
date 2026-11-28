@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-bench/app.py — BENCH v2.22 (2026-11-27: references on a drop, a pinboard beside the pieces; Hov: "checkboxes plus a note, and yes build the pinboard now"). v2.21 (2026-11-15: niche briefs and the interview on /drops). v2.20 (2026-11-15: /drops, the ewhaus drop line, agents/drops.py). v2.19 (2026-11-12: /videos, /social, /outlets, /run in bench/hub.py: REEL, SOCIAL, OUTLETS and JOBS; Hov: "let's build the video, the social, and add the other marketplaces"). v2.18 (2026-11-11: /shirts, Hov picks which approved designs become pressed made-to-order listings, agents/hardgoods.py rev1; Hov: "I pick each one on BENCH"). v2.17 (2026-11-11: /pictures, keep or drop each streetwear picture before a design may use it, agents/picset.py rev2; Hov: "Yes, start pictures"). v2.16 (2026-11-11: /fonts, sort Hov's loose fonts by kind and tap the ones to keep, agents/fontsort.py; Hov: "Yes, build it"). v2.15 (2026-11-10: /spots, tap the paper patches left on splatter art, agents/defringe.py; Hov: "building the BENCH taps"). v2.14 (2026-11-10: the Desk, /desk and /api/desk*, OFFICE's sorted inbox, drafts to Gmail Drafts on Hov's button; nothing is sent). v2.13 (2026-11-10 00:15 PST: Approve refused on a purged design, 409, audit Medium 2; the Floor counts 07 by its last Etsy state, Low 2). v2.12 (2026-11-02 23:15 PST) — Floor: log tail is the newest log by time; 04-files and 07-published are counted. v2.9 (rev9, 2026-10-24 05:30 PDT) — concept reasons (steer SCOUT) separate from design reasons (steer FORGE/LENS); score scale served to the page
+bench/app.py — BENCH v2.24 (2026-11-28: "Ask for candidates" on /drops, requests Claude fills through Kittl; Hov: "yes build kittl generation into drops"). v2.23 (2026-11-27: Remove on /pictures and /spots, the enlarged picture view, Clear on /shirts; Hov: "if i want something to disappear i want it gone from everywhere"). v2.22 (2026-11-27: references on a drop, a pinboard beside the pieces; Hov: "checkboxes plus a note, and yes build the pinboard now"). v2.21 (2026-11-15: niche briefs and the interview on /drops). v2.20 (2026-11-15: /drops, the ewhaus drop line, agents/drops.py). v2.19 (2026-11-12: /videos, /social, /outlets, /run in bench/hub.py: REEL, SOCIAL, OUTLETS and JOBS; Hov: "let's build the video, the social, and add the other marketplaces"). v2.18 (2026-11-11: /shirts, Hov picks which approved designs become pressed made-to-order listings, agents/hardgoods.py rev1; Hov: "I pick each one on BENCH"). v2.17 (2026-11-11: /pictures, keep or drop each streetwear picture before a design may use it, agents/picset.py rev2; Hov: "Yes, start pictures"). v2.16 (2026-11-11: /fonts, sort Hov's loose fonts by kind and tap the ones to keep, agents/fontsort.py; Hov: "Yes, build it"). v2.15 (2026-11-10: /spots, tap the paper patches left on splatter art, agents/defringe.py; Hov: "building the BENCH taps"). v2.14 (2026-11-10: the Desk, /desk and /api/desk*, OFFICE's sorted inbox, drafts to Gmail Drafts on Hov's button; nothing is sent). v2.13 (2026-11-10 00:15 PST: Approve refused on a purged design, 409, audit Medium 2; the Floor counts 07 by its last Etsy state, Low 2). v2.12 (2026-11-02 23:15 PST) — Floor: log tail is the newest log by time; 04-files and 07-published are counted. v2.9 (rev9, 2026-10-24 05:30 PDT) — concept reasons (steer SCOUT) separate from design reasons (steer FORGE/LENS); score scale served to the page
 Elanel Agent Factory — the screen you work at.
 
 Serves the queue files as JSON and accepts your decisions. Agents never depend
@@ -82,6 +82,8 @@ app.mount("/files/defringe", StaticFiles(directory=OUT / "defringe" / "cache"), 
 app.mount("/files/fontsamples", StaticFiles(directory=OUT / "fonts" / "samples"), name="fontsamples")
 (OUT / "picset" / "previews").mkdir(parents=True, exist_ok=True)
 app.mount("/files/picpreviews", StaticFiles(directory=OUT / "picset" / "previews"), name="picpreviews")   # v2.17
+(OUT / "art").mkdir(parents=True, exist_ok=True)
+app.mount("/files/art", StaticFiles(directory=OUT / "art"), name="art")   # v2.23: the full-size picture behind /pictures' enlarged view
 (OUT / "ewhaus" / "drops").mkdir(parents=True, exist_ok=True)
 app.mount("/files/drops", StaticFiles(directory=OUT / "ewhaus" / "drops"), name="drops")   # v2.20
 
@@ -368,7 +370,7 @@ def pictures_data(set: str = "", show: str = "todo"):
             k = f"{s['art']}/{st}"; keep = (picks.get(k) or {}).get("keep")
             if not want(keep): continue
             pv = OUT / "picset" / "previews" / s["art"] / f"{st}.jpg"
-            out["pictures"].append({"key": k, "what": what, "moods": moods, "keep": keep,
+            out["pictures"].append({"key": k, "what": what, "moods": moods, "keep": keep, "full": f"/files/art/{k}.png",
                                     "img": f"/files/picpreviews/{s['art']}/{st}.jpg" if pv.exists() else None})
     return JSONResponse(out, headers=NO_CACHE)
 
@@ -389,6 +391,42 @@ def pictures_pick(d: PicturePick):
         raise HTTPException(404, "picture not found")
     except ValueError as e:
         raise HTTPException(400, str(e))
+
+
+class PictureRemove(BaseModel):
+    key: str
+    undo: bool = False
+
+
+def _picture_art_ok(key: str) -> bool:
+    import picset, defringe
+    arts = {s["art"] for s in picset.approval_sets()} | set(defringe.art_folders())
+    return ".." not in key and key.rpartition("/")[0] in arts
+
+
+@app.post("/api/pictures/remove")
+def pictures_remove(d: PictureRemove):
+    """v2.23: a picture Hov does not want leaves every page (picset.remove renames it .rejected.png); undo brings it back."""
+    import picset
+    if not _picture_art_ok(d.key): raise HTTPException(404, "picture not found")
+    try:
+        return picset.restore(d.key) if d.undo else picset.remove(d.key)
+    except KeyError:
+        raise HTTPException(404, "picture not found")
+
+
+class PictureSet(BaseModel):
+    set: str
+
+
+@app.post("/api/pictures/remove-dropped")
+def pictures_remove_dropped(d: PictureSet):
+    """v2.23: every dropped picture of one set is removed."""
+    import picset
+    try:
+        return picset.remove_dropped(d.set)
+    except KeyError:
+        raise HTTPException(404, "no such picture set")
 
 
 # ---------------------------------------------------------------- Fonts (v2.16, 2026-11-11: agents/fontsort.py)
@@ -504,12 +542,14 @@ def shirts_page():
 def shirts_data(niche: str = "", show: str = "all"):
     """Approved single designs with Hov's shirt picks and, for each pick, the built listing's state. Nothing here talks to Etsy."""
     import hardgoods
-    if show not in ("all", "picked", "todo"): raise HTTPException(400, "show is all, picked or todo")
+    if show not in ("all", "picked", "todo", "cleared"): raise HTTPException(400, "show is all, picked, todo or cleared")
     C = hardgoods.cfg(); picks = hardgoods.read_picks(); have = {r["variant_id"]: r for r in hardgoods.read_listings()}
     prods = [{"key": k, "button": P["button"], "label": P["label"], "price": P["price"], "ship": P["shipping"]["charge"]} for k, P in C["products"].items()]
     rows, niches, total = [], {}, 0
     for d, v in hardgoods.designs():
         n = d.get("niche") or "default"; row = picks.get(v["variant_id"]) or {}; picked = any(row.get(k) for k in C["products"])
+        cleared = bool(row.get("cleared")) and not picked                # v2.23: cleared designs show only under Cleared
+        if cleared != (show == "cleared"): continue
         niches[n] = niches.get(n, 0) + 1; total += 1
         if (niche and n != niche) or (show == "picked" and not picked) or (show == "todo" and picked): continue
         items = {}
@@ -520,7 +560,7 @@ def shirts_data(niche: str = "", show: str = "all"):
             items[k] = {"on": bool(row.get(k)), "cant": hardgoods.can_make(v, P), "status": (rec or {}).get("status"), "colors": (rec or {}).get("colors") or [],
                         "holds": (rec or {}).get("holds") or [], "prices": [min(pr), max(pr)] if pr else None,
                         "mockups": ["/files/" + m for m in ((rec or {}).get("files") or {}).get("mockups", [])]}
-        rows.append({"variant_id": v["variant_id"], "phrase": hardgoods.phrase(v), "niche": n, "pair": hardgoods.is_pair(v["files"]),
+        rows.append({"variant_id": v["variant_id"], "phrase": hardgoods.phrase(v), "niche": n, "pair": hardgoods.is_pair(v["files"]), "cleared": cleared,
                      "img": "/files/" + str(v.get("file") or ""), "items": items})
     return JSONResponse({"products": prods, "niches": [{"name": k, "count": c} for k, c in sorted(niches.items())], "total": total, "designs": rows,
                          "counts": hardgoods.counts(), "require_photo": bool(C.get("require_real_photo", True))}, headers=NO_CACHE)
@@ -552,6 +592,34 @@ def shirts_pick(d: ShirtPick):
     return {"saved": row}
 
 
+class ShirtClear(BaseModel):
+    variant_id: str
+    on: bool = True
+
+
+@app.post("/api/shirts/clear")
+def shirts_clear(d: ShirtClear):
+    """v2.23: a design Hov does not want as a shirt leaves the list (hardgoods.clear); on=false puts it back."""
+    import hardgoods
+    try:
+        return {"saved": hardgoods.clear(d.variant_id, d.on)}
+    except KeyError:
+        raise HTTPException(404, "not an approved single design")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+class ShirtClearMany(BaseModel):
+    variant_ids: list[str]
+
+
+@app.post("/api/shirts/clear-many")
+def shirts_clear_many(d: ShirtClearMany):
+    """v2.23: every listed design that is not picked leaves /shirts in one go."""
+    import hardgoods
+    return hardgoods.clear_many(d.variant_ids)
+
+
 # ---------------------------------------------------------------- Videos, Social, Outlets, Run (v2.19, 2026-11-12: bench/hub.py)
 from bench import hub
 hub.attach(app)
@@ -576,16 +644,17 @@ def drops_data(drop: str = ""):
     out = {"drops": [D.summary(d) for d in data["drops"]], "niches": D.niches(), "blanks": list(C["blanks"]),
            "locations": {k: v["label"] for k, v in C["locations"].items()},
            "questions": D.questions(), "briefs": {n: D.read_brief(n) for n in D.niches()},   # v2.21
-           "takes": D.ref_takes()}                                                            # v2.22
+           "takes": D.ref_takes()}
+    kittl = D.kittl_cfg()                                                                     # v2.24                                                            # v2.22
     if drop:
         try:
             d = D.find(data, drop)
         except KeyError:
             raise HTTPException(404, "no such drop")
-        out["drop"] = {**D.summary(d), "words_file": d["words_file"],
+        out["drop"] = {**D.summary(d), "words_file": d["words_file"], "requests": D.requests_view(d), "kittl": kittl,
                        "refs": [{**{k: r.get(k) for k in ("ref_id", "from", "px", "note", "take", "added_at")}, "img": _drop_url(r.get("preview"))}
                                 for r in d.get("refs") or []], "pieces": [
-            {**{k: p.get(k) for k in ("piece_id", "source", "from", "px", "transparent", "verdict", "note", "notes", "spec", "ocr_checked")},
+            {**{k: p.get(k) for k in ("piece_id", "source", "from", "px", "transparent", "verdict", "note", "notes", "spec", "ocr_checked", "request")},
              "img": _drop_url(p.get("preview")), "hold": D.piece_hold(p), "gaps": D.spec_gaps(p),
              "production": [D.production(pr) for pr in (p.get("spec") or {}).get("prints") or []],
              "dtf": [{**f, "url": _drop_url(f["file"])} for f in p.get("dtf") or []]} for p in d["pieces"]]}
@@ -683,6 +752,32 @@ def drops_brief(b: DropBrief):
     """v2.21: save some fields of a niche's brief (the form saves all, the interview one at a time). A new niche is made by its first save."""
     import drops as D
     return {"brief": _drops_call(D.save_brief, b.niche, b.fields, by="bench")}
+
+
+class DropRequest(BaseModel):
+    drop: str
+    refs: list[str] = []
+    words: str = ""
+    ask: str = ""
+    count: int = 3
+
+
+@app.post("/api/drops/request")
+def drops_request(b: DropRequest):
+    """v2.24: Hov asks for candidates made from references. Only records the request: Claude makes the images in a session (Kittl connector)."""
+    import drops as D
+    return {"request": _drops_call(D.request, b.drop, b.refs, b.words, b.ask, b.count, by="bench")}
+
+
+class DropRequestOnly(BaseModel):
+    drop: str
+    request: str
+
+
+@app.post("/api/drops/request/cancel")
+def drops_request_cancel(b: DropRequestOnly):
+    import drops as D
+    return {"cancelled": _drops_call(D.cancel_request, b.drop, b.request)["req_id"]}
 
 
 class DropVerdict(BaseModel):

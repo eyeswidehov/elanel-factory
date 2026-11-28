@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """
-drops-rev5-2026-11-27.py
+drops-rev6-2026-11-28.py
+rev6 2026-11-28 PST: candidate requests (Hov: "yes build kittl generation into drops"). Hov ticks references, gives the words and asks
+  for 1-4 candidates on BENCH; the request waits until a Claude session makes the images through the Kittl connector (the box cannot
+  reach Kittl) and adds them as pieces with `fill`. The words on a piece are only Hov's; no words given means a picture with none.
 rev5 2026-11-27 PST: `production(print)`: how many pressings and transfers a print takes (Hov: "it would just be nice to know for the
   sake of the production"). Information only, never a hold. Sizes come from config press_in and film_width_in.
 rev4 2026-11-27 PST: references (Hov: "the 4 current reference images are asking for keep or kill and i am confused"). A drop has two
@@ -35,6 +38,8 @@ file missing), ready (12 kept, every spec and file there), released (Hov ran `re
   drops.py allow <drop> <piece> "<term>"            rev3: Hov asked for a banned word on this piece; releases that hold for that piece only
   drops.py ref <drop> <image>... [--note N] [--take layout,type]   rev4: add references (never printed; config ref_takes lists what can be taken)
   drops.py toref <drop> <piece>                     rev4: a piece that was really a reference moves to the references
+  drops.py request <drop> [--refs r01,r02] [--words W] [--ask A] [--count N]   rev6: ask for candidates (BENCH does this for Hov)
+  drops.py requests | fill <drop> <request> <image>... [--model M] [--tokens N] [--prompt P] | cancel <drop> <request>   rev6: Claude's side
   drops.py brief [niche]                            rev2: the niche briefs (Hov's words, ewhaus/niches/<niche>.json; edited on BENCH /drops)
 Settings: config/ewhaus.yaml (pieces per drop, niches, locations and their largest sizes, largest transfer, blanks).
 """
@@ -207,7 +212,7 @@ def summary(d: dict) -> dict:
     ps = d["pieces"]; kept = [p for p in ps if p.get("verdict") == "keep"]
     return {"drop_id": d["drop_id"], "title": d["title"], "niche": d["niche"], "story": d["story"], "stage": stage(d), "target": d["target"],
             "refs": len(d.get("refs") or []), "pieces": len(ps), "kept": len(kept), "killed": sum(p.get("verdict") == "kill" for p in ps),
-            "to_judge": sum(not p.get("verdict") for p in ps), "held": sum(bool(piece_hold(p)) for p in ps),
+            "to_judge": sum(not p.get("verdict") for p in ps), "requests_open": sum(q["status"] == "open" for q in d.get("requests") or []), "held": sum(bool(piece_hold(p)) for p in ps),
             "missing": {p["piece_id"]: spec_gaps(p) + [w for w in [piece_hold(p)] if w] for p in kept if spec_gaps(p) or piece_hold(p)},
             "released_at": d.get("released_at"), "created_at": d["created_at"]}
 
@@ -237,7 +242,8 @@ def new_drop(title: str, niche: str, story: str, by: str = "cli") -> dict:
     return rec
 
 
-def add_piece(drop_id: str, src: Path, source: str = "hov", note: str = "", lines: list | None = None, name: str | None = None) -> dict:
+def add_piece(drop_id: str, src: Path, source: str = "hov", note: str = "", lines: list | None = None, name: str | None = None,
+              extra: dict | None = None) -> dict:
     src = Path(src)
     if src.suffix.lower() not in IMAGE_EXT:
         raise ValueError(f"{src.name}: a piece is an image ({', '.join(sorted(IMAGE_EXT))})")
@@ -257,7 +263,7 @@ def add_piece(drop_id: str, src: Path, source: str = "hov", note: str = "", line
         p = {"factory": FACTORY, "brand": "ewhaus", "piece_id": pid, "file": str(dest.relative_to(ROOT)), "source": source,
              "from": src.name, "preview": str(pv.relative_to(ROOT)), "px": list(size), "transparent": bool(alpha), "lines": lines or [], "ocr": ocr, "ocr_checked": ocr is not None,
              "verdict": None, "note": note, "notes": [{"at": now(), "text": note}] if note else [], "spec": None, "dtf": [], "added_at": now()}
-        d["pieces"].append(p); made["p"] = p
+        p.update(extra or {}); d["pieces"].append(p); made["p"] = p
     change(drop_id, fn)
     return made["p"]
 
@@ -356,6 +362,90 @@ def piece_to_ref(drop_id: str, piece_id: str) -> dict:
         d.setdefault("refs", []).append(r); d["pieces"] = [x for x in d["pieces"] if x["piece_id"] != piece_id]; out["r"] = r
     change(drop_id, fn)
     return out["r"]
+
+
+# ---------------------------------------------------------------- candidate requests (rev6): Hov asks on BENCH, Claude makes them through Kittl
+def kittl_cfg() -> dict:
+    K = cfg().get("kittl") or {}
+    return {"max_per_request": int(K.get("max_per_request") or 4), "default_count": int(K.get("default_count") or 3),
+            "tokens_per_image": int(K.get("tokens_per_image") or 0)}
+
+
+def find_request(d: dict, req_id: str) -> dict:
+    for q in d.get("requests") or []:
+        if q["req_id"] == req_id:
+            return q
+    raise KeyError(f"no request {req_id} in {d['drop_id']}")
+
+
+def request(drop_id: str, refs: list | None = None, words: str = "", ask: str = "", count: int | None = None, by: str = "cli") -> dict:
+    """Hov asks for candidates made from references. Nothing is generated here: the request waits for a Claude session (`requests`, `fill`).
+    `words` is the text on the piece, exactly as Hov gives it; empty means a picture with no words (Claude adds none of its own)."""
+    K = kittl_cfg(); count = int(count or K["default_count"]); refs = list(dict.fromkeys(refs or []))
+    if not 1 <= count <= K["max_per_request"]:
+        raise ValueError(f"1 to {K['max_per_request']} candidates a request")
+    if not refs and not ask.strip():
+        raise ValueError("tick at least one reference, or say what you want")
+    if len(words) > 600 or len(ask) > 2000:
+        raise ValueError("words up to 600 characters, what you want up to 2000")
+    out = {}
+    def fn(d):
+        if d.get("released_at"):
+            raise ValueError(f"{drop_id} is released")
+        for r in refs:
+            find_ref(d, r)
+        if not read_brief(d["niche"])["answered"]:
+            raise ValueError(f"the {d['niche']} niche has no brief yet: answer at least one question under Niche briefs first")
+        d["req_seq"] = int(d.get("req_seq") or 0) + 1                  # a counter, so a cancelled request's id is never reused
+        q = {"req_id": f"q{d['req_seq']:02d}", "refs": refs, "words": words.strip(), "ask": ask.strip(), "count": count, "status": "open",
+             "est_tokens": count * K["tokens_per_image"], "asked_at": now(), "asked_by": by, "pieces": []}
+        d.setdefault("requests", []).append(q); out["q"] = q
+    change(drop_id, fn)
+    return out["q"]
+
+
+def cancel_request(drop_id: str, req_id: str) -> dict:
+    out = {}
+    def fn(d):
+        q = find_request(d, req_id)
+        if q["status"] != "open":
+            raise ValueError(f"{req_id} is {q['status']}, not waiting")
+        q["status"] = "cancelled"; q["cancelled_at"] = now(); out["q"] = q
+    change(drop_id, fn)
+    return out["q"]
+
+
+def fill_request(drop_id: str, req_id: str, images: list, model: str = "", tokens: int = 0, prompt: str = "") -> dict:
+    """Claude's side: the images made for a request become pieces (source kittl) and the request is marked made, with what it cost."""
+    q = find_request(find(read(), drop_id), req_id)
+    if q["status"] != "open":
+        raise ValueError(f"{req_id} is {q['status']}, not waiting")
+    if not images:
+        raise ValueError("no images")
+    made = [add_piece(drop_id, Path(f), "kittl", "", [q["words"]] if q["words"] else [],
+                      extra={"request": req_id, "kittl": {"model": model, "prompt": prompt}})["piece_id"] for f in images]
+    out = {}
+    def fn(d):
+        r = find_request(d, req_id)
+        r.update({"status": "made", "pieces": made, "model": model, "prompt": prompt, "tokens": int(tokens), "made_at": now()}); out["q"] = r
+    change(drop_id, fn)
+    return out["q"]
+
+
+def requests_view(d: dict) -> list:
+    """What BENCH shows: waiting and made requests (a cancelled one is gone from the page), newest first."""
+    return [q for q in reversed(d.get("requests") or []) if q["status"] != "cancelled"]
+
+
+def waiting() -> list:
+    """Every waiting request with what Claude needs to make it: the references' files, notes and takes, the words, the niche brief."""
+    out = []
+    for d in read()["drops"]:
+        for q in d.get("requests") or []:
+            if q["status"] == "open":
+                out.append({"drop_id": d["drop_id"], "title": d["title"], "niche": d["niche"], "story": d["story"], "words_file": d["words_file"],
+                            "brief": read_brief(d["niche"])["fields"], "request": q, "refs": [r for r in d.get("refs") or [] if r["ref_id"] in q["refs"]]})
+    return out
 
 
 def set_verdict(drop_id: str, piece_id: str, verdict: str | None, note: str = "") -> dict:
@@ -532,6 +622,12 @@ def main():
     a = sub.add_parser("allow"); a.add_argument("drop"); a.add_argument("piece"); a.add_argument("term")
     a = sub.add_parser("ref"); a.add_argument("drop"); a.add_argument("images", nargs="+"); a.add_argument("--note", default=""); a.add_argument("--take", default="")
     a = sub.add_parser("toref"); a.add_argument("drop"); a.add_argument("piece")
+    a = sub.add_parser("request"); a.add_argument("drop"); a.add_argument("--refs", default=""); a.add_argument("--words", default="")
+    a.add_argument("--ask", default=""); a.add_argument("--count", type=int)
+    sub.add_parser("requests")
+    a = sub.add_parser("fill"); a.add_argument("drop"); a.add_argument("request"); a.add_argument("images", nargs="+")
+    a.add_argument("--model", default=""); a.add_argument("--tokens", type=int, default=0); a.add_argument("--prompt", default="")
+    a = sub.add_parser("cancel"); a.add_argument("drop"); a.add_argument("request")
     sub.add_parser("never")
     a = sub.add_parser("spec"); a.add_argument("drop"); a.add_argument("piece"); a.add_argument("--print", dest="prints", action="append", default=[])
     a.add_argument("--colors", default=""); a.add_argument("--blank")
@@ -563,6 +659,26 @@ def main():
         elif x.cmd == "ref":
             for f in x.images:
                 r = add_ref(x.drop, Path(f), x.note, [t.strip() for t in x.take.split(",") if t.strip()]); print(f"  {r['ref_id']}  {r['file']}")
+        elif x.cmd == "request":
+            q = request(x.drop, [t.strip() for t in x.refs.split(",") if t.strip()], x.words, x.ask, x.count)
+            print(f"{q['req_id']}: {q['count']} candidates asked, about {q['est_tokens']} Kittl tokens. Waiting for a Claude session.")
+        elif x.cmd == "requests":
+            W = waiting()
+            print(f"{len(W)} request(s) waiting") if W else print("no requests waiting")
+            for w in W:
+                q = w["request"]
+                print(f"\n{w['drop_id']}  {q['req_id']}  {q['count']} candidates (about {q['est_tokens']} tokens)  asked {q['asked_at']}\n"
+                      f"  drop: {w['title']} ({w['niche']}): {w['story']}\n  words on the piece: {q['words'] or '(none: a picture with no words)'}\n"
+                      f"  what Hov wants: {q['ask'] or '-'}\n  words file: {w['words_file']}")
+                for r in w["refs"]:
+                    print(f"  {r['ref_id']}  {r['file']}  take: {', '.join(r.get('take') or []) or '-'}  note: {r.get('note') or '-'}")
+                for k, v in w["brief"].items():
+                    if v: print(f"  brief {k}: {v[:300]}")
+        elif x.cmd == "fill":
+            q = fill_request(x.drop, x.request, x.images, x.model, x.tokens, x.prompt)
+            print(f"{q['req_id']} made: {', '.join(q['pieces'])} ({q['tokens']} tokens, {q['model'] or 'model not given'})")
+        elif x.cmd == "cancel":
+            cancel_request(x.drop, x.request); print(f"{x.request} cancelled")
         elif x.cmd == "toref":
             r = piece_to_ref(x.drop, x.piece); print(f"{x.piece} is now reference {r['ref_id']}: never printed, not counted in the 12")
         elif x.cmd == "allow":

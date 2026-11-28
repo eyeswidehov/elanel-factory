@@ -136,6 +136,15 @@ def manifest(art):
     return json.loads(f.read_text()) if f.exists() else None
 
 
+def forget(art, stem):
+    """A picture Hov removed (picset.remove) leaves the Spots cache at once, so the folder is not prepared again for it."""
+    from queuefile import write_json_atomic
+    m = manifest(art)
+    if not m: return
+    m["sources"].pop(stem, None); m["pictures"] = [p for p in m["pictures"] if p["stem"] != stem]
+    write_json_atomic(CACHE / art_slug(art) / "manifest.json", m)
+
+
 def is_fresh(art, m):
     return bool(m) and m.get("sources") == sources(art)
 
