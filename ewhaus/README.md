@@ -1,12 +1,12 @@
 # ewhaus: the drop line
-2026-11-15 02:45 PST, Claude. rev1.
+2026-11-27 19:20 PST, Claude. rev2 (references added; rev1 2026-11-15).
 
 ewhaus is Hov's premium hardgoods brand. "Unhinged Luxury" is its tagline. It is kept apart from EwDsgnCo by a hard boundary:
 config/brands.yaml and agents/brand.py.
 
 ## The rules
 - ewhaus works in drops. Each drop is 12 pieces, one niche and one story, released together.
-- Niches: festival, western-glam, spiritual, action-sports.
+- Niches: festival, western-glam, source, action-sports, conviction. ("source" was "spiritual" until 2026-11-15; ewhaus is not a faith brand.)
 - The nightly cycle never makes ewhaus work, and never reads these files.
 - ewhaus artwork is never sold as files and never listed in the EwDsgnCo shop. HERALD, SCRIBE, OUTLETS, SOCIAL and HARDGOODS refuse it.
 - "EwDsgnCo" never appears on an ewhaus piece. A piece whose OCR reads that name is held.
@@ -23,7 +23,7 @@ config/brands.yaml and agents/brand.py.
 | Hov's words for a drop | `ewhaus/words/<drop_id>.txt`, one phrase a line |
 | References | `refs/ewhaus/` |
 | Drop records | `queue/20-drops.json` |
-| Candidates, previews, DTF files | `out/ewhaus/drops/<drop_id>/` |
+| References (a pinboard: never printed, never judged), candidates, previews, DTF files | `out/ewhaus/drops/<drop_id>/` |
 | Settings | `config/ewhaus.yaml`: pieces per drop, niches, print locations and their largest sizes, largest transfer, blanks |
 | Screen | BENCH `/drops` |
 | Command line | `agents/drops.py` (its header lists the commands) |

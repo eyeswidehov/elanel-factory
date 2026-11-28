@@ -1,6 +1,15 @@
 #!/usr/bin/env python3
 """
-drops-rev1-2026-11-15.py
+drops-rev5-2026-11-27.py
+rev5 2026-11-27 PST: `production(print)`: how many pressings and transfers a print takes (Hov: "it would just be nice to know for the
+  sake of the production"). Information only, never a hold. Sizes come from config press_in and film_width_in.
+rev4 2026-11-27 PST: references (Hov: "the 4 current reference images are asking for keep or kill and i am confused"). A drop has two
+  kinds of image: references (a pinboard: what inspires the drop, a note and what to take from each; never printed, never judged, not
+  counted in the 12) and pieces (designs that may be released). A piece added by mistake moves to the references with `toref`.
+rev3 2026-11-15 PST: what ewhaus never says (Hov: "all of the never examples are good", "no profanity unless i ask for it", "do not give
+  specifics for institutions"). config `never:` rules and banned words; a piece carrying a banned word is held until Hov allows it.
+rev2 2026-11-15 PST: niche briefs (Hov: "how do you know what i expect from the niche i select in the drop?"): what each niche means in
+  Hov's words, a fixed interview script in config/ewhaus.yaml, and a niche is made by its first brief.
 Elanel Agent Factory: DROPS, the ewhaus drop line. Created 2026-11-15 PST (Hov: "let's build what's not built yet on the ewhaus side").
 
 A drop is 12 pieces, one niche, one story, released together (Hov 2026-11-15). Hov is the designer and the factory is the studio crew: Hov
@@ -22,10 +31,16 @@ file missing), ready (12 kept, every spec and file there), released (Hov ran `re
   drops.py spec <drop> <piece> --print back:12x14 [--print front_chest:4x4] [--colors black,gray] [--blank tapstitch-R00037]
   drops.py export <drop> [piece]                    DTF PNGs, 300 DPI, transparent, one per print location, sized to the spec
   drops.py release <drop>                           marks a ready drop released (sends nothing anywhere)
+  drops.py never                                    rev3: what ewhaus never says: the rules and the banned words (config never:)
+  drops.py allow <drop> <piece> "<term>"            rev3: Hov asked for a banned word on this piece; releases that hold for that piece only
+  drops.py ref <drop> <image>... [--note N] [--take layout,type]   rev4: add references (never printed; config ref_takes lists what can be taken)
+  drops.py toref <drop> <piece>                     rev4: a piece that was really a reference moves to the references
+  drops.py brief [niche]                            rev2: the niche briefs (Hov's words, ewhaus/niches/<niche>.json; edited on BENCH /drops)
 Settings: config/ewhaus.yaml (pieces per drop, niches, locations and their largest sizes, largest transfer, blanks).
 """
 import argparse
 import json
+import math
 import re
 import shutil
 import sys
@@ -45,6 +60,7 @@ CONFIG = ROOT / "config" / "ewhaus.yaml"
 DROPS = ROOT / "queue" / "20-drops.json"
 OUTDIR = ROOT / "out" / "ewhaus" / "drops"
 WORDS = ROOT / "ewhaus" / "words"
+NICHES = ROOT / "ewhaus" / "niches"   # rev2: one brief a niche, in Hov's words
 EMPTY = {"drops": []}
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 LOW_DPI = 200                    # below this a print looks soft; export says so
@@ -95,6 +111,45 @@ def change(drop_id: str, fn):
     return out["d"]
 
 
+# ---------------------------------------------------------------- niche briefs (rev2)
+def niches() -> list:
+    """The niches a drop may name: the config's list, then any niche Hov has made a brief for."""
+    base = list(cfg()["niches"])
+    return base + sorted(f.stem for f in NICHES.glob("*.json") if f.stem not in base) if NICHES.exists() else base
+
+
+def questions() -> list:
+    return cfg()["brief_questions"]
+
+
+def read_brief(niche: str) -> dict:
+    """A niche's brief: every field in the script (empty when unanswered), how many are answered, when it was last changed."""
+    saved = read_json(NICHES / f"{niche}.json", {})
+    fields = {q["field"]: (saved.get("fields") or {}).get(q["field"], "") for q in questions()}
+    return {"niche": niche, "fields": fields, "answered": sum(bool(v.strip()) for v in fields.values()), "of": len(fields),
+            "updated_at": saved.get("updated_at"), "exists": bool(saved)}
+
+
+def save_brief(niche: str, fields: dict, by: str = "cli") -> dict:
+    """Merge the given fields into a niche's brief (other fields stay as they are). A niche not in the list is made by its first save."""
+    niche = niche.strip().lower()
+    if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", niche) or len(niche) > 40:
+        raise ValueError("a niche name is lowercase words joined by hyphens, like western-glam")
+    known = {q["field"] for q in questions()}
+    bad = [k for k in fields if k not in known]
+    if bad:
+        raise ValueError(f"no such field: {', '.join(bad)}")
+    if any(not isinstance(v, str) or len(v) > 6000 for v in fields.values()):
+        raise ValueError("an answer is text, up to 6000 characters")
+    NICHES.mkdir(parents=True, exist_ok=True)
+    def mutate(data):
+        data.update({"factory": FACTORY, "brand": "ewhaus", "niche": niche})
+        data.setdefault("fields", {}).update({k: v.strip() for k, v in fields.items()})
+        data["updated_at"] = now(); data["updated_by"] = by
+    update_json(NICHES / f"{niche}.json", {}, mutate)
+    return read_brief(niche)
+
+
 # ---------------------------------------------------------------- the boundary on a piece
 def ocr_words(path: Path) -> list | None:
     """What OCR reads on the image (LENS's reader, CPU). None when the reader isn't available: the piece is then not checked, and says so."""
@@ -110,8 +165,20 @@ def ocr_words(path: Path) -> list | None:
         return None
 
 
+def never_hits(p: dict) -> list:
+    """rev3: (term, group) for every banned word or phrase on the piece (config `never: banned`), whole words only, minus what Hov allowed."""
+    words = " " + re.sub(r"[^a-z0-9]+", " ", " ".join((p.get("lines") or []) + (p.get("ocr") or [])).lower().replace("&", " and ")).strip() + " "
+    ok = {t.lower() for t in p.get("allow") or []}
+    return [(t, g) for g, terms in ((cfg().get("never") or {}).get("banned") or {}).items() for t in terms
+            if t.lower() not in ok and " " + re.sub(r"[^a-z0-9]+", " ", t.lower()).strip() + " " in words]
+
+
 def piece_hold(p: dict) -> str:
-    return brand.held(p, card={"lines": p.get("lines") or [], "lens": {"ocr": p.get("ocr") or []}})
+    why = brand.held(p, card={"lines": p.get("lines") or [], "lens": {"ocr": p.get("ocr") or []}})
+    if why:
+        return why
+    hits = never_hits(p)
+    return ("ewhaus never says: " + ", ".join(f"'{t}' ({g})" for t, g in hits) + ". If Hov asked for it: drops.py allow") if hits else ""
 
 
 # ---------------------------------------------------------------- stages
@@ -139,7 +206,7 @@ def stage(d: dict) -> str:
 def summary(d: dict) -> dict:
     ps = d["pieces"]; kept = [p for p in ps if p.get("verdict") == "keep"]
     return {"drop_id": d["drop_id"], "title": d["title"], "niche": d["niche"], "story": d["story"], "stage": stage(d), "target": d["target"],
-            "pieces": len(ps), "kept": len(kept), "killed": sum(p.get("verdict") == "kill" for p in ps),
+            "refs": len(d.get("refs") or []), "pieces": len(ps), "kept": len(kept), "killed": sum(p.get("verdict") == "kill" for p in ps),
             "to_judge": sum(not p.get("verdict") for p in ps), "held": sum(bool(piece_hold(p)) for p in ps),
             "missing": {p["piece_id"]: spec_gaps(p) + [w for w in [piece_hold(p)] if w] for p in kept if spec_gaps(p) or piece_hold(p)},
             "released_at": d.get("released_at"), "created_at": d["created_at"]}
@@ -148,8 +215,8 @@ def summary(d: dict) -> dict:
 # ---------------------------------------------------------------- actions (BENCH calls these too)
 def new_drop(title: str, niche: str, story: str, by: str = "cli") -> dict:
     C = cfg()
-    if niche not in C["niches"]:
-        raise ValueError(f"niche must be one of {', '.join(C['niches'])}")
+    if niche not in niches():
+        raise ValueError(f"niche must be one of {', '.join(niches())}")
     if not title.strip() or not story.strip():
         raise ValueError("a drop needs a title and a story")
     drop_id = f"{datetime.now():%Y-%m-%d}-{slug(title)}"
@@ -195,6 +262,102 @@ def add_piece(drop_id: str, src: Path, source: str = "hov", note: str = "", line
     return made["p"]
 
 
+# ---------------------------------------------------------------- references (rev4): a pinboard, never printed, never judged
+def ref_takes() -> list:
+    return list(cfg().get("ref_takes") or [])
+
+
+def _take(take) -> list:
+    T = ref_takes(); bad = [t for t in take or [] if t not in T]
+    if bad:
+        raise ValueError(f"take is any of {', '.join(T)} (got {', '.join(bad)})")
+    return [t for t in T if t in (take or [])]
+
+
+def find_ref(d: dict, ref_id: str) -> dict:
+    for r in d.get("refs") or []:
+        if r["ref_id"] == ref_id:
+            return r
+    raise KeyError(f"no reference {ref_id} in {d['drop_id']}")
+
+
+def _new_ref(d: dict, drop_id: str, stem: str, ext: str) -> tuple:
+    d["ref_seq"] = int(d.get("ref_seq") or 0) + 1; rid = f"r{d['ref_seq']:02d}"       # a counter, so a removed reference's id is never reused
+    dest = OUTDIR / drop_id / "refs" / f"{rid}-{slug(stem)}{ext}"; dest.parent.mkdir(parents=True, exist_ok=True)
+    pv = OUTDIR / drop_id / "previews" / f"{rid}.png"; pv.parent.mkdir(parents=True, exist_ok=True)
+    return rid, dest, pv
+
+
+def add_ref(drop_id: str, src: Path, note: str = "", take: list | None = None, name: str | None = None) -> dict:
+    src = Path(src); take = _take(take)
+    if src.suffix.lower() not in IMAGE_EXT:
+        raise ValueError(f"{src.name}: a reference is an image ({', '.join(sorted(IMAGE_EXT))})")
+    with Image.open(src) as im:
+        im.verify()
+    with Image.open(src) as im:
+        size = im.size
+    made = {}
+    def fn(d):
+        rid, dest, pv = _new_ref(d, drop_id, Path(name or src.name).stem, src.suffix.lower())
+        shutil.copy2(src, dest)
+        with Image.open(dest) as im:
+            im = im.convert("RGBA"); im.thumbnail((900, 900)); im.save(pv)
+        r = {"factory": FACTORY, "brand": "ewhaus", "ref_id": rid, "file": str(dest.relative_to(ROOT)), "from": Path(name or src.name).name,
+             "preview": str(pv.relative_to(ROOT)), "px": list(size), "note": note.strip(), "take": take, "added_at": now()}
+        d.setdefault("refs", []).append(r); made["r"] = r
+    change(drop_id, fn)
+    return made["r"]
+
+
+def set_ref(drop_id: str, ref_id: str, note: str | None = None, take: list | None = None) -> dict:
+    """What Hov likes about a reference (note) and what to take from it (take). None leaves a field as it is."""
+    tk = None if take is None else _take(take); out = {}
+    def fn(d):
+        r = find_ref(d, ref_id)
+        if note is not None:
+            r["note"] = note.strip()
+        if tk is not None:
+            r["take"] = tk
+        r["updated_at"] = now(); out["r"] = r
+    change(drop_id, fn)
+    return out["r"]
+
+
+def remove_ref(drop_id: str, ref_id: str) -> dict:
+    """Takes a reference off the pinboard. Its files are moved to the drop's removed/ folder, never deleted."""
+    out = {}
+    def fn(d):
+        r = find_ref(d, ref_id); gone = OUTDIR / drop_id / "removed"; gone.mkdir(parents=True, exist_ok=True)
+        for k in ("file", "preview"):
+            f = ROOT / r[k]
+            if f.exists():
+                shutil.move(str(f), str(gone / (f.name if k == "file" else f"{ref_id}-preview.png")))
+        d["refs"] = [x for x in d["refs"] if x["ref_id"] != ref_id]; out["r"] = r
+    change(drop_id, fn)
+    return out["r"]
+
+
+def piece_to_ref(drop_id: str, piece_id: str) -> dict:
+    """A piece that was really a reference (added with the wrong button) becomes one. Refused for a kept piece or one with DTF files."""
+    out = {}
+    def fn(d):
+        p = piece(d, piece_id)
+        if p.get("verdict") == "keep" or p.get("dtf"):
+            raise ValueError(f"{piece_id} is kept or has DTF files: clear its verdict first if it is really a reference")
+        src = ROOT / p["file"]; rid, dest, pv = _new_ref(d, drop_id, re.sub(r"^p\d+-", "", src.stem), src.suffix.lower())
+        if src.exists():
+            shutil.move(str(src), str(dest))
+        old = ROOT / p["preview"]
+        if old.exists():
+            shutil.move(str(old), str(pv))
+        r = {"factory": FACTORY, "brand": "ewhaus", "ref_id": rid, "file": str(dest.relative_to(ROOT)), "from": p.get("from") or src.name,
+             "preview": str(pv.relative_to(ROOT)), "px": p.get("px"), "note": (p.get("note") or "").strip(), "take": [],
+             "added_at": p.get("added_at") or now(), "was_piece": piece_id, "updated_at": now()}
+        d.setdefault("refs", []).append(r); d["pieces"] = [x for x in d["pieces"] if x["piece_id"] != piece_id]; out["r"] = r
+    change(drop_id, fn)
+    return out["r"]
+
+
 def set_verdict(drop_id: str, piece_id: str, verdict: str | None, note: str = "") -> dict:
     if verdict not in ("keep", "kill", None):
         raise ValueError("verdict is keep, kill or clear")
@@ -209,6 +372,22 @@ def set_verdict(drop_id: str, piece_id: str, verdict: str | None, note: str = ""
                 raise ValueError(f"{d['target']} pieces are kept already: kill or clear one first")
         p["verdict"] = verdict; p["decided_at"] = now()
         if note: p["note"] = note; p.setdefault("notes", []).append({"at": now(), "text": note})
+        out["p"] = p
+    change(drop_id, fn)
+    return out["p"]
+
+
+def allow(drop_id: str, piece_id: str, term: str) -> dict:
+    """rev3: Hov asked for this word on this piece ("no profanity unless i ask for it"). Only a term the never-list bans can be allowed."""
+    banned = {t.lower() for terms in ((cfg().get("never") or {}).get("banned") or {}).values() for t in terms}
+    if term.strip().lower() not in banned:
+        raise ValueError(f"{term!r} is not on the never-list (config/ewhaus.yaml never: banned)")
+    out = {}
+    def fn(d):
+        p = piece(d, piece_id)
+        if term.strip().lower() not in [t.lower() for t in p.get("allow") or []]:
+            p.setdefault("allow", []).append(term.strip().lower())
+            p.setdefault("notes", []).append({"at": now(), "text": f"allowed by Hov: {term.strip().lower()}"})
         out["p"] = p
     change(drop_id, fn)
     return out["p"]
@@ -243,6 +422,21 @@ def check_print(pr: dict, C: dict) -> None:
     mt = C.get("max_transfer_in")
     if mt and not ((pr["w_in"] <= mt[0] and pr["h_in"] <= mt[1]) or (pr["w_in"] <= mt[1] and pr["h_in"] <= mt[0])):
         raise ValueError(f"the largest transfer is {mt[0]}x{mt[1]} in")
+
+
+def production(pr: dict, C: dict | None = None) -> dict:
+    """rev5: the pressings and transfers one print takes at the least (no overlap counted). Information only: nothing is held.
+    A pressing covers press_in (either way round); a transfer is film_width_in wide and any length."""
+    C = cfg() if C is None else C; w, h = float(pr["w_in"]), float(pr["h_in"]); P, F = C.get("press_in"), C.get("film_width_in")
+    hits = min(math.ceil(w / P[0]) * math.ceil(h / P[1]), math.ceil(w / P[1]) * math.ceil(h / P[0])) if P else 1
+    films = math.ceil(min(w, h) / F) if F else 1
+    parts = ([f"at least {hits} pressings"] if hits > 1 else []) + ([f"{films} transfers"] if films > 1 else [])
+    return {"pressings": hits, "transfers": films, "note": ", ".join(parts)}
+
+
+def _pnote(pr: dict) -> str:
+    n = production(pr)["note"]
+    return f" ({n})" if n else ""
 
 
 def set_spec(drop_id: str, piece_id: str, prints: list, colors: list | None = None, blank: str | None = None) -> dict:
@@ -316,7 +510,7 @@ def show(d: dict):
     print(f"{d['drop_id']}  [{s['stage']}]  {d['title']}  ({d['niche']})\n  story: {d['story']}\n  words: {d['words_file']}\n"
           f"  {s['kept']} of {d['target']} kept, {s['killed']} killed, {s['to_judge']} to judge, {s['held']} held")
     for p in d["pieces"]:
-        sp = ", ".join(f"{x['location']} {x['w_in']:g}x{x['h_in']:g}" for x in (p.get("spec") or {}).get("prints") or []) or "no spec"
+        sp = ", ".join(f"{x['location']} {x['w_in']:g}x{x['h_in']:g}{_pnote(x)}" for x in (p.get("spec") or {}).get("prints") or []) or "no spec"
         print(f"  {p['piece_id']}  {p.get('verdict') or '-':5}  {p['file']}  [{sp}]  dtf {len(p.get('dtf') or [])}"
               + (f"\n        note: {p['note']}" if p.get("note") else "") + (f"\n        HELD: {piece_hold(p)}" if piece_hold(p) else "")
               + ("" if p.get("ocr_checked") else "\n        (OCR was not available when it was added: its words were not checked)"))
@@ -329,11 +523,16 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("new"); a.add_argument("--title", required=True); a.add_argument("--niche", required=True); a.add_argument("--story", required=True)
     sub.add_parser("list")
+    sub.add_parser("brief").add_argument("niche", nargs="?")
     for c in ("show", "check", "release"):
         sub.add_parser(c).add_argument("drop")
     a = sub.add_parser("add"); a.add_argument("drop"); a.add_argument("images", nargs="+"); a.add_argument("--source", default="hov"); a.add_argument("--note", default="")
     a = sub.add_parser("verdict"); a.add_argument("drop"); a.add_argument("piece"); a.add_argument("verdict", choices=["keep", "kill", "clear"]); a.add_argument("--note", default="")
     a = sub.add_parser("note"); a.add_argument("drop"); a.add_argument("piece"); a.add_argument("text")
+    a = sub.add_parser("allow"); a.add_argument("drop"); a.add_argument("piece"); a.add_argument("term")
+    a = sub.add_parser("ref"); a.add_argument("drop"); a.add_argument("images", nargs="+"); a.add_argument("--note", default=""); a.add_argument("--take", default="")
+    a = sub.add_parser("toref"); a.add_argument("drop"); a.add_argument("piece")
+    sub.add_parser("never")
     a = sub.add_parser("spec"); a.add_argument("drop"); a.add_argument("piece"); a.add_argument("--print", dest="prints", action="append", default=[])
     a.add_argument("--colors", default=""); a.add_argument("--blank")
     a = sub.add_parser("export"); a.add_argument("drop"); a.add_argument("piece", nargs="?")
@@ -344,6 +543,12 @@ def main():
         elif x.cmd == "list":
             for d in read()["drops"]:
                 s = summary(d); print(f"{d['drop_id']}  [{s['stage']}]  {s['kept']}/{d['target']} kept  {d['title']} ({d['niche']})")
+        elif x.cmd == "brief":
+            for n in ([x.niche] if x.niche else niches()):
+                b = read_brief(n); print(f"{n}  {b['answered']} of {b['of']} answered" + (f"  (changed {b['updated_at']})" if b["updated_at"] else "  (no brief yet)"))
+                if x.niche:
+                    for q in questions():
+                        print(f"\n  {q['label']}:\n    " + (b["fields"][q["field"]].replace("\n", "\n    ") or "-"))
         elif x.cmd in ("show", "check"):
             show(find(read(), x.drop))
         elif x.cmd == "add":
@@ -355,9 +560,20 @@ def main():
             p = set_verdict(x.drop, x.piece, None if x.verdict == "clear" else x.verdict, x.note); print(f"{x.piece}: {p['verdict'] or 'cleared'}")
         elif x.cmd == "note":
             add_note(x.drop, x.piece, x.text); print("noted")
+        elif x.cmd == "ref":
+            for f in x.images:
+                r = add_ref(x.drop, Path(f), x.note, [t.strip() for t in x.take.split(",") if t.strip()]); print(f"  {r['ref_id']}  {r['file']}")
+        elif x.cmd == "toref":
+            r = piece_to_ref(x.drop, x.piece); print(f"{x.piece} is now reference {r['ref_id']}: never printed, not counted in the 12")
+        elif x.cmd == "allow":
+            p = allow(x.drop, x.piece, x.term); print(f"{x.piece}: {x.term!r} allowed" + (f"\n    still HELD: {piece_hold(p)}" if piece_hold(p) else ""))
+        elif x.cmd == "never":
+            N = cfg().get("never") or {}
+            print("ewhaus never (rules, checked by reading):"); [print(f"  - {r}") for r in N.get("rules") or []]
+            print("\nbanned words and phrases (a piece carrying one is held):"); [print(f"  {g}: {', '.join(t)}") for g, t in (N.get("banned") or {}).items()]
         elif x.cmd == "spec":
             p = set_spec(x.drop, x.piece, x.prints, x.colors.split(",") if x.colors else [], x.blank)
-            print(f"{x.piece}: " + ", ".join(f"{q['location']} {q['w_in']:g}x{q['h_in']:g} in" for q in p["spec"]["prints"]))
+            print(f"{x.piece}: " + ", ".join(f"{q['location']} {q['w_in']:g}x{q['h_in']:g} in{_pnote(q)}" for q in p["spec"]["prints"]))
         elif x.cmd == "export":
             for r in export(x.drop, x.piece):
                 if r.get("error"): print(f"  {r['piece_id']}  NOT MADE: {r['error']}")

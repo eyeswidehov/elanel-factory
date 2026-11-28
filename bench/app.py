@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-bench/app.py — BENCH v2.20 (2026-11-15: /drops, the ewhaus drop line, agents/drops.py). v2.19 (2026-11-12: /videos, /social, /outlets, /run in bench/hub.py: REEL, SOCIAL, OUTLETS and JOBS; Hov: "let's build the video, the social, and add the other marketplaces"). v2.18 (2026-11-11: /shirts, Hov picks which approved designs become pressed made-to-order listings, agents/hardgoods.py rev1; Hov: "I pick each one on BENCH"). v2.17 (2026-11-11: /pictures, keep or drop each streetwear picture before a design may use it, agents/picset.py rev2; Hov: "Yes, start pictures"). v2.16 (2026-11-11: /fonts, sort Hov's loose fonts by kind and tap the ones to keep, agents/fontsort.py; Hov: "Yes, build it"). v2.15 (2026-11-10: /spots, tap the paper patches left on splatter art, agents/defringe.py; Hov: "building the BENCH taps"). v2.14 (2026-11-10: the Desk, /desk and /api/desk*, OFFICE's sorted inbox, drafts to Gmail Drafts on Hov's button; nothing is sent). v2.13 (2026-11-10 00:15 PST: Approve refused on a purged design, 409, audit Medium 2; the Floor counts 07 by its last Etsy state, Low 2). v2.12 (2026-11-02 23:15 PST) — Floor: log tail is the newest log by time; 04-files and 07-published are counted. v2.9 (rev9, 2026-10-24 05:30 PDT) — concept reasons (steer SCOUT) separate from design reasons (steer FORGE/LENS); score scale served to the page
+bench/app.py — BENCH v2.22 (2026-11-27: references on a drop, a pinboard beside the pieces; Hov: "checkboxes plus a note, and yes build the pinboard now"). v2.21 (2026-11-15: niche briefs and the interview on /drops). v2.20 (2026-11-15: /drops, the ewhaus drop line, agents/drops.py). v2.19 (2026-11-12: /videos, /social, /outlets, /run in bench/hub.py: REEL, SOCIAL, OUTLETS and JOBS; Hov: "let's build the video, the social, and add the other marketplaces"). v2.18 (2026-11-11: /shirts, Hov picks which approved designs become pressed made-to-order listings, agents/hardgoods.py rev1; Hov: "I pick each one on BENCH"). v2.17 (2026-11-11: /pictures, keep or drop each streetwear picture before a design may use it, agents/picset.py rev2; Hov: "Yes, start pictures"). v2.16 (2026-11-11: /fonts, sort Hov's loose fonts by kind and tap the ones to keep, agents/fontsort.py; Hov: "Yes, build it"). v2.15 (2026-11-10: /spots, tap the paper patches left on splatter art, agents/defringe.py; Hov: "building the BENCH taps"). v2.14 (2026-11-10: the Desk, /desk and /api/desk*, OFFICE's sorted inbox, drafts to Gmail Drafts on Hov's button; nothing is sent). v2.13 (2026-11-10 00:15 PST: Approve refused on a purged design, 409, audit Medium 2; the Floor counts 07 by its last Etsy state, Low 2). v2.12 (2026-11-02 23:15 PST) — Floor: log tail is the newest log by time; 04-files and 07-published are counted. v2.9 (rev9, 2026-10-24 05:30 PDT) — concept reasons (steer SCOUT) separate from design reasons (steer FORGE/LENS); score scale served to the page
 Elanel Agent Factory — the screen you work at.
 
 Serves the queue files as JSON and accepts your decisions. Agents never depend
@@ -573,16 +573,21 @@ def drops_data(drop: str = ""):
     """Every drop's summary; with ?drop=, its pieces (preview, verdict, notes, spec, DTF files, holds) and the settings the page needs."""
     import drops as D
     data = D.read(); C = D.cfg()
-    out = {"drops": [D.summary(d) for d in data["drops"]], "niches": C["niches"], "blanks": list(C["blanks"]),
-           "locations": {k: v["label"] for k, v in C["locations"].items()}}
+    out = {"drops": [D.summary(d) for d in data["drops"]], "niches": D.niches(), "blanks": list(C["blanks"]),
+           "locations": {k: v["label"] for k, v in C["locations"].items()},
+           "questions": D.questions(), "briefs": {n: D.read_brief(n) for n in D.niches()},   # v2.21
+           "takes": D.ref_takes()}                                                            # v2.22
     if drop:
         try:
             d = D.find(data, drop)
         except KeyError:
             raise HTTPException(404, "no such drop")
-        out["drop"] = {**D.summary(d), "words_file": d["words_file"], "pieces": [
+        out["drop"] = {**D.summary(d), "words_file": d["words_file"],
+                       "refs": [{**{k: r.get(k) for k in ("ref_id", "from", "px", "note", "take", "added_at")}, "img": _drop_url(r.get("preview"))}
+                                for r in d.get("refs") or []], "pieces": [
             {**{k: p.get(k) for k in ("piece_id", "source", "from", "px", "transparent", "verdict", "note", "notes", "spec", "ocr_checked")},
              "img": _drop_url(p.get("preview")), "hold": D.piece_hold(p), "gaps": D.spec_gaps(p),
+             "production": [D.production(pr) for pr in (p.get("spec") or {}).get("prints") or []],
              "dtf": [{**f, "url": _drop_url(f["file"])} for f in p.get("dtf") or []]} for p in d["pieces"]]}
     return JSONResponse(out, headers=NO_CACHE)
 
@@ -609,8 +614,11 @@ def drops_new(b: DropNew):
 
 
 @app.post("/api/drops/upload")
-async def drops_upload(request: Request, drop: str, name: str):
-    """The image is the raw request body (no form library needed). Saved to a temp file, then added like `drops.py add`."""
+async def drops_upload(request: Request, drop: str, name: str, kind: str = "piece"):
+    """The image is the raw request body (no form library needed). Saved to a temp file, then added like `drops.py add`
+    (kind=piece) or `drops.py ref` (kind=ref, v2.22: a reference, never printed or judged)."""
+    if kind not in ("piece", "ref"):
+        raise HTTPException(400, "kind is piece or ref")
     import drops as D, tempfile
     body = await request.body()
     if not body or len(body) > 80 * 1024 * 1024:
@@ -620,8 +628,61 @@ async def drops_upload(request: Request, drop: str, name: str):
         raise HTTPException(400, "a png, jpg or webp")
     with tempfile.TemporaryDirectory() as t:
         f = Path(t) / ("upload" + ext); f.write_bytes(body)
+        if kind == "ref":
+            return {"ref": _drops_call(D.add_ref, drop, f, "", None, name)["ref_id"]}
         p = _drops_call(D.add_piece, drop, f, "hov", "", None, name)
     return {"piece": p["piece_id"], "hold": D.piece_hold(p)}
+
+
+class DropRef(BaseModel):
+    drop: str
+    ref: str
+    note: str | None = None
+    take: list[str] | None = None
+
+
+@app.post("/api/drops/ref")
+def drops_ref(b: DropRef):
+    """v2.22: what Hov likes about a reference, and what to take from it."""
+    import drops as D
+    r = _drops_call(D.set_ref, b.drop, b.ref, b.note, b.take)
+    return {"ref": r["ref_id"], "note": r["note"], "take": r["take"]}
+
+
+class DropRefOnly(BaseModel):
+    drop: str
+    ref: str
+
+
+@app.post("/api/drops/ref/remove")
+def drops_ref_remove(b: DropRefOnly):
+    """v2.22: takes a reference off the pinboard (its files move to the drop's removed/ folder)."""
+    import drops as D
+    return {"removed": _drops_call(D.remove_ref, b.drop, b.ref)["ref_id"]}
+
+
+class DropPiece(BaseModel):
+    drop: str
+    piece: str
+
+
+@app.post("/api/drops/toref")
+def drops_toref(b: DropPiece):
+    """v2.22: a piece that was really a reference moves to the references."""
+    import drops as D
+    return {"ref": _drops_call(D.piece_to_ref, b.drop, b.piece)["ref_id"]}
+
+
+class DropBrief(BaseModel):
+    niche: str
+    fields: dict[str, str]
+
+
+@app.post("/api/drops/brief")
+def drops_brief(b: DropBrief):
+    """v2.21: save some fields of a niche's brief (the form saves all, the interview one at a time). A new niche is made by its first save."""
+    import drops as D
+    return {"brief": _drops_call(D.save_brief, b.niche, b.fields, by="bench")}
 
 
 class DropVerdict(BaseModel):

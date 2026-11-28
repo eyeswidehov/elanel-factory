@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- bench/drops.html rev2 — 2026-11-15 PST — in the ewhaus palette (Hov: "can the color way of the the ewhaus suit in bench be the color palette that ewhaus uses?"). Drops: the ewhaus drop line (agents/drops.py; Hov: "let's build what's not built yet on the ewhaus side").
+<!-- bench/drops.html rev5 — 2026-11-27 PST — references: a pinboard on each drop, apart from the pieces (Hov: "the 4 current reference images are asking for keep or kill and i am confused by what i am being asked to do"; "checkboxes plus a note"). Two upload buttons, "Add references" and "Add finished designs"; a piece added by mistake moves with "This is a reference". rev4 — 2026-11-15 PST — niche briefs: a form per niche and an Interview button that asks the script's questions one at a time (Hov: "maybe add an interview button, because it is definitely less stressful when i am being asked the questions"). rev3 — the six steps are always shown (Hov: "some features you mentioned are on the drops page are not actually there": an empty page hid them) and a kept piece's print spec is open. rev2 — in the ewhaus palette (Hov: "can the color way of the the ewhaus suit in bench be the color palette that ewhaus uses?"). Drops: the ewhaus drop line (agents/drops.py; Hov: "let's build what's not built yet on the ewhaus side").
      A drop is 12 pieces, one niche, one story. Hov adds candidates, keeps or kills each with a note, sets each kept piece's print spec, and
      makes the DTF files for his own press. Nothing here goes to Etsy or the nightly cycle; ewhaus artwork is never sold as files. -->
 <html lang="en">
@@ -41,24 +41,59 @@
   .dtf a{color:var(--peach);font-size:13px;overflow-wrap:anywhere}
   #msg{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:var(--red);color:#000;padding:8px 14px;border-radius:8px;display:none;max-width:90vw;z-index:9}
   #msg.ok{background:var(--peach)}
+  .bq{display:grid;gap:4px;margin:12px 0} .bq b{font-size:14px} .bq textarea{min-height:72px}
+  dialog{background:var(--panel);color:var(--ink);border:1px solid var(--peach);border-radius:14px;padding:18px;width:min(640px,calc(100vw - 32px))}
+  dialog::backdrop{background:rgba(0,0,0,.75)} dialog h2{margin:6px 0;font-size:20px;line-height:1.3} dialog textarea{min-height:150px;font-size:16px}
+  .brief dt{color:var(--peach);font-size:12px;margin-top:8px} .brief dd{margin:0;white-space:pre-wrap;font-size:13px}
   .wm{font-weight:800;letter-spacing:-.02em;color:var(--peach)} .wm i{font-family:Georgia,'Times New Roman',serif;font-weight:400}
   header a.on{color:#000;background:var(--peach)}
+  .steps{list-style:none;margin:12px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px}
+  .steps li{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:grid;gap:2px;font-size:13px}
+  .steps li span{color:var(--quiet);font-size:12px} .steps li.later{opacity:.45}
+  .steps li.now{border-color:var(--peach)} .steps li.now b{color:var(--peach)} .steps li.done b::after{content:' ✓';color:var(--peridot)}
   :focus-visible{outline:2px solid #fff;outline-offset:1px}
+  .sec{margin:22px 0 2px;font-size:18px} .sec small{color:var(--quiet);font-weight:400;font-size:13px;margin-left:6px}
+  .rgrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))} .rgrid .shot{background:#1b1817}
+  .rcard{border-style:dashed}
+  fieldset.take{border:0;padding:0;margin:8px 0 6px;min-width:0} fieldset.take legend{font-size:12px;color:var(--quiet);padding:0;margin-bottom:4px}
+  .take label{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 12px 6px 9px;margin:0 6px 6px 0;font-size:13px;cursor:pointer;min-height:36px}
+  .take input{min-height:0;width:16px;height:16px;padding:0;accent-color:var(--peach)} .take label:has(:checked){border-color:var(--peach)}
+  .act.plain{border-color:transparent;color:var(--quiet);text-decoration:underline;padding-left:6px;padding-right:6px}
 </style>
 </head>
 <body>
 <header><b>BENCH <span class="wm">ew<i>haus</i></span></b><a href="/">Approve</a><a href="/designs">Designs</a><a href="/floor">Floor</a><a href="/desk">Desk</a><a href="/spots">Spots</a><a href="/fonts">Fonts</a><a href="/pictures">Pictures</a><a href="/shirts">Shirts</a><a href="/videos">Videos</a><a href="/social">Social</a><a href="/outlets">Outlets</a><a href="/run">Run</a><a href="/control">Control</a><a href="/drops" class="on">Drops</a></header>
 <main>
-  <p class="quiet">ewhaus drops: 12 pieces, one niche, one story, released together. Add candidates, keep or kill each with a note, give each kept piece its print spec, then make the DTF files for your press. Nothing here goes to Etsy or the nightly run, and ewhaus artwork is never sold as files.</p>
+  <p class="quiet">ewhaus drops: 12 pieces, one niche, one story, released together. A drop holds two kinds of image. References are what inspires it: you say what you like about each, and they are never printed. Pieces are finished designs: you keep or kill each, give each kept piece its print spec, then make the DTF files for your press. Nothing here goes to Etsy or the nightly run, and ewhaus artwork is never sold as files.</p>
+  <ol class="steps" id="steps" aria-label="How a drop is made"></ol>
   <div class="chips" id="drops"></div>
   <details id="newbox" class="panel"><summary>New drop</summary>
     <form class="form" id="newform">
       <label>Title <input name="title" required maxlength="80" placeholder="Sovereign Children"></label>
       <label>Niche <select name="niche" id="niche"></select></label>
+      <div class="quiet" id="nichehint"></div>
       <label>Story, in a sentence or two <textarea name="story" required maxlength="600"></textarea></label>
       <div><button class="act main" type="submit">Make the drop</button></div>
     </form>
   </details>
+  <details id="briefbox" class="panel"><summary>Niche briefs: what each niche means to you</summary>
+    <p class="quiet">The factory only knows a niche by what you write here. Answer in your own words, in the form or with the interview (one question at a time). Anything made for a drop has to draw from its niche's brief and the drop's words file.</p>
+    <div class="chips" id="bchips"></div>
+    <div id="bform"></div>
+  </details>
+  <dialog id="iv" aria-labelledby="ivq">
+    <div class="quiet" id="ivn"></div>
+    <h2 id="ivq"></h2>
+    <p class="quiet" id="ivh"></p>
+    <textarea id="iva" rows="7" aria-labelledby="ivq"></textarea>
+    <div class="row">
+      <button class="act" id="ivback" type="button">Back</button>
+      <button class="act" id="ivskip" type="button">Skip</button>
+      <button class="act main" id="ivnext" type="button">Save and next</button>
+      <span style="flex:1"></span>
+      <button class="act" id="ivclose" type="button">Stop for now</button>
+    </div>
+  </dialog>
   <div id="drop"></div>
 </main>
 <div id="msg" role="status"></div>
@@ -68,7 +103,7 @@ function localGet(k){ try { return localStorage.getItem(k); } catch(e){ return n
 function localSet(k, v){ try { localStorage.setItem(k, v); } catch(e){} }
 function flash(t, ok){ const m = document.getElementById('msg'); m.textContent = t; m.className = ok ? 'ok' : ''; m.style.display = 'block'; clearTimeout(flash.t); flash.t = setTimeout(() => m.style.display = 'none', 4000); }
 const SHOWS = {todo: 'To judge', keep: 'Kept', kill: 'Killed', all: 'All'};
-let cur = localGet('drops-drop') || '', show = localGet('drops-show') || 'all', bg = localGet('drops-bg') || 'dark', D = null, LOC = {}, BLANKS = [];
+let cur = localGet('drops-drop') || '', show = localGet('drops-show') || 'all', bg = localGet('drops-bg') || 'dark', D = null, LOC = {}, BLANKS = [], Q = [], BR = {}, bn = localGet('drops-brief') || '', ivi = 0, TAKES = [];
 
 async function post(url, body){
   const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
@@ -80,8 +115,11 @@ async function load(){
   const r = await fetch('/api/drops' + (cur ? `?drop=${encodeURIComponent(cur)}` : ''));
   if(r.status === 404 && cur){ cur = ''; localSet('drops-drop', ''); return load(); }
   if(!r.ok){ document.getElementById('drop').innerHTML = '<p class="quiet">Could not load.</p>'; return; }
-  const d = await r.json(); LOC = d.locations; BLANKS = d.blanks;
-  document.getElementById('niche').innerHTML = d.niches.map(n => `<option>${esc(n)}</option>`).join('');
+  const d = await r.json(); LOC = d.locations; BLANKS = d.blanks; TAKES = d.takes || [];
+  const sel = document.getElementById('niche'), was = sel.value;
+  sel.innerHTML = d.niches.map(n => `<option>${esc(n)}</option>`).join(''); if(d.niches.includes(was)) sel.value = was;
+  Q = d.questions; for(const n of Object.keys(BR)) if(!(n in d.briefs) && !BR[n].exists) d.briefs[n] = BR[n];   // a new niche not saved yet
+  BR = d.briefs; if(!(bn in BR)) bn = Object.keys(BR)[0] || ''; renderBriefs(); nicheHint();
   if(!cur && d.drops.length){ cur = d.drops[d.drops.length - 1].drop_id; return load(); }
   document.getElementById('drops').innerHTML = d.drops.map(s => `<button class="chip ${s.drop_id===cur?'on':''}" data-drop="${esc(s.drop_id)}">${esc(s.title)} <small>${s.kept}/${s.target} kept · ${esc(s.stage)}</small></button>`).join('')
     || '<p class="quiet">No drops yet. Make the first one below.</p>';
@@ -90,30 +128,120 @@ async function load(){
 }
 function render(){
   const box = document.getElementById('drop');
+  document.getElementById('steps').innerHTML = steps();
   if(!D){ box.innerHTML = ''; return; }
   const pct = Math.min(100, Math.round(100 * D.kept / D.target));
   const missing = Object.entries(D.missing || {}).map(([p, g]) => `<li>${esc(p)}: ${g.map(esc).join('; ')}</li>`).join('');
-  const ps = D.pieces.filter(p => show === 'all' || (show === 'todo' ? !p.verdict : p.verdict === show));
+  const ps = D.pieces.filter(p => show === 'all' || (show === 'todo' ? !p.verdict : p.verdict === show)), refs = D.refs || [];
   box.innerHTML = `
     <section class="panel">
       <h2>${esc(D.title)}<span class="stage">${esc(D.stage)}</span></h2>
       <div class="quiet">${esc(D.niche)} · words file <code>${esc(D.words_file)}</code></div>
       <p class="story">${esc(D.story)}</p>
+      ${briefView(D.niche)}
       <div class="bar" role="img" aria-label="${D.kept} of ${D.target} kept"><i style="width:${pct}%"></i></div>
       <div class="quiet">${D.kept} of ${D.target} kept · ${D.to_judge} to judge · ${D.killed} killed${D.held ? ` · <b style="color:var(--red)">${D.held} held</b>` : ''}</div>
       ${missing ? `<details><summary>What the kept pieces still need</summary><ul class="quiet">${missing}</ul></details>` : ''}
       <div class="row">
-        <label class="act" style="display:inline-flex;align-items:center;cursor:pointer">Add images<input type="file" id="files" accept="image/png,image/jpeg,image/webp" multiple hidden></label>
         <button class="act" data-act="export-all" ${D.kept ? '' : 'disabled'}>Make DTF files for every kept piece</button>
         <button class="act main" data-act="release" ${D.stage === 'ready' ? '' : 'disabled'} title="Marks the drop released. Sends nothing anywhere.">Mark released</button>
       </div>
-      <div class="row quiet">Shirt behind the art:
-        <button class="chip ${bg==='dark'?'on':''}" data-bg="dark">Washed black</button><button class="chip ${bg==='light'?'on':''}" data-bg="light">Light gray</button>
-      </div>
-      <div class="chips">${Object.entries(SHOWS).map(([k, v]) => `<button class="chip ${k===show?'on':''}" data-show="${k}">${v}</button>`).join('')}</div>
     </section>
-    <div class="grid bg-${bg}">${ps.map(card).join('') || '<p class="quiet">Nothing here.</p>'}</div>`;
-  document.getElementById('files').addEventListener('change', upload);
+    <h2 class="sec">References<small>${refs.length} · what inspires this drop</small></h2>
+    <p class="quiet">Never printed, never judged, and not counted in the 12. Tick what to take from each and say what you like about it. This is a pinboard for now: nothing is made from a reference yet.</p>
+    <div class="row"><label class="act" style="display:inline-flex;align-items:center;cursor:pointer">Add references<input type="file" id="rfiles" accept="image/png,image/jpeg,image/webp" multiple hidden></label></div>
+    <div class="grid rgrid">${refs.map(refCard).join('') || '<p class="quiet">No references yet.</p>'}</div>
+    <h2 class="sec">Pieces<small>${D.pieces.length} · finished designs that may be released</small></h2>
+    <p class="quiet">Keep or kill each one. 12 kept at most.</p>
+    <div class="row"><label class="act" style="display:inline-flex;align-items:center;cursor:pointer">Add finished designs<input type="file" id="files" accept="image/png,image/jpeg,image/webp" multiple hidden></label></div>
+    <div class="row quiet">Shirt behind the art:
+      <button class="chip ${bg==='dark'?'on':''}" data-bg="dark">Washed black</button><button class="chip ${bg==='light'?'on':''}" data-bg="light">Light gray</button>
+    </div>
+    <div class="chips">${Object.entries(SHOWS).map(([k, v]) => `<button class="chip ${k===show?'on':''}" data-show="${k}">${v}</button>`).join('')}</div>
+    <div class="grid bg-${bg}">${ps.map(card).join('') || '<p class="quiet">No pieces here.</p>'}</div>`;
+  document.getElementById('files').addEventListener('change', e => upload(e, 'piece'));
+  document.getElementById('rfiles').addEventListener('change', e => upload(e, 'ref'));
+}
+const nice = n => n.replace(/-/g, ' ');
+const emptyBrief = n => ({niche: n, fields: Object.fromEntries(Q.map(q => [q.field, ''])), answered: 0, of: Q.length, exists: false});
+function briefView(n){
+  const b = BR[n]; if(!b || !b.answered) return `<div class="warn">No brief yet for ${esc(nice(n))}: the factory doesn't know what this niche means to you. Fill it in under Niche briefs.</div>`;
+  return `<details><summary>Niche brief: ${esc(nice(n))} (${b.answered} of ${b.of} answered)</summary><dl class="brief">${Q.filter(q => b.fields[q.field]).map(q => `<dt>${esc(q.label)}</dt><dd>${esc(b.fields[q.field])}</dd>`).join('')}</dl></details>`;
+}
+function nicheHint(){
+  const n = document.getElementById('niche').value, b = BR[n];
+  document.getElementById('nichehint').innerHTML = b && b.answered ? `Brief: ${b.answered} of ${b.of} answered. ${esc((b.fields.means || '').slice(0, 220))}` : `<span class="warn">No brief yet for ${esc(nice(n || ''))}. You can still make the drop, but fill in the brief below before anything is made for it.</span>`;
+}
+function renderBriefs(){
+  document.getElementById('bchips').innerHTML = Object.values(BR).map(b => `<button class="chip ${b.niche===bn?'on':''}" data-bn="${esc(b.niche)}">${esc(nice(b.niche))} <small>${b.answered}/${b.of}</small></button>`).join('') + '<button class="chip" data-newniche>+ New niche</button>';
+  const b = BR[bn]; if(!b){ document.getElementById('bform').innerHTML = ''; return; }
+  document.getElementById('bform').innerHTML = `
+    <div class="row"><button class="act main" data-iv>Interview me about ${esc(nice(bn))}</button><span class="quiet">${b.answered} of ${b.of} answered${b.updated_at ? ' · changed ' + esc(b.updated_at.replace('T', ' ')) : ''}</span></div>
+    ${Q.map(q => `<label class="bq"><b>${esc(q.label)}</b><span class="quiet">${esc(q.ask.replace('{niche}', nice(bn)))}</span><textarea data-f="${esc(q.field)}">${esc(b.fields[q.field])}</textarea></label>`).join('')}
+    <div class="row"><button class="act main" data-savebrief>Save brief</button></div>`;
+}
+async function saveBrief(fields){
+  const j = await post('/api/drops/brief', {niche: bn, fields}); BR[bn] = j.brief; return j.brief;
+}
+function ivShow(){
+  const q = Q[ivi], b = BR[bn];
+  document.getElementById('ivn').textContent = `${nice(bn)} · question ${ivi + 1} of ${Q.length}`;
+  document.getElementById('ivq').textContent = q.ask.replace('{niche}', nice(bn));
+  document.getElementById('ivh').textContent = q.hint;
+  const a = document.getElementById('iva'); a.value = b.fields[q.field] || ''; a.focus();
+  document.getElementById('ivback').disabled = ivi === 0;
+  document.getElementById('ivnext').textContent = ivi === Q.length - 1 ? 'Save and finish' : 'Save and next';
+}
+function ivGo(step){
+  ivi += step;
+  if(ivi >= Q.length){ document.getElementById('iv').close(); flash(`${nice(bn)}: ${BR[bn].answered} of ${BR[bn].of} answered`, true); return load(); }
+  ivShow();
+}
+document.getElementById('ivnext').addEventListener('click', async () => {
+  try { await saveBrief({[Q[ivi].field]: document.getElementById('iva').value}); ivGo(1); } catch(err){ flash(err.message); }
+});
+document.getElementById('ivskip').addEventListener('click', () => ivGo(1));
+document.getElementById('ivback').addEventListener('click', () => ivGo(-1));
+document.getElementById('ivclose').addEventListener('click', () => { document.getElementById('iv').close(); load(); });
+document.getElementById('briefbox').addEventListener('click', async e => {
+  const c = e.target.closest('[data-bn]');
+  if(c){ bn = c.dataset.bn; localSet('drops-brief', bn); return renderBriefs(); }
+  if(e.target.closest('[data-newniche]')){
+    const n = (prompt('Name the new niche (lowercase words, like sovereign-children):') || '').trim().toLowerCase().replace(/\s+/g, '-');
+    if(!n) return;
+    if(!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(n) || n.length > 40) return flash('A niche name is lowercase words joined by hyphens.');
+    if(!BR[n]) BR[n] = emptyBrief(n);
+    bn = n; localSet('drops-brief', bn); flash('Answer at least one question to save the new niche.', true); return renderBriefs();
+  }
+  if(e.target.closest('[data-iv]')){
+    const first = Q.findIndex(q => !(BR[bn].fields[q.field] || '').trim()); ivi = first < 0 ? 0 : first;
+    document.getElementById('iv').showModal(); return ivShow();
+  }
+  if(e.target.closest('[data-savebrief]')){
+    try { await saveBrief(Object.fromEntries([...document.querySelectorAll('#bform textarea')].map(t => [t.dataset.f, t.value]))); flash('Brief saved', true); load(); }
+    catch(err){ flash(err.message); }
+  }
+});
+document.getElementById('niche').addEventListener('change', nicheHint);
+const STEPS = [
+  ['Make a drop', 'Title, niche and story. Use the New drop form below.'],
+  ['Add designs', 'Pin references first if you like (never printed). Then upload finished designs with Add finished designs.'],
+  ['Keep or kill', 'Keep, Kill and a note on every piece. 12 kept at most.'],
+  ['Print spec', 'On each kept piece: location, width and height in inches, shirt colors, blank.'],
+  ['DTF files', 'Make DTF files: one transparent 300 DPI PNG per print location.'],
+  ['Release', 'Mark released once all 12 have specs and files. Sends nothing anywhere.']];
+function stepNow(){
+  if(!D) return 0;
+  if(D.stage === 'released') return 6;
+  if(D.stage === 'ready') return 5;
+  if(!D.pieces.length) return 1;
+  if(D.kept < D.target && D.to_judge) return 2;
+  if(D.kept < D.target) return 1;
+  return D.pieces.some(p => p.verdict === 'keep' && !(p.spec && p.spec.prints)) ? 3 : 4;
+}
+function steps(){
+  const n = stepNow();
+  return STEPS.map(([t, d], i) => `<li class="${i < n ? 'done' : i === n ? 'now' : 'later'}"${i === n ? ' aria-current="step"' : ''}><b>${i + 1}. ${t}</b><span>${d}</span></li>`).join('');
 }
 function specRows(p){
   const rows = (p.spec && p.spec.prints && p.spec.prints.length) ? p.spec.prints : [{location: 'back', w_in: '', h_in: ''}];
@@ -123,9 +251,19 @@ function specRows(p){
       <input class="num" inputmode="decimal" aria-label="Height in inches" placeholder="H in" value="${esc(r.h_in)}">
       <button class="act" type="button" data-act="rmrow" aria-label="Remove this print">✕</button></div>`).join('');
 }
+function refCard(r){
+  const i = D.refs.indexOf(r), take = r.take || [];
+  return `<div class="card rcard" data-r="${i}">
+    <div class="shot">${r.img ? `<img src="${esc(r.img)}" alt="Reference ${esc(r.ref_id)}, from ${esc(r.from)}" loading="lazy">` : '<span class="quiet">no preview</span>'}</div>
+    <div class="meta"><span class="pid">${esc(r.ref_id)}</span><span class="tag">reference</span><span class="tag">${esc(r.from)}</span></div>
+    <fieldset class="take"><legend>What to take from it</legend>${TAKES.map(t => `<label><input type="checkbox" value="${esc(t)}" ${take.includes(t) ? 'checked' : ''}>${esc(t)}</label>`).join('')}</fieldset>
+    <textarea aria-label="What you like about reference ${esc(r.ref_id)}" placeholder="What do you like about it?">${esc(r.note)}</textarea>
+    <div class="row"><button class="act main" data-act="saveref">Save</button><span style="flex:1"></span><button class="act plain" data-act="rmref">Remove</button></div>
+  </div>`;
+}
 function card(p){
   const i = D.pieces.indexOf(p), held = !!p.hold;
-  const sp = p.spec && p.spec.prints ? p.spec.prints.map(x => `${esc(LOC[x.location] || x.location)} ${x.w_in}×${x.h_in} in`).join(' · ') : 'no spec yet';
+  const sp = p.spec && p.spec.prints ? p.spec.prints.map((x, k) => `${esc(LOC[x.location] || x.location)} ${x.w_in}×${x.h_in} in${p.production && p.production[k] && p.production[k].note ? ' (' + esc(p.production[k].note) + ')' : ''}`).join(' · ') : 'no spec yet';
   return `<div class="card ${p.verdict || ''}" data-i="${i}">
     <div class="shot">${p.img ? `<img src="${esc(p.img)}" alt="Piece ${esc(p.piece_id)}, from ${esc(p.from)}" loading="lazy">` : '<span class="quiet">no preview</span>'}</div>
     <div class="meta"><span class="pid">${esc(p.piece_id)}</span><span class="tag">${esc(p.source)}</span><span class="tag">${esc(p.from)}</span><span class="tag">${p.px ? p.px.join('×') + ' px' : ''}</span></div>
@@ -135,10 +273,11 @@ function card(p){
     <div class="row">
       <button class="act keep ${p.verdict==='keep'?'on':''}" data-act="keep" ${held ? 'disabled' : ''}>Keep</button>
       <button class="act kill ${p.verdict==='kill'?'on':''}" data-act="kill">Kill</button>
+      ${p.verdict === 'keep' ? '' : '<span style="flex:1"></span><button class="act plain" data-act="toref" title="Moves it to the references: never printed, not counted in the 12">This is a reference</button>'}
     </div>
     <textarea aria-label="Note on ${esc(p.piece_id)}" placeholder="Note: what to change, or why">${esc(p.note)}</textarea>
     <div class="row"><button class="act" data-act="note">Save note</button>${p.notes && p.notes.length > 1 ? `<span class="quiet">${p.notes.length} notes so far</span>` : ''}</div>
-    <details ${p.verdict==='keep' && !(p.spec && p.spec.prints) ? 'open' : ''}><summary>Print spec: ${sp}</summary>
+    <details ${p.verdict==='keep' ? 'open' : ''}><summary>Print spec: ${sp}</summary>
       <div class="specs">${specRows(p)}</div>
       <div class="row"><button class="act" data-act="addrow">Add a print location</button></div>
       <div class="row"><input class="colors" aria-label="Shirt colors" placeholder="Shirt colors, comma separated" value="${esc((p.spec && p.spec.colors || []).join(', '))}">
@@ -148,26 +287,35 @@ function card(p){
     </details>
   </div>`;
 }
-async function upload(e){
+async function upload(e, kind){
   const files = [...e.target.files]; let n = 0;
   for(const f of files){
     flash(`Adding ${f.name}…`, true);
     try {
-      const r = await fetch(`/api/drops/upload?drop=${encodeURIComponent(cur)}&name=${encodeURIComponent(f.name)}`, {method: 'POST', headers: {'Content-Type': 'application/octet-stream'}, body: f});
+      const r = await fetch(`/api/drops/upload?drop=${encodeURIComponent(cur)}&name=${encodeURIComponent(f.name)}&kind=${kind}`, {method: 'POST', headers: {'Content-Type': 'application/octet-stream'}, body: f});
       const j = await r.json().catch(() => ({}));
       if(!r.ok) throw new Error(j.detail || r.status);
       n++; if(j.hold) flash(`${j.piece} is held: ${j.hold}`);
     } catch(err){ flash(`${f.name} not added: ${err.message}`); }
   }
-  if(n) flash(`${n} added`, true);
+  if(n) flash(kind === 'ref' ? `${n} reference${n > 1 ? 's' : ''} pinned` : `${n} added`, true);
   load();
 }
 document.getElementById('drop').addEventListener('click', async e => {
   const b = e.target.closest('[data-act],[data-show],[data-bg]'); if(!b) return;
   if(b.dataset.show){ show = b.dataset.show; localSet('drops-show', show); return render(); }
   if(b.dataset.bg){ bg = b.dataset.bg; localSet('drops-bg', bg); return render(); }
-  const act = b.dataset.act, c = b.closest('.card'), p = c ? D.pieces[+c.dataset.i] : null;
+  const act = b.dataset.act, c = b.closest('.card'), p = c && c.dataset.i !== undefined ? D.pieces[+c.dataset.i] : null, rf = c && c.dataset.r !== undefined ? D.refs[+c.dataset.r] : null;
   try {
+    if(act === 'saveref'){
+      await post('/api/drops/ref', {drop: cur, ref: rf.ref_id, note: c.querySelector('textarea').value, take: [...c.querySelectorAll('.take input:checked')].map(x => x.value)});
+      flash('Reference saved', true); return load();
+    }
+    if(act === 'rmref'){
+      if(!confirm(`Remove reference ${rf.ref_id} from this drop? Its file is kept in the drop's removed folder.`)) return;
+      await post('/api/drops/ref/remove', {drop: cur, ref: rf.ref_id}); flash('Reference removed', true); return load();
+    }
+    if(act === 'toref'){ const j = await post('/api/drops/toref', {drop: cur, piece: p.piece_id}); flash(`${p.piece_id} is now reference ${j.ref}`, true); return load(); }
     if(act === 'keep' || act === 'kill'){ await post('/api/drops/verdict', {drop: cur, piece: p.piece_id, verdict: p.verdict === act ? null : act, note: ''}); return load(); }
     if(act === 'note'){ await post('/api/drops/note', {drop: cur, piece: p.piece_id, text: c.querySelector('textarea').value}); flash('Note saved', true); return load(); }
     if(act === 'addrow'){ c.querySelector('.specs').insertAdjacentHTML('beforeend', specRows({spec: {prints: [{location: 'front_chest', w_in: '', h_in: ''}]}})); return; }

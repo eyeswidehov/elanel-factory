@@ -125,7 +125,7 @@ etsy_reads:                         # 2026-11-09 (pipeline audit Medium 11; agen
 nightly:                            # switches for the nightly cycle; read when each step is reached
   picture_line: false               # FORGE brief and render, STUDIO files. Off: Hov scrapped render-and-judge 2026-11-06; the 63 approved picture designs without files stay as they are
   auto_draft: true                  # HERALD creating new Etsy drafts in the cycle. ON 2026-11-11 (Hov: "Yes, 10 a night"); by hand: herald.py publish --max N
-  typeset_niches_off: [christmas, valentines, western]   # Hov 2026-11-09: "at our fill with christmas typeset designs"; 2026-11-10 "let's go with streetwear" (valentines has no keyword yet; take western back out of this list to alternate again)
+  typeset_niches_off: [christmas, streetwear, valentines, western] # Hov 2026-11-09: "at our fill with christmas typeset designs"; 2026-11-10 "let's go with streetwear" (valentines has no keyword yet; take western back out of this list to alternate again)
   picture_sets: true                # PICSET: nightly picture sets from config/picture-sets.yaml (Hov 2026-11-10: "Yes, build it"); false stops the rendering and building
   vision: true                      # VISION reads new typeset cards back before SCRIBE (FOREMAN rev27); a finding is recorded on the card, nothing is held
   max_new_drafts_per_night: 10      # Hov 2026-11-11: "Yes, 10 a night"
@@ -143,6 +143,8 @@ nightly:                            # switches for the nightly cycle; read when 
     herald states: 20
     backup run: 60
   typeset_per_night: 6
+  typeset_per_niche: {western: 6}
+  typeset: false
 
 alerts:                             # short status alerts to Hov's phone (Hov 2026-11-09: "Phone alert"); agents/notify.py
   enabled: true

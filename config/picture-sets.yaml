@@ -2,7 +2,7 @@
 # Each night up to per_set_per_night new subjects per set are drawn, then a bundle is built once min_new_for_bundle unbundled pictures are ready.
 # Subjects were drafted by Claude for Hov to edit: add, remove or reorder lines freely; a subject already drawn is skipped. One object per line; scenes and anything with words fail.
 # defringe true: the picture goes on BENCH /spots and enters a bundle only after Hov marks it Done there.
-per_set_per_night: 6
+per_set_per_night: 16
 min_new_for_bundle: 8
 colors: black, bone white, blood red and a little dusty turquoise
 tail: " Colors: {colors}. One subject only, centered, filling about two thirds of the frame, isolated on a pure white background. No white outline or sticker border around the subject. No text, no letters, no words, no banner, no scroll, no frame, no border, no ground, no scenery, no other objects."

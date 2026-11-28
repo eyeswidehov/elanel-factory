@@ -88,8 +88,8 @@
     "at": "2026-11-15T03:10:23"
   },
   "street_statue/street/the-head-of-a-greek-god": {
-    "keep": null,
-    "at": "2026-11-15T03:11:41"
+    "keep": false,
+    "at": "2026-11-16T03:08:20"
   },
   "street_statue/street/an-angel-covering-its-face-with-its-hands": {
     "keep": true,
@@ -101,10 +101,62 @@
   },
   "street_statue/street/a-weeping-angel": {
     "keep": true,
-    "at": "2026-11-15T03:11:18"
+    "at": "2026-11-27T17:25:00"
   },
   "street_statue/street/medusa-s-head-with-snakes-for-hair": {
     "keep": true,
     "at": "2026-11-15T03:11:25"
+  },
+  "street_statue/street/an-angel-with-spread-wings": {
+    "keep": true,
+    "at": "2026-11-16T03:08:23"
+  },
+  "street_statue/street/a-cherub-holding-a-bow": {
+    "keep": false,
+    "at": "2026-11-16T03:08:26"
+  },
+  "street_statue/street/a-roman-warrior-s-head-in-a-crested-helmet": {
+    "keep": false,
+    "at": "2026-11-16T03:08:27"
+  },
+  "street_statue/street/a-pair-of-praying-hands": {
+    "keep": false,
+    "at": "2026-11-16T03:08:29"
+  },
+  "street_statue/street/a-face-cracked-down-the-middle": {
+    "keep": false,
+    "at": "2026-11-16T03:08:30"
+  },
+  "street_statue/street/a-hand-reaching-up-to-the-sky": {
+    "keep": false,
+    "at": "2026-11-16T03:08:32"
+  },
+  "street_statue/street/atlas-holding-up-the-globe": {
+    "keep": false,
+    "at": "2026-11-16T03:08:33"
+  },
+  "street_statue/street/a-woman-holding-a-single-rose": {
+    "keep": false,
+    "at": "2026-11-16T03:08:35"
+  },
+  "street_statue/street/a-greek-head-wearing-headphones": {
+    "keep": false,
+    "at": "2026-11-16T03:08:36"
+  },
+  "street_statue/street/a-greek-head-wearing-sunglasses": {
+    "keep": false,
+    "at": "2026-11-16T03:08:37"
+  },
+  "street_statue/street/a-winged-horse": {
+    "keep": false,
+    "at": "2026-11-16T03:08:39"
+  },
+  "street_statue/street/a-head-with-a-blindfold": {
+    "keep": false,
+    "at": "2026-11-16T03:08:43"
+  },
+  "street_statue/street/a-broken-arm-still-holding-a-sword": {
+    "keep": false,
+    "at": "2026-11-16T03:08:44"
   }
 }

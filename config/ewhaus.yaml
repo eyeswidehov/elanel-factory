@@ -6,7 +6,7 @@ brand: ewhaus
 pieces_per_drop: 12            # Hov 2026-11-15: "12 designs, one niche, one story", released together
 
 # Hov 2026-11-15. A drop names one of these; the story is free text (sovereign children, for one, is a story that can run through any of them).
-niches: [festival, western-glam, spiritual, action-sports]
+niches: [festival, western-glam, source, action-sports, conviction]
 
 dpi: 300                       # DTF transfer files
 
@@ -22,8 +22,81 @@ locations:
   right_sleeve: {label: Right sleeve, max_in: null}
   hem:         {label: Hem, max_in: null}
 
-# The largest single transfer Hov buys or gangs, in inches (width, height). null = not set yet; when set, export refuses anything bigger.
+# Print size limit: none. Hov 2026-11-27: "as far as print size, it really does not matter because i can do multiple pressings. so for
+# the child of god across the back for example can be done in multiple stages." max_transfer_in stays null (nothing refused for size).
+# press_in and film_width_in are the facts as he gave them ("my heat press has a press area of 15.5" X 23.5" at its very largest. my dtf
+# transfer size is 22" X however many inches in length necessary"): a print over press_in takes more than one pressing.
 max_transfer_in: null
+press_in: [15.5, 23.5]
+film_width_in: 22
 
 blanks:
   tapstitch-R00037: {name: Snow Washed Oversized Cotton T-Shirt (Tapstitch R00037), gsm: 250, sizes: [S, M, L, XL, 2XL, 3XL]}
+
+# References (rev4, 2026-11-27): a drop's pinboard. Each reference carries a note (what Hov likes about it) and any of these: what to take
+# from it. Hov: "checkboxes plus a note". Change the list here; a saved reference keeps the words it was saved with.
+ref_takes: [layout, type, color, picture style, mood]
+
+# Niche briefs (rev2, 2026-11-15): what a niche means to Hov, in his words, kept in ewhaus/niches/<niche>.json and edited on BENCH /drops.
+# The Interview button asks these one at a time, in this order; each answer goes into its field. No model is used: the script is fixed.
+# {niche} is replaced by the niche's name. Change the wording here; keep the field names (the saved briefs use them).
+brief_questions:
+  - field: means
+    label: What it means to you
+    ask: 'What does {niche} mean to you? Not the internet''s version of it: yours.'
+    hint: A few sentences. What is it about, underneath?
+  - field: who
+    label: Who it's for
+    ask: Who is this for in her life? Her, her kids, her husband, a friend, all of them?
+    hint: Say who wears or uses it, and who buys it.
+  - field: belongs
+    label: What belongs in it
+    ask: What subjects, symbols, scenes or objects belong in {niche}?
+    hint: List them as they come. One a line is fine.
+  - field: never
+    label: What never belongs
+    ask: What is cliché, tired or off-limits here? What would make you cringe to see on a piece?
+    hint: The things everyone else does that you won't.
+  - field: tone
+    label: How it sounds
+    ask: How does {niche} sound in ewhaus's voice? Where does it sit between composed and unhinged?
+    hint: Describe the voice, or give a line that has it.
+  - field: phrases
+    label: Your phrases
+    ask: Which phrases of yours already live in {niche}?
+    hint: One a line. Ones you've used and ones you've been holding on to.
+  - field: examples
+    label: Your best examples
+    ask: Which of your own designs or reference images are the best examples of {niche}?
+    hint: Name the design or the file. Say what makes each one right.
+  - field: carries
+    label: What it goes on
+    ask: What does {niche} go on, and where does she wear it or put it?
+    hint: Oversized tee, sweatshirt, tumbler, decor; work, weekend, home.
+
+# What ewhaus never says (rev3, 2026-11-15). Claude's examples from Hov's own words; Hov: "all of the never examples are good",
+# "no profanity unless i ask for it", "do not give specifics for institutions", "All symbols are good with me".
+# rules: read by a person (and by any candidate generation, when built); they can't be checked by matching words.
+# banned: whole words or phrases; a piece whose words (given or read by OCR) carry one is HELD, like the EwDsgnCo name.
+#   Hov releases one on a piece with `drops.py allow <drop> <piece> "<term>"` (that is how "unless i ask for it" works).
+#   Hov edits these lists; they are a starting set, never complete.
+never:
+  rules:
+    - Never tell the wearer what to believe. "God" lines stay open (source, the universe, the creator); no scripture references, no church language, no line that works for only one religion or practice.
+    - 'Marketing and copy never explain anything (Hov 2026-11-15: "marketing and copy should never explain anything").'
+    - 'Small text on a piece elaborates; it does not explain (Hov: "the small text isn''t (in my opinion) an explanation more than it is an elaboration"). It adds a second thought beside the main line; it never says how to read the main line.'
+    - Never pick a team. No politician, party, candidate or campaign slogan; no news-cycle topic that dates the piece.
+    - Never name a specific institution. "The government" or "the media" as a general word is the limit.
+    - Never insult people who are still asleep, and never mock the wearer's own friends and family.
+    - Seldom negative, and only when uncovering truth. No doom or fear; a piece that exposes something also points somewhere.
+    - Never sound like the script. No hustle-culture slogans, no corporate wellness phrases, no "mom wine" humor.
+    - No meme formats or catchphrases of the month.
+    - No profanity unless Hov asks for it.
+    - No clip-art symbol standing in for an idea. Every symbol is allowed (zodiac, moon phases, numerology, tarot, third eye, psychedelics) when it is drawn or chosen for the piece.
+  banned:
+    asleep insults: [sheeple, npc, npcs, normie, normies]
+    hustle slogans: [rise and grind, boss babe, girl boss, girlboss, hustle harder, she-eo]
+    wellness phrases: [good vibes only, live laugh love, self care sunday]
+    mom wine humor: [mommy juice, wine mom, wine o clock, mama needs wine]
+    a team or a specific institution: [democrat, democrats, republican, republicans, gop, maga, trump, biden, harris, obama, clinton, cnn, fox news, msnbc, fbi, cia, irs, fda, cdc, nsa, federal reserve, pfizer, blackrock]
+    profanity: [fuck, fucks, fucked, fucking, fuckin, shit, shits, bullshit, bitch, bitches, asshole, assholes, dick, pussy, cunt, wtf]
