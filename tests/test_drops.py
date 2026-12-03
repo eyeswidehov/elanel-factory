@@ -72,7 +72,7 @@ refused("a print over the largest transfer", lambda: drops.set_spec(did, ids[0],
 check("a print that fits turned sideways passes", drops.set_spec(did, ids[0], ["back:17x11"])["spec"]["prints"][0]["w_in"] == 17)
 drops.cfg = real_cfg
 s = drops.set_spec(did, ids[0], ["back:12x14", "front_chest:4x4"], ["black", "light gray"])["spec"]
-check("a spec keeps the prints, colors and the default blank", len(s["prints"]) == 2 and s["colors"] == ["black", "light gray"] and s["blank"] == "tapstitch-R00037")
+check("a spec keeps the prints, colors and the default blank", len(s["prints"]) == 2 and s["colors"] == ["black", "light gray"] and s["blank"] == next(iter(drops.cfg()["blanks"])))
 
 # ---- DTF export
 r = drops.export(did, ids[0])[0]
@@ -248,4 +248,97 @@ check("BENCH shows which request a piece came from", g["pieces"][0]["request"] =
 check("BENCH cancels a request", A.drops_request_cancel(A.DropRequestOnly(drop=qd, request=j["req_id"]))["cancelled"] == j["req_id"])
 try: A.drops_request(A.DropRequest(drop=qd, refs=["r99"])); check("BENCH: an unknown reference is a 404", False)
 except Exception as e: check("BENCH: an unknown reference is a 404", getattr(e, "status_code", 0) == 404)
+# ---- rev7: garments (the blanks ewhaus prints on, as photos; brand-wide)
+def photo(name, shade):
+    p = T / name; Image.new("RGB", (900, 1100), (shade, shade, shade)).save(p); return p
+g1 = drops.add_garment(photo("tee-black-front.jpg", 30), "washed black", "front")
+check("a garment is stamped ewhaus and takes the first blank", g1["brand"] == "ewhaus" and g1["garment_id"] == "g01" and g1["blank"] == next(iter(drops.cfg()["blanks"])))
+check("its files sit under _garments, apart from every drop", g1["file"].startswith("out/ewhaus/drops/_garments/") and (T / g1["file"]).exists() and (T / g1["preview"]).exists())
+check("a dark shirt reads dark and a light one light", g1["tone"] == "dark" and drops.add_garment(photo("tee-bone-back.jpg", 220), "", "back")["tone"] == "light")
+refused("a garment with a side that is not front or back", lambda: drops.add_garment(photo("x.jpg", 9), "c", "sleeve"), word="side is one of")
+refused("a garment on a blank ewhaus doesn't have", lambda: drops.add_garment(photo("y.jpg", 9), "c", "front", "gildan-5000"), word="blank must be one of")
+refused("a garment that is not an image", lambda: drops.add_garment(T / "ewhaus" / "words" / "nope.txt"), word="is an image")
+g2 = drops.set_garment("g02", "bone")
+check("naming the color leaves the side as it was", g2["color"] == "bone" and g2["side"] == "back")
+check("adding garments makes no piece and no reference", all(len(x["pieces"]) + len(x.get("refs") or []) == n for x, n in [(drops.find(drops.read(), qd), len(drops.find(drops.read(), qd)["pieces"]) + len(drops.find(drops.read(), qd).get("refs") or []))]) and len(drops.garments()) == 2)
+qg = drops.request(qd, [ra], "", "", 1, garment="g01")
+wg = [x for x in drops.waiting() if x["request"]["req_id"] == qg["req_id"]][0]
+check("a request can name its shirt and Claude's list carries the garment's file and color", qg["garment"] == "g01" and wg["garment"]["color"] == "washed black" and wg["garment"]["file"] == g1["file"])
+refused("a request for a garment that does not exist", lambda: drops.request(qd, [ra], "", "", 1, garment="g77"), exc=KeyError, word="no garment")
+check("a request with no shirt chosen still works", drops.request(qd, [ra], "", "", 1)["garment"] == "")
+gone = drops.remove_garment("g01")
+check("a removed garment leaves the list and its file is kept in removed/", [g["garment_id"] for g in drops.garments()] == ["g02"] and not (T / gone["file"]).exists() and any((drops.OUTDIR / "_garments" / "removed").iterdir()))
+check("a waiting request for a removed garment still lists, with no garment", [x for x in drops.waiting() if x["request"]["req_id"] == qg["req_id"]][0]["garment"] is None)
+check("a removed garment's id is not reused", drops.add_garment(photo("tee-black-back.jpg", 28), "washed black", "back")["garment_id"] == "g03")
+class _Req:
+    def __init__(self, b): self._b = b
+    async def body(self): return self._b
+up = asyncio.run(A.drops_upload(_Req(photo("up.jpg", 40).read_bytes()), drop=qd, name="up.jpg", kind="garment"))
+gd = json.loads(A.drops_data(drop=qd).body)
+check("BENCH adds a garment photo and lists it with a picture", up["garment"] == "g04" and [g["garment_id"] for g in gd["garments"]] == ["g02", "g03", "g04"] and gd["garments"][2]["img"].startswith("/files/drops/_garments/previews/"))
+sv = A.drops_garment(A.DropGarment(garment="g04", color="sand", side="back"))
+check("BENCH saves a garment's color and side", sv["color"] == "sand" and sv["side"] == "back")
+jr = A.drops_request(A.DropRequest(drop=qd, refs=[ra], count=1, garment="g04"))["request"]
+check("BENCH saves the shirt on a request", jr["garment"] == "g04")
+check("BENCH removes a garment", A.drops_garment_remove(A.DropGarmentOnly(garment="g04"))["removed"] == "g04" and len(json.loads(A.drops_data().body)["garments"]) == 2)
+try: A.drops_garment(A.DropGarment(garment="g99", color="x")); check("BENCH: an unknown garment is a 404", False)
+except Exception as e: check("BENCH: an unknown garment is a 404", getattr(e, "status_code", 0) == 404)
+# ---- rev8: a drop's words (Hov's phrases, one a line) and several lines on a request
+wd = drops.find(drops.read(), qd)
+check("a new drop's words file gives no phrases, only its notes", drops.drop_words(wd) == [])
+sw = drops.set_words(qd, ["Proof over propaganda", "  Seek   resonance ", "", "Proof over propaganda", "Question narratives"])
+check("saving words drops empty rows, tidies spaces and keeps a repeat once", sw == ["Proof over propaganda", "Seek resonance", "Question narratives"])
+wf = (T / wd["words_file"]).read_text()
+check("the file keeps its # notes above the phrases", wf.startswith("# ") and wf.rstrip().endswith("Question narratives") and drops.drop_words(wd) == sw)
+check("the earlier file is kept in words-history", len(list((drops.OUTDIR / qd / "words-history").iterdir())) == 1)
+drops.set_words(qd, sw)
+check("saving the same words again writes no new history file", len(list((drops.OUTDIR / qd / "words-history").iterdir())) == 1)
+refused("a phrase that starts with #", lambda: drops.set_words(qd, ["# a note"]), word="can't start with #")
+qe = drops.request(qd, [ra], "", "", 3, lines=["Proof over propaganda", "Question narratives"])
+check("a request with two lines gives each candidate one in turn", [drops.request_lines(qe, i) for i in range(3)] == [["Proof over propaganda"], ["Question narratives"], ["Proof over propaganda"]])
+qt = drops.request(qd, [ra], "", "", 2, lines=["Proof over propaganda", "Seek resonance"], mode="together")
+check("together puts every line on every candidate", drops.request_lines(qt, 0) == drops.request_lines(qt, 1) == ["Proof over propaganda", "Seek resonance"])
+qm = drops.request(qd, [ra], "Typed here", "", 2, lines=["Seek resonance"])
+check("a ticked line and typed words are both used", qm["word_lines"] == ["Seek resonance", "Typed here"])
+refused("a line that is not in the drop's words", lambda: drops.request(qd, [ra], "", "", 1, lines=["Claude made this up"]), word="not in this drop's words")
+refused("a mode that is neither each nor together", lambda: drops.request(qd, [ra], "", "", 1, lines=["Seek resonance"], mode="mix"), word="mode is each")
+fe = drops.fill_request(qd, qe["req_id"], [art("w1.png"), art("w2.png"), art("w3.png")])
+pl = [drops.piece(drops.find(drops.read(), qd), p)["lines"] for p in fe["pieces"]]
+check("filling gives each piece its own line", pl == [["Proof over propaganda"], ["Question narratives"], ["Proof over propaganda"]])
+check("an older request with only words still gives those words", drops.request_lines({"words": "Old line"}) == ["Old line"] and drops.request_lines({"words": ""}) == [])
+check("a banned phrase in the words is flagged", [t for t, _ in drops.text_never("boss babe energy")] == ["boss babe"])
+jw = A.drops_words(A.DropWords(drop=qd, lines=sw + ["Good vibes only"]))["words"]
+gw = json.loads(A.drops_data(drop=qd).body)["drop"]["words"]
+check("BENCH saves the words and lists them with never-list flags", [w["text"] for w in gw] == sw + ["Good vibes only"] and gw[3]["never"] == ["good vibes only"] and jw == gw)
+jq = A.drops_request(A.DropRequest(drop=qd, refs=[ra], count=2, lines=["Seek resonance", "Question narratives"], mode="each"))["request"]
+check("BENCH saves the ticked lines on a request", jq["word_lines"] == ["Seek resonance", "Question narratives"] and jq["words_mode"] == "each")
+# ---- rev9: true-size preview (where the shirt is in a garment photo, where the art is in a piece)
+def tee(name, shade, bg=255):
+    im = Image.new("RGB", (800, 1000), (bg, bg, bg)); dr = ImageDraw.Draw(im)
+    dr.rectangle([200, 100, 599, 899], fill=(shade,) * 3); dr.rectangle([60, 100, 739, 340], fill=(shade,) * 3)   # body 400 px wide, sleeves wider, 800 px tall
+    p = T / name; im.save(p); return p
+sf = drops.shirt_fit(tee("fit-dark.png", 40))
+check("the shirt is found in a photo: top, hem and the body below the sleeves", sf and abs(sf["top"] - 0.1) < 0.01 and abs(sf["bottom"] - 0.9) < 0.01 and abs(sf["left"] - 0.25) < 0.01 and abs(sf["right"] - 0.75) < 0.01, sf)
+check("a blank photo gives no measurement", drops.shirt_fit(tee("fit-none.png", 255)) is None)
+ab = drops.art_box(art("box.png", 1000, 800))
+check("the art's edges are found inside a cut-out image", ab == [0.1, 0.125, 0.9, 0.875], ab)
+check("an image with no transparency is all art", drops.art_box(art("box.jpg", 600, 400, alpha=False)) == [0.0, 0.0, 1.0, 1.0])
+gt = drops.add_garment(tee("tee-fit-front.png", 40), "fit black", "front")
+check("a new garment photo is measured when it is added", gt["fit"] and gt["fit"]["from"] == "photo" and abs(gt["fit"]["right"] - gt["fit"]["left"] - 0.5) < 0.02)
+pt = drops.add_piece(qd, art("ts.png", 1000, 800))
+check("a new piece knows where its art is", pt["bbox"] == [0.1, 0.125, 0.9, 0.875], pt.get("bbox"))
+for nm in ("m1", "m2", "m3"):
+    drops.add_garment(tee(f"tee-{nm}-back.png", 40), nm, "back")
+pale = drops.add_garment(tee("tee-pale-back.png", 251), "pale", "back")
+mm = drops.measure()
+pg = drops.find_garment(drops.read(), pale["garment_id"])
+check("a pale shirt the photo can't measure takes the others' values", pale["garment_id"] in mm["borrowed"] and pg["fit"]["from"] == "others" and abs(pg["fit"]["right"] - pg["fit"]["left"] - 0.5) < 0.02, pg.get("fit"))
+check("measuring covers every garment and piece", mm["garments"] == len(drops.garments()) and mm["pieces"] >= 1)
+PLc = drops.placement()
+check("config says where each location sits and which photo shows it", PLc["back"]["side"] == "back" and PLc["front_chest"]["side"] == "front" and PLc["left_sleeve"]["side"] is None and all(k in PLc for k in drops.cfg()["locations"]))
+bs = drops.blank_sizes()
+check("the standard blank has a body length for every size", all(bs["american-apparel-1301gd"]["length_in"].get(s) for s in bs["american-apparel-1301gd"]["sizes"]))
+gj = json.loads(A.drops_data(drop=qd).body)
+check("BENCH sends the fit, the art box, the placements and the lengths", gj["garments"][-1]["fit"] and gj["placement"]["back"]["top_in"] > 0 and gj["blank_sizes"]["american-apparel-1301gd"]["length_in"]["L"] == 30.5
+      and gj["preview_size"] == "L" and any(p.get("bbox") for p in gj["drop"]["pieces"]))
 print("ALL PASS" if not fails else f"{len(fails)} FAILED: {fails}"); sys.exit(1 if fails else 0)

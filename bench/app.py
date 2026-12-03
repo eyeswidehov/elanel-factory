@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-bench/app.py — BENCH v2.24 (2026-11-28: "Ask for candidates" on /drops, requests Claude fills through Kittl; Hov: "yes build kittl generation into drops"). v2.23 (2026-11-27: Remove on /pictures and /spots, the enlarged picture view, Clear on /shirts; Hov: "if i want something to disappear i want it gone from everywhere"). v2.22 (2026-11-27: references on a drop, a pinboard beside the pieces; Hov: "checkboxes plus a note, and yes build the pinboard now"). v2.21 (2026-11-15: niche briefs and the interview on /drops). v2.20 (2026-11-15: /drops, the ewhaus drop line, agents/drops.py). v2.19 (2026-11-12: /videos, /social, /outlets, /run in bench/hub.py: REEL, SOCIAL, OUTLETS and JOBS; Hov: "let's build the video, the social, and add the other marketplaces"). v2.18 (2026-11-11: /shirts, Hov picks which approved designs become pressed made-to-order listings, agents/hardgoods.py rev1; Hov: "I pick each one on BENCH"). v2.17 (2026-11-11: /pictures, keep or drop each streetwear picture before a design may use it, agents/picset.py rev2; Hov: "Yes, start pictures"). v2.16 (2026-11-11: /fonts, sort Hov's loose fonts by kind and tap the ones to keep, agents/fontsort.py; Hov: "Yes, build it"). v2.15 (2026-11-10: /spots, tap the paper patches left on splatter art, agents/defringe.py; Hov: "building the BENCH taps"). v2.14 (2026-11-10: the Desk, /desk and /api/desk*, OFFICE's sorted inbox, drafts to Gmail Drafts on Hov's button; nothing is sent). v2.13 (2026-11-10 00:15 PST: Approve refused on a purged design, 409, audit Medium 2; the Floor counts 07 by its last Etsy state, Low 2). v2.12 (2026-11-02 23:15 PST) — Floor: log tail is the newest log by time; 04-files and 07-published are counted. v2.9 (rev9, 2026-10-24 05:30 PDT) — concept reasons (steer SCOUT) separate from design reasons (steer FORGE/LENS); score scale served to the page
+bench/app.py — BENCH v2.28 (2026-12-02: two sides, "/" is the front door bench/home.html and Approve is /approve; Hov: "yes split bench into the two sides"). v2.27 (2026-11-28: true-size preview on /drops, a piece drawn on the garment at its print spec's size; Hov: "ok build the true-size preview"). v2.26 (2026-11-28: "Words for this drop" on /drops and several lines on a candidate request; Hov: "yes build the words box"). v2.25 (2026-11-28: garments on /drops, photos of the blanks ewhaus prints on; Hov: "build garments"). v2.24 (2026-11-28: "Ask for candidates" on /drops, requests Claude fills through Kittl; Hov: "yes build kittl generation into drops"). v2.23 (2026-11-27: Remove on /pictures and /spots, the enlarged picture view, Clear on /shirts; Hov: "if i want something to disappear i want it gone from everywhere"). v2.22 (2026-11-27: references on a drop, a pinboard beside the pieces; Hov: "checkboxes plus a note, and yes build the pinboard now"). v2.21 (2026-11-15: niche briefs and the interview on /drops). v2.20 (2026-11-15: /drops, the ewhaus drop line, agents/drops.py). v2.19 (2026-11-12: /videos, /social, /outlets, /run in bench/hub.py: REEL, SOCIAL, OUTLETS and JOBS; Hov: "let's build the video, the social, and add the other marketplaces"). v2.18 (2026-11-11: /shirts, Hov picks which approved designs become pressed made-to-order listings, agents/hardgoods.py rev1; Hov: "I pick each one on BENCH"). v2.17 (2026-11-11: /pictures, keep or drop each streetwear picture before a design may use it, agents/picset.py rev2; Hov: "Yes, start pictures"). v2.16 (2026-11-11: /fonts, sort Hov's loose fonts by kind and tap the ones to keep, agents/fontsort.py; Hov: "Yes, build it"). v2.15 (2026-11-10: /spots, tap the paper patches left on splatter art, agents/defringe.py; Hov: "building the BENCH taps"). v2.14 (2026-11-10: the Desk, /desk and /api/desk*, OFFICE's sorted inbox, drafts to Gmail Drafts on Hov's button; nothing is sent). v2.13 (2026-11-10 00:15 PST: Approve refused on a purged design, 409, audit Medium 2; the Floor counts 07 by its last Etsy state, Low 2). v2.12 (2026-11-02 23:15 PST) — Floor: log tail is the newest log by time; 04-files and 07-published are counted. v2.9 (rev9, 2026-10-24 05:30 PDT) — concept reasons (steer SCOUT) separate from design reasons (steer FORGE/LENS); score scale served to the page
 Elanel Agent Factory — the screen you work at.
 
 Serves the queue files as JSON and accepts your decisions. Agents never depend
@@ -114,6 +114,11 @@ NO_CACHE = {"Cache-Control": "no-store, max-age=0"}
 
 
 @app.get("/")
+def home_page():                                    # v2.28: the front door, one card for each brand
+    return FileResponse(HERE / "home.html", headers=NO_CACHE)
+
+
+@app.get("/approve")
 def approve_page():
     return FileResponse(HERE / "index.html", headers=NO_CACHE)
 
@@ -644,7 +649,10 @@ def drops_data(drop: str = ""):
     out = {"drops": [D.summary(d) for d in data["drops"]], "niches": D.niches(), "blanks": list(C["blanks"]),
            "locations": {k: v["label"] for k, v in C["locations"].items()},
            "questions": D.questions(), "briefs": {n: D.read_brief(n) for n in D.niches()},   # v2.21
-           "takes": D.ref_takes()}
+           "takes": D.ref_takes(),
+           "garments": [{**{k: g.get(k) for k in ("garment_id", "color", "side", "blank", "from", "px", "tone", "fit")}, "img": _drop_url(g.get("preview"))}
+                        for g in data.get("garments") or []],                               # v2.25
+           "placement": D.placement(), "blank_sizes": D.blank_sizes(), "preview_size": C.get("preview_size") or ""}   # v2.27
     kittl = D.kittl_cfg()                                                                     # v2.24                                                            # v2.22
     if drop:
         try:
@@ -652,9 +660,10 @@ def drops_data(drop: str = ""):
         except KeyError:
             raise HTTPException(404, "no such drop")
         out["drop"] = {**D.summary(d), "words_file": d["words_file"], "requests": D.requests_view(d), "kittl": kittl,
+                       "words": [{"text": l, "never": [t for t, _ in D.text_never(l)]} for l in D.drop_words(d)],   # v2.26
                        "refs": [{**{k: r.get(k) for k in ("ref_id", "from", "px", "note", "take", "added_at")}, "img": _drop_url(r.get("preview"))}
                                 for r in d.get("refs") or []], "pieces": [
-            {**{k: p.get(k) for k in ("piece_id", "source", "from", "px", "transparent", "verdict", "note", "notes", "spec", "ocr_checked", "request")},
+            {**{k: p.get(k) for k in ("piece_id", "source", "from", "px", "transparent", "verdict", "note", "notes", "spec", "ocr_checked", "request", "bbox")},
              "img": _drop_url(p.get("preview")), "hold": D.piece_hold(p), "gaps": D.spec_gaps(p),
              "production": [D.production(pr) for pr in (p.get("spec") or {}).get("prints") or []],
              "dtf": [{**f, "url": _drop_url(f["file"])} for f in p.get("dtf") or []]} for p in d["pieces"]]}
@@ -686,8 +695,8 @@ def drops_new(b: DropNew):
 async def drops_upload(request: Request, drop: str, name: str, kind: str = "piece"):
     """The image is the raw request body (no form library needed). Saved to a temp file, then added like `drops.py add`
     (kind=piece) or `drops.py ref` (kind=ref, v2.22: a reference, never printed or judged)."""
-    if kind not in ("piece", "ref"):
-        raise HTTPException(400, "kind is piece or ref")
+    if kind not in ("piece", "ref", "garment"):
+        raise HTTPException(400, "kind is piece, ref or garment")
     import drops as D, tempfile
     body = await request.body()
     if not body or len(body) > 80 * 1024 * 1024:
@@ -697,6 +706,8 @@ async def drops_upload(request: Request, drop: str, name: str, kind: str = "piec
         raise HTTPException(400, "a png, jpg or webp")
     with tempfile.TemporaryDirectory() as t:
         f = Path(t) / ("upload" + ext); f.write_bytes(body)
+        if kind == "garment":                                    # v2.25: brand-wide, the drop is not used
+            return {"garment": _drops_call(D.add_garment, f, "", "front", None, name)["garment_id"]}
         if kind == "ref":
             return {"ref": _drops_call(D.add_ref, drop, f, "", None, name)["ref_id"]}
         p = _drops_call(D.add_piece, drop, f, "hov", "", None, name)
@@ -754,19 +765,61 @@ def drops_brief(b: DropBrief):
     return {"brief": _drops_call(D.save_brief, b.niche, b.fields, by="bench")}
 
 
+class DropWords(BaseModel):
+    drop: str
+    lines: list[str]
+
+
+@app.post("/api/drops/words")
+def drops_words(b: DropWords):
+    """v2.26: Hov's phrases for a drop, one a line (ewhaus/words/<drop>.txt; the earlier file is kept in the drop's words-history/)."""
+    import drops as D
+    L = _drops_call(D.set_words, b.drop, b.lines)
+    return {"words": [{"text": l, "never": [t for t, _ in D.text_never(l)]} for l in L]}
+
+
+class DropGarment(BaseModel):
+    garment: str
+    color: str | None = None
+    side: str | None = None
+    blank: str | None = None
+
+
+@app.post("/api/drops/garment")
+def drops_garment(b: DropGarment):
+    """v2.25: the color (as Hov calls it), side and blank of a garment photo."""
+    import drops as D
+    g = _drops_call(D.set_garment, b.garment, b.color, b.side, b.blank)
+    return {"garment": g["garment_id"], "color": g["color"], "side": g["side"], "blank": g["blank"]}
+
+
+class DropGarmentOnly(BaseModel):
+    garment: str
+
+
+@app.post("/api/drops/garment/remove")
+def drops_garment_remove(b: DropGarmentOnly):
+    """v2.25: takes a garment off every page (its files move to _garments/removed/)."""
+    import drops as D
+    return {"removed": _drops_call(D.remove_garment, b.garment)["garment_id"]}
+
+
 class DropRequest(BaseModel):
     drop: str
     refs: list[str] = []
     words: str = ""
     ask: str = ""
     count: int = 3
+    garment: str = ""
+    lines: list[str] = []
+    mode: str = "each"
 
 
 @app.post("/api/drops/request")
 def drops_request(b: DropRequest):
     """v2.24: Hov asks for candidates made from references. Only records the request: Claude makes the images in a session (Kittl connector)."""
     import drops as D
-    return {"request": _drops_call(D.request, b.drop, b.refs, b.words, b.ask, b.count, by="bench")}
+    return {"request": _drops_call(D.request, b.drop, b.refs, b.words, b.ask, b.count, by="bench", garment=b.garment, lines=b.lines, mode=b.mode)}
 
 
 class DropRequestOnly(BaseModel):

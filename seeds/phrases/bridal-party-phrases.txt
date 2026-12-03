@@ -65,5 +65,12 @@ Retro Bride Squad
 The Bridal Club
 Bridesmaid Support Crew
 VIP Bridal Crew
+# ---------------------------------------------- from Hov's shop (his own wording, sold 8-10 years ago; added 2026-12-02 on his word: "add them all")
+# Bride's Maid is his spelling (two words)
+Bride's Maid
+Bride's Entourage
+# pair: Bride's Mate (group) / Mate of Honor (maid of honor), his anchor set
+Bride's Mate
+Mate of Honor
 # --- mined (the phrase miner writes below this line)
 

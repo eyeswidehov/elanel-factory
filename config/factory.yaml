@@ -143,7 +143,7 @@ nightly:                            # switches for the nightly cycle; read when 
     herald states: 20
     backup run: 60
   typeset_per_night: 6
-  typeset_per_niche: {western: 6}
+  typeset_per_niche: {western: 6, christmas: 0, valentines: 0}
   typeset: false
 
 alerts:                             # short status alerts to Hov's phone (Hov 2026-11-09: "Phone alert"); agents/notify.py

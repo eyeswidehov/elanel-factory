@@ -1,0 +1,64 @@
+<!doctype html>
+<!-- bench/home.html rev1 — 2026-12-02 PST — BENCH's front door: the two sides, one for each brand (Hov 2026-12-01: "we are currently workin on two
+     systems it seems"; "yes split bench into the two sides"). ewhaus (Drops) first, because it is the current focus; EwDsgnCo (the nightly
+     factory) second. Each card shows a few live numbers read from the same data the pages use; nothing here changes anything. -->
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BENCH</title>
+<style>
+  :root{--bg:#0b0a0d;--ink:#f3eff5;--quiet:#a9a2b3;--line:#2a2630;--peach:#f4b8a6;--purple:#6b3fd9;--peridot:#9ccf2a}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  main{max-width:980px;margin:0 auto;padding:28px 16px 48px}
+  h1{font-size:18px;letter-spacing:.08em;margin:0 0 4px} p.lead{color:var(--quiet);margin:0 0 24px}
+  .doors{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+  a.door{display:flex;flex-direction:column;gap:10px;min-height:260px;padding:22px;border-radius:16px;border:1px solid var(--line);color:var(--ink);text-decoration:none}
+  a.door:hover,a.door:focus-visible{border-color:currentColor;outline:none}
+  a.door h2{margin:0;font-size:30px;line-height:1.1} a.door .what{color:var(--quiet);margin:0}
+  a.door ul{margin:4px 0 0;padding:0;list-style:none;font-size:15px} a.door li{padding:3px 0}
+  a.door .go{margin-top:auto;font-weight:600}
+  a.haus{background:#000} a.haus h2{font-weight:800;letter-spacing:-.02em;color:var(--peach)} a.haus h2 i{font-family:Georgia,'Times New Roman',serif;font-weight:400}
+  a.haus .go{color:var(--peach)}
+  a.fact{background:#0f0b16} a.fact h2{color:var(--ink)} a.fact .go{color:var(--peridot)}
+  .n{font-weight:700}
+</style>
+</head>
+<body>
+<main>
+  <h1>BENCH</h1>
+  <p class="lead">Two sides, one for each brand. Nothing on one side changes the other.</p>
+  <div class="doors">
+    <a class="door haus" href="/drops">
+      <h2>ew<i>haus</i></h2>
+      <p class="what">Shirts you press. Drops of 12 pieces: references, candidates, keep or kill, print sizes, DTF files.</p>
+      <ul id="haus"><li>&nbsp;</li></ul>
+      <span class="go">Open Drops &rarr;</span>
+    </a>
+    <a class="door fact" href="/approve">
+      <h2>EwDsgnCo</h2>
+      <p class="what">The nightly factory. Digital designs and niche shirts for Etsy: approve, pictures, shirts, the nightly run and its switches.</p>
+      <ul id="fact"><li>&nbsp;</li></ul>
+      <span class="go">Open the factory &rarr;</span>
+    </a>
+  </div>
+</main>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const li = rows => rows.map(r => `<li>${r}</li>`).join('');
+async function get(u){ try { const r = await fetch(u); return r.ok ? await r.json() : null; } catch (e) { return null; } }
+(async () => {
+  const d = await get('/api/drops'), h = document.getElementById('haus');
+  if (!d) h.innerHTML = li(['Could not read the drops.']);
+  else if (!d.drops.length) h.innerHTML = li(['No drop yet.']);
+  else h.innerHTML = li(d.drops.map(x => `${esc(x.title)}: <span class="n">${x.to_judge}</span> to judge, <span class="n">${x.kept}</span> of ${x.target} kept`
+        + (x.requests_open ? `, <span class="n">${x.requests_open}</span> request${x.requests_open === 1 ? '' : 's'} waiting` : '')));
+})();
+(async () => {
+  const r = await get('/api/report'), f = document.getElementById('fact');
+  if (!r) f.innerHTML = li(['Could not read the nightly report.']);
+  else f.innerHTML = li([r.mtime ? `Last nightly report: ${esc(r.mtime.replace('T', ' at '))}` : 'No nightly report yet.']);
+})();
+</script>
+</body>
+</html>

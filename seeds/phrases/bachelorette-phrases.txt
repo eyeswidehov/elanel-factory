@@ -67,5 +67,17 @@ Bachelorette Support Crew
 Girls Trip
 Dazed and Engaged
 Groovy Bride
+# ---------------------------------------------- from Hov's shop (his own wording, sold 8-10 years ago; added 2026-12-02 on his word: "add them all")
+# pair: the group wears the first line, the bride wears the second. Nothing reads pairs yet: keep the two lines together.
+# pair: Just Crazy (group) / Crazy in Love (bride)
+Just Crazy
+Crazy in Love
+# pair: That's What She Said (group) / I Said Yes (bride)
+That's What She Said
+I Said Yes
+# with the role names (Bride, Bride's Maid, Matron of Honor) on the other pieces of the set
+Drinks Well With Others
+# his swim cover-up line
+Good Times & Tan Lines
 # --- mined (the phrase miner writes below this line)
 

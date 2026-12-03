@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- bench/drops.html rev6 — 2026-11-28 PST — "Ask for candidates": tick references, give the words, ask for 1-4; the request waits for a Claude session, which makes them through Kittl and adds them as pieces (Hov: "yes build kittl generation into drops"). rev5 — 2026-11-27 PST — references: a pinboard on each drop, apart from the pieces (Hov: "the 4 current reference images are asking for keep or kill and i am confused by what i am being asked to do"; "checkboxes plus a note"). Two upload buttons, "Add references" and "Add finished designs"; a piece added by mistake moves with "This is a reference". rev4 — 2026-11-15 PST — niche briefs: a form per niche and an Interview button that asks the script's questions one at a time (Hov: "maybe add an interview button, because it is definitely less stressful when i am being asked the questions"). rev3 — the six steps are always shown (Hov: "some features you mentioned are on the drops page are not actually there": an empty page hid them) and a kept piece's print spec is open. rev2 — in the ewhaus palette (Hov: "can the color way of the the ewhaus suit in bench be the color palette that ewhaus uses?"). Drops: the ewhaus drop line (agents/drops.py; Hov: "let's build what's not built yet on the ewhaus side").
+<!-- bench/drops.html rev11 — 2026-11-28 PST — true-size preview: pick a shirt color and a size, and a piece with a print spec is drawn on the front or back photo at that size, where its print location sits; one swatch a color (Hov: "ok build the true-size preview"). rev10 — 2026-11-28 PST — "Words for this drop": the drop's phrases, one per row, saved from the page; Ask for candidates ticks which to use, a different line on each candidate or all together (Hov: "Where do i give new and original language for this type of run in the future?"). rev9 — 2026-11-28 PST — waiting requests sit in a marked box at the top of Ask for candidates (Hov: "i do not see a q01": the row was under the form, below 22 garment cards); more than 4 garments fold into "Show the N garment photos". rev8 — 2026-11-28 PST — Garments: photos of the blanks ewhaus prints on (Hov: "build garments"); "Shirt behind the art" offers them, is drawn as swatches and shows only when the drop has pieces (Hov: "why do i not have options to select?"); a candidate request can name its shirt. rev7 — 2026-11-28 PST — the brief on a drop names its unanswered questions and has a button that opens the interview at the first one (Hov: "there is nowhere to complete the other parts of the 8 in the brief"; the form was only in the closed "Niche briefs" panel). rev6 — "Ask for candidates": tick references, give the words, ask for 1-4; the request waits for a Claude session, which makes them through Kittl and adds them as pieces (Hov: "yes build kittl generation into drops"). rev5 — 2026-11-27 PST — references: a pinboard on each drop, apart from the pieces (Hov: "the 4 current reference images are asking for keep or kill and i am confused by what i am being asked to do"; "checkboxes plus a note"). Two upload buttons, "Add references" and "Add finished designs"; a piece added by mistake moves with "This is a reference". rev4 — 2026-11-15 PST — niche briefs: a form per niche and an Interview button that asks the script's questions one at a time (Hov: "maybe add an interview button, because it is definitely less stressful when i am being asked the questions"). rev3 — the six steps are always shown (Hov: "some features you mentioned are on the drops page are not actually there": an empty page hid them) and a kept piece's print spec is open. rev2 — in the ewhaus palette (Hov: "can the color way of the the ewhaus suit in bench be the color palette that ewhaus uses?"). Drops: the ewhaus drop line (agents/drops.py; Hov: "let's build what's not built yet on the ewhaus side").
      A drop is 12 pieces, one niche, one story. Hov adds candidates, keeps or kills each with a note, sets each kept piece's print spec, and
      makes the DTF files for his own press. Nothing here goes to Etsy or the nightly cycle; ewhaus artwork is never sold as files. -->
 <html lang="en">
@@ -26,6 +26,13 @@
   .shot{border-radius:8px;aspect-ratio:1;display:flex;align-items:center;justify-content:center;overflow:hidden}
   .shot img{max-width:92%;max-height:92%;display:block}
   .bg-dark .shot{background:#2a2a2c} .bg-light .shot{background:#c9c7c3}
+  .gshots{display:grid;gap:6px} .gshots.n2{grid-template-columns:1fr 1fr}
+  .gshot{position:relative;overflow:hidden;border-radius:8px;background:#1b1817 center/100% 100% no-repeat;width:100%} .gshot img{position:absolute;height:auto;max-width:none;display:block}
+  .cap{margin-top:6px}
+  .chip.sw{display:inline-flex;align-items:center;gap:8px;padding:4px 12px 4px 5px;min-height:40px} .chip.sw img,.chip.sw i{width:28px;height:28px;border-radius:50%;object-fit:cover;display:block;border:1px solid var(--line)}
+  .wl label{border-radius:10px;align-items:flex-start;max-width:100%} .wl input{flex:none;margin-top:2px}
+  .waitbox{border:1px solid var(--peach);border-radius:10px;padding:10px 12px;margin:8px 0 12px;display:grid;gap:4px} .waitbox b{color:var(--peach)}
+  .chip.sw.on{background:var(--peach);border-color:var(--peach);color:#000;font-weight:600}
   .meta{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0 6px;font-size:13px} .pid{font-weight:700}
   .tag{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--quiet);overflow-wrap:anywhere}
   .warn{color:var(--amber);font-size:13px;margin:4px 0} .hold{color:var(--red);font-size:13px;margin:4px 0;font-weight:600}
@@ -47,6 +54,7 @@
   .brief dt{color:var(--peach);font-size:12px;margin-top:8px} .brief dd{margin:0;white-space:pre-wrap;font-size:13px}
   .wm{font-weight:800;letter-spacing:-.02em;color:var(--peach)} .wm i{font-family:Georgia,'Times New Roman',serif;font-weight:400}
   header a.on{color:#000;background:var(--peach)}
+  header a.home{color:var(--ink);font-weight:700;letter-spacing:.08em;padding-left:0} header a.other{border:1px solid var(--line)}
   .steps{list-style:none;margin:12px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px}
   .steps li{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:grid;gap:2px;font-size:13px}
   .steps li span{color:var(--quiet);font-size:12px} .steps li.later{opacity:.45}
@@ -63,7 +71,7 @@
 </style>
 </head>
 <body>
-<header><b>BENCH <span class="wm">ew<i>haus</i></span></b><a href="/">Approve</a><a href="/designs">Designs</a><a href="/floor">Floor</a><a href="/desk">Desk</a><a href="/spots">Spots</a><a href="/fonts">Fonts</a><a href="/pictures">Pictures</a><a href="/shirts">Shirts</a><a href="/videos">Videos</a><a href="/social">Social</a><a href="/outlets">Outlets</a><a href="/run">Run</a><a href="/control">Control</a><a href="/drops" class="on">Drops</a></header>
+<header><a class="home" href="/" title="Both sides of BENCH">BENCH</a><b><span class="wm">ew<i>haus</i></span></b><a href="/drops" class="on">Drops</a><a class="other" href="/approve" title="The EwDsgnCo side">EwDsgnCo factory &rarr;</a></header>
 <main>
   <p class="quiet">ewhaus drops: 12 pieces, one niche, one story, released together. A drop holds two kinds of image. References are what inspires it: you say what you like about each, and they are never printed. Pieces are finished designs: you keep or kill each, give each kept piece its print spec, then make the DTF files for your press. Nothing here goes to Etsy or the nightly run, and ewhaus artwork is never sold as files.</p>
   <ol class="steps" id="steps" aria-label="How a drop is made"></ol>
@@ -104,7 +112,7 @@ function localGet(k){ try { return localStorage.getItem(k); } catch(e){ return n
 function localSet(k, v){ try { localStorage.setItem(k, v); } catch(e){} }
 function flash(t, ok){ const m = document.getElementById('msg'); m.textContent = t; m.className = ok ? 'ok' : ''; m.style.display = 'block'; clearTimeout(flash.t); flash.t = setTimeout(() => m.style.display = 'none', 4000); }
 const SHOWS = {todo: 'To judge', keep: 'Kept', kill: 'Killed', all: 'All'};
-let cur = localGet('drops-drop') || '', show = localGet('drops-show') || 'all', bg = localGet('drops-bg') || 'dark', D = null, LOC = {}, BLANKS = [], Q = [], BR = {}, bn = localGet('drops-brief') || '', ivi = 0, TAKES = [];
+let cur = localGet('drops-drop') || '', show = localGet('drops-show') || 'all', bg = localGet('drops-bg') || 'dark', D = null, LOC = {}, BLANKS = [], G = [], PL = {}, BS = {}, PSIZE0 = '', psize = localGet('drops-size') || '', Q = [], BR = {}, bn = localGet('drops-brief') || '', ivi = 0, TAKES = [];
 
 async function post(url, body){
   const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
@@ -116,7 +124,7 @@ async function load(){
   const r = await fetch('/api/drops' + (cur ? `?drop=${encodeURIComponent(cur)}` : ''));
   if(r.status === 404 && cur){ cur = ''; localSet('drops-drop', ''); return load(); }
   if(!r.ok){ document.getElementById('drop').innerHTML = '<p class="quiet">Could not load.</p>'; return; }
-  const d = await r.json(); LOC = d.locations; BLANKS = d.blanks; TAKES = d.takes || [];
+  const d = await r.json(); LOC = d.locations; BLANKS = d.blanks; TAKES = d.takes || []; G = d.garments || []; PL = d.placement || {}; BS = d.blank_sizes || {}; PSIZE0 = d.preview_size || ''; if(bg !== 'dark' && bg !== 'light' && !G.some(g => g.color && colorKey(g) === bg)) bg = 'dark';
   const sel = document.getElementById('niche'), was = sel.value;
   sel.innerHTML = d.niches.map(n => `<option>${esc(n)}</option>`).join(''); if(d.niches.includes(was)) sel.value = was;
   Q = d.questions; for(const n of Object.keys(BR)) if(!(n in d.briefs) && !BR[n].exists) d.briefs[n] = BR[n];   // a new niche not saved yet
@@ -133,6 +141,7 @@ function render(){
   if(!D){ box.innerHTML = ''; return; }
   const pct = Math.min(100, Math.round(100 * D.kept / D.target));
   const missing = Object.entries(D.missing || {}).map(([p, g]) => `<li>${esc(p)}: ${g.map(esc).join('; ')}</li>`).join('');
+  const gbg = colorGroups().find(x => x.key === bg); GBG = gbg || null;
   const ps = D.pieces.filter(p => show === 'all' || (show === 'todo' ? !p.verdict : p.verdict === show)), refs = D.refs || [];
   box.innerHTML = `
     <section class="panel">
@@ -152,23 +161,27 @@ function render(){
     <p class="quiet">Never printed, never judged, and not counted in the 12. Tick what to take from each and say what you like about it. Candidates are made from them with Ask for candidates, below the pinboard.</p>
     <div class="row"><label class="act" style="display:inline-flex;align-items:center;cursor:pointer">Add references<input type="file" id="rfiles" accept="image/png,image/jpeg,image/webp" multiple hidden></label></div>
     <div class="grid rgrid">${refs.map(refCard).join('') || '<p class="quiet">No references yet.</p>'}</div>
+    ${garmentsSection()}
+    ${wordsSection()}
     ${askPanel()}
     <h2 class="sec">Pieces<small>${D.pieces.length} · finished designs that may be released</small></h2>
     <p class="quiet">Keep or kill each one. 12 kept at most.</p>
     <div class="row"><label class="act" style="display:inline-flex;align-items:center;cursor:pointer">Add finished designs<input type="file" id="files" accept="image/png,image/jpeg,image/webp" multiple hidden></label></div>
-    <div class="row quiet">Shirt behind the art:
-      <button class="chip ${bg==='dark'?'on':''}" data-bg="dark">Washed black</button><button class="chip ${bg==='light'?'on':''}" data-bg="light">Light gray</button>
-    </div>
+    ${shirtPicker()}
     <div class="chips">${Object.entries(SHOWS).map(([k, v]) => `<button class="chip ${k===show?'on':''}" data-show="${k}">${v}</button>`).join('')}</div>
-    <div class="grid bg-${bg}">${ps.map(card).join('') || '<p class="quiet">No pieces here.</p>'}</div>`;
+    <div class="grid bg-${gbg ? 'garment' : bg}">${ps.map(card).join('') || '<p class="quiet">No pieces here.</p>'}</div>`;
   document.getElementById('files').addEventListener('change', e => upload(e, 'piece'));
   document.getElementById('rfiles').addEventListener('change', e => upload(e, 'ref'));
+  document.getElementById('gfiles').addEventListener('change', e => upload(e, 'garment'));
 }
 const nice = n => n.replace(/-/g, ' ');
 const emptyBrief = n => ({niche: n, fields: Object.fromEntries(Q.map(q => [q.field, ''])), answered: 0, of: Q.length, exists: false});
 function briefView(n){
-  const b = BR[n]; if(!b || !b.answered) return `<div class="warn">No brief yet for ${esc(nice(n))}: the factory doesn't know what this niche means to you. Fill it in under Niche briefs.</div>`;
-  return `<details><summary>Niche brief: ${esc(nice(n))} (${b.answered} of ${b.of} answered)</summary><dl class="brief">${Q.filter(q => b.fields[q.field]).map(q => `<dt>${esc(q.label)}</dt><dd>${esc(b.fields[q.field])}</dd>`).join('')}</dl></details>`;
+  const b = BR[n]; if(!b || !b.answered) return `<div class="warn">No brief yet for ${esc(nice(n))}: the factory doesn't know what this niche means to you. <button class="act main" data-ivn="${esc(n)}">Answer the questions</button></div>`;
+  const left = Q.filter(q => !(b.fields[q.field] || '').trim());
+  return `<details ${left.length ? 'open' : ''}><summary>Niche brief: ${esc(nice(n))} (${b.answered} of ${b.of} answered)</summary>
+    ${left.length ? `<div class="row"><button class="act main" data-ivn="${esc(n)}">Answer the other ${left.length}</button><span class="quiet">Not answered yet: ${left.map(q => esc(q.label)).join(', ')}</span></div>` : `<div class="row"><button class="act" data-ivn="${esc(n)}">Change answers</button></div>`}
+    <dl class="brief">${Q.filter(q => b.fields[q.field]).map(q => `<dt>${esc(q.label)}</dt><dd>${esc(b.fields[q.field])}</dd>`).join('')}</dl></details>`;
 }
 function nicheHint(){
   const n = document.getElementById('niche').value, b = BR[n];
@@ -205,6 +218,12 @@ document.getElementById('ivnext').addEventListener('click', async () => {
 document.getElementById('ivskip').addEventListener('click', () => ivGo(1));
 document.getElementById('ivback').addEventListener('click', () => ivGo(-1));
 document.getElementById('ivclose').addEventListener('click', () => { document.getElementById('iv').close(); load(); });
+document.getElementById('drop').addEventListener('click', e => {   // the brief shown on a drop: go straight to its unanswered questions
+  const t = e.target.closest('[data-ivn]'); if(!t) return;
+  bn = t.dataset.ivn; localSet('drops-brief', bn); if(!BR[bn]) BR[bn] = emptyBrief(bn); renderBriefs();
+  const first = Q.findIndex(q => !(BR[bn].fields[q.field] || '').trim()); ivi = first < 0 ? 0 : first;
+  document.getElementById('iv').showModal(); ivShow();
+});
 document.getElementById('briefbox').addEventListener('click', async e => {
   const c = e.target.closest('[data-bn]');
   if(c){ bn = c.dataset.bn; localSet('drops-brief', bn); return renderBriefs(); }
@@ -253,29 +272,122 @@ function specRows(p){
       <input class="num" inputmode="decimal" aria-label="Height in inches" placeholder="H in" value="${esc(r.h_in)}">
       <button class="act" type="button" data-act="rmrow" aria-label="Remove this print">✕</button></div>`).join('');
 }
-const ASK = {refs: [], words: '', ask: '', count: 0};
+let GBG = null;
+function gName(g){ return `${g.color || 'color not named'} · ${g.side}`; }
+function garmentCard(g){
+  return `<div class="card rcard" data-g="${esc(g.garment_id)}">
+    <div class="shot">${g.img ? `<img src="${esc(g.img)}" alt="Garment ${esc(g.garment_id)}: ${esc(gName(g))}" loading="lazy">` : '<span class="quiet">no preview</span>'}</div>
+    <div class="meta"><span class="pid">${esc(g.garment_id)}</span><span class="tag">garment</span><span class="tag">${esc(g.from)}</span></div>
+    ${g.color ? '' : '<div class="warn">Name its color so you can pick it by name.</div>'}
+    <div class="row"><input class="gcolor" aria-label="Color of garment ${esc(g.garment_id)}" placeholder="Color, as you call it" maxlength="60" value="${esc(g.color)}">
+      <select class="gside" aria-label="Side">${['front', 'back'].map(s => `<option ${g.side === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+    <div class="row"><select class="gblank" aria-label="Blank">${BLANKS.map(b => `<option ${g.blank === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></div>
+    <div class="row"><button class="act main" data-act="savegarment">Save</button><span style="flex:1"></span><button class="act plain" data-act="rmgarment">Remove</button></div>
+  </div>`;
+}
+function garmentsSection(){
+  return `<h2 class="sec">Garments<small>${G.length} · the blanks ewhaus prints on · shared by every drop</small></h2>
+    <p class="quiet">A flat photo or mock-up of each blank, front and back, in each color you print on. Never printed and not a piece. Your pieces are shown on them, and a candidate can be made for the shirt you choose.</p>
+    <div class="row"><label class="act" style="display:inline-flex;align-items:center;cursor:pointer">Add garment photos<input type="file" id="gfiles" accept="image/png,image/jpeg,image/webp" multiple hidden></label></div>
+    ${G.length > 4 ? `<details id="gbox" ${gOpen ? 'open' : ''}><summary>Show the ${G.length} garment photos</summary><div class="grid rgrid">${G.map(garmentCard).join('')}</div></details>`
+      : `<div class="grid rgrid">${G.map(garmentCard).join('') || '<p class="quiet">No garments yet.</p>'}</div>`}`;
+}
+let gOpen = false;
+document.getElementById('drop').addEventListener('toggle', e => { if(e.target.id === 'gbox') gOpen = e.target.open; }, true);
+const colorKey = g => g.blank + '|' + g.color;
+function colorGroups(){                                             // one swatch a color: its front and back photos together
+  const m = new Map();
+  for(const g of G){ if(!g.color) continue; const k = colorKey(g); if(!m.has(k)) m.set(k, {key: k, color: g.color, blank: g.blank}); if(!m.get(k)[g.side]) m.get(k)[g.side] = g; }
+  return [...m.values()];
+}
+function sizesFor(blank){ const b = BS[blank]; return b ? b.sizes.filter(s => b.length_in[s]) : []; }
+function trueShot(p, grp){
+  // The piece on the garment photo at the size its print spec says. Scale: the blank's body length for the size shown, over the shirt's
+  // height in the photo (top of the shoulders to the hem). Place: config placement, per print location. Nothing is dragged.
+  const sizes = sizesFor(grp.blank), sz = sizes.includes(psize) ? psize : (sizes.includes(PSIZE0) ? PSIZE0 : sizes[0]);
+  const prints = (p.spec && p.spec.prints) || [], notes = [], shots = [];
+  const guess = !prints.length || !sz;
+  const sides = guess ? ['front'] : [...new Set(prints.map(x => (PL[x.location] || {}).side).filter(Boolean))].sort((a, b) => a === 'front' ? -1 : 1);
+  for(const x of prints) if(!(PL[x.location] || {}).side) notes.push(`${LOC[x.location] || x.location} is not drawn`);
+  for(const side of sides){
+    const g = grp[side] || (guess ? grp.back : null);
+    if(!g){ notes.push(`no ${side} photo of ${grp.color}`); continue; }
+    const f = g.fit, ar = g.px ? g.px[1] / g.px[0] : 1.25, bb = p.bbox || [0, 0, 1, 1], pw = p.px ? p.px[0] : 1, ph = p.px ? p.px[1] : 1;
+    const a = ((bb[2] - bb[0]) * pw) / ((bb[3] - bb[1]) * ph);     // the trimmed art's width over its height
+    let imgs = '';
+    if(guess || !f){
+      const w = 34, cx = f ? (f.left + f.right) / 2 * 100 : 50, top = f ? (f.top + (f.bottom - f.top) * 0.22) * 100 : 27, iw = w / (bb[2] - bb[0]);
+      imgs = `<img src="${esc(p.img)}" alt="" style="left:${cx - w / 2 - bb[0] * iw}%;top:${top - bb[1] * (iw / (pw / ph)) / ar}%;width:${iw}%">`;
+      if(!guess) notes.push('the shirt could not be measured in this photo, so the size is a guess');
+    } else {
+      const hin = (f.bottom - f.top) / BS[g.blank].length_in[sz];  // image heights per inch
+      const win = hin * ar * 100;                                  // % of the photo's width per inch
+      for(const x of prints.filter(x => (PL[x.location] || {}).side === side)){
+        const P = PL[x.location], aw = Math.min(x.w_in, x.h_in * a), ah = aw / a;          // the art fitted inside the print box, in inches
+        const iw = aw / (bb[2] - bb[0]), ih = ah / (bb[3] - bb[1]);                       // the whole preview image, in inches
+        const topIn = P.from_hem_in != null ? (f.bottom - f.top) / hin - P.from_hem_in - ah : (P.top_in || 0);
+        const left = (f.left + f.right) / 2 * 100 + ((P.x_in || 0) - aw / 2 - bb[0] * iw) * win;
+        const top = (f.top + (topIn - bb[1] * ih) * hin) * 100;
+        imgs += `<img src="${esc(p.img)}" alt="" style="left:${left.toFixed(2)}%;top:${top.toFixed(2)}%;width:${(iw * win).toFixed(2)}%">`;
+      }
+    }
+    shots.push(`<div class="gshot" style="aspect-ratio:${g.px ? g.px[0] + '/' + g.px[1] : '4/5'};background-image:url('${esc(g.img)}')" role="img" aria-label="Piece ${esc(p.piece_id)} on the ${esc(side)} of ${esc(grp.color)}">${imgs}</div>`);
+  }
+  const cap = guess ? (sz ? 'No print spec yet: size and place are a guess. Save a print spec to see it at true size.' : 'This blank has no lengths on file, so the size is a guess.')
+    : `True size on a ${esc(sz)}: ` + prints.filter(x => (PL[x.location] || {}).side).map(x => `${esc(LOC[x.location] || x.location)} ${x.w_in}×${x.h_in} in`).join(' · ');
+  return `<div class="gshots n${shots.length}">${shots.join('') || '<div class="shot"><span class="quiet">nothing to draw</span></div>'}</div><div class="quiet cap">${cap}${notes.length ? ' · ' + notes.map(esc).join(' · ') : ''}</div>`;
+}
+function shirtPicker(){
+  if(!D.pieces.length) return '';                                  // nothing to show a shirt behind yet
+  const GR = colorGroups(), grp = GR.find(x => x.key === bg), sizes = grp ? sizesFor(grp.blank) : [];
+  const cur = sizes.includes(psize) ? psize : (sizes.includes(PSIZE0) ? PSIZE0 : sizes[0]);
+  return `<div class="row quiet">Shirt behind the art:
+      ${GR.map(x => `<button class="chip sw ${bg === x.key ? 'on' : ''}" data-bg="${esc(x.key)}" aria-pressed="${bg === x.key}">${(x.front || x.back).img ? `<img src="${esc((x.front || x.back).img)}" alt="">` : ''}${esc(x.color)}</button>`).join('')}
+      <button class="chip sw ${bg === 'dark' ? 'on' : ''}" data-bg="dark" aria-pressed="${bg === 'dark'}"><i style="background:#2a2a2c"></i>Plain dark</button><button class="chip sw ${bg === 'light' ? 'on' : ''}" data-bg="light" aria-pressed="${bg === 'light'}"><i style="background:#c9c7c3"></i>Plain light</button>
+    </div>
+    ${grp && sizes.length ? `<div class="row quiet">Shown on size: ${sizes.map(s => `<button class="chip ${s === cur ? 'on' : ''}" data-psize="${esc(s)}" aria-pressed="${s === cur}">${esc(s)}</button>`).join('')}</div>
+      <p class="quiet">A piece with a print spec is drawn at that size, where that print location sits. The photos are of a shirt on a form, so read it as right to within about an inch.</p>` : (GR.length ? '' : '<p class="quiet">Plain colors until you add a garment photo and name its color.</p>')}`;
+}
+let WD = null;                                                     // the words box while it has unsaved typing
+function wordsSection(){
+  const W = D.words || [], bad = W.filter(w => w.never && w.never.length);
+  return `<section class="panel"><h2>Words for this drop</h2>
+    <p class="quiet">Your phrases for this drop, one per row. They are the only words a candidate may carry: Claude adds none of its own. Tick the ones to use under Ask for candidates. Add to them any time.</p>
+    <textarea id="wbox" rows="${Math.max(4, Math.min(14, W.length + 2))}" aria-label="Words for this drop, one phrase per row" placeholder="One phrase per row">${esc(WD !== null ? WD : W.map(w => w.text).join('\n'))}</textarea>
+    <div class="row"><button class="act main" data-act="savewords">Save words</button><span class="quiet">${W.length} phrase${W.length === 1 ? '' : 's'} saved${WD !== null ? ' · you have unsaved typing' : ''}</span></div>
+    ${bad.map(w => `<div class="warn">“${esc(w.text.slice(0, 80))}” carries ${w.never.map(t => '“' + esc(t) + '”').join(', ')}, which ewhaus never says: a piece with it will be held.</div>`).join('')}
+  </section>`;
+}
+const ASK = {refs: [], words: '', ask: '', count: 0, garment: '', lines: [], mode: 'each'};
 function askPanel(){
   const refs = D.refs || [], rq = D.requests || [], K = D.kittl || {max_per_request: 4, default_count: 3, tokens_per_image: 0};
   if(!ASK.count) ASK.count = K.default_count;
-  ASK.refs = ASK.refs.filter(id => refs.some(r => r.ref_id === id));
+  ASK.refs = ASK.refs.filter(id => refs.some(r => r.ref_id === id)); if(!G.some(g => g.garment_id === ASK.garment)) ASK.garment = '';
+  const W = D.words || []; ASK.lines = ASK.lines.filter(l => W.some(w => w.text === l));
+  const gOf = id => { const g = G.find(x => x.garment_id === id); return g ? gName(g) : id + ' (removed)'; };
   const open = rq.filter(q => q.status === 'open'), made = rq.filter(q => q.status === 'made');
-  const line = q => `${esc(q.req_id)} · ${q.count} candidate${q.count > 1 ? 's' : ''}${q.refs.length ? ' from ' + q.refs.map(esc).join(', ') : ''} · ${q.words ? 'words: “' + esc(q.words) + '”' : 'no words'}${q.ask ? ' · ' + esc(q.ask) : ''}`;
+  const line = q => `${esc(q.req_id)} · ${q.count} candidate${q.count > 1 ? 's' : ''}${q.refs.length ? ' from ' + q.refs.map(esc).join(', ') : ''} · ${(q.word_lines || []).length > 1 ? (q.words_mode === 'together' ? 'all of these on every candidate: ' : 'one of these on each candidate: ') + q.word_lines.map(l => '“' + esc(l) + '”').join(', ') : q.words ? 'words: “' + esc(q.words) + '”' : 'no words'}${q.ask ? ' · ' + esc(q.ask) : ''}${q.garment ? ' · for ' + esc(gOf(q.garment)) : ''}`;
   return `<section class="panel askbox">
     <h2>Ask for candidates</h2>
+    ${open.length ? `<div class="waitbox"><b>${open.length} request${open.length > 1 ? 's' : ''} waiting for Claude</b><span class="quiet">Saved, not made yet. Tell Claude "make the requests" in a session.</span>${open.map(q => `<div class="row req"><span>Request ${line(q)}${q.est_tokens ? ` · about ${q.est_tokens} tokens` : ''}</span><span style="flex:1"></span><button class="act plain" data-act="cancelreq" data-q="${esc(q.req_id)}">Cancel</button></div>`).join('')}</div>` : ''}
     <p class="quiet">Claude makes candidates through your Kittl account from the references you tick, your notes on them, the niche brief and your words. They arrive under Pieces for you to keep or kill. Pressing the button only saves the request: it is made when you next tell Claude to make it, because only a Claude session can reach Kittl.</p>
     <fieldset class="take"><legend>Made from these references</legend>${refs.map(r => `<label><input type="checkbox" data-askref value="${esc(r.ref_id)}" ${ASK.refs.includes(r.ref_id) ? 'checked' : ''}>${r.img ? `<img src="${esc(r.img)}" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:6px">` : ''}${esc(r.ref_id)}${r.note ? '' : ' (no note yet)'}</label>`).join('') || '<span class="quiet">Pin a reference first.</span>'}</fieldset>
-    <label class="bq"><b>Words on the piece</b><span class="quiet">Exactly as you want them. Claude adds none of its own. Leave empty for a picture with no words.</span><textarea data-ask="words" maxlength="600">${esc(ASK.words)}</textarea></label>
+    <fieldset class="take wl"><legend>Words on the piece: tick from this drop's words</legend>${W.map((w, i) => `<label><input type="checkbox" data-askline="${i}" ${ASK.lines.includes(w.text) ? 'checked' : ''}>${esc(w.text.length > 90 ? w.text.slice(0, 90) + '…' : w.text)}</label>`).join('') || '<span class="quiet">No phrases saved yet. Add them under Words for this drop, above.</span>'}</fieldset>
+    <label class="bq"><b>Or words just for this request</b><span class="quiet">Exactly as you want them. Claude adds none of its own. Nothing ticked and nothing typed means a picture with no words.</span><textarea data-ask="words" maxlength="600">${esc(ASK.words)}</textarea></label>
+    <label class="bq"><b>When there is more than one line</b><select data-ask="mode"><option value="each" ${ASK.mode === 'each' ? 'selected' : ''}>A different line on each candidate</option><option value="together" ${ASK.mode === 'together' ? 'selected' : ''}>All the lines together on every candidate</option></select></label>
     <label class="bq"><b>What you want</b><span class="quiet">Anything the references and your notes on them don't already say.</span><textarea data-ask="ask" maxlength="2000">${esc(ASK.ask)}</textarea></label>
+    ${G.length ? `<label class="bq"><b>For which shirt</b><span class="quiet">The candidate is made to sit on this garment and color.</span><select data-ask="garment"><option value="">Not chosen</option>${G.map(g => `<option value="${esc(g.garment_id)}" ${ASK.garment === g.garment_id ? 'selected' : ''}>${esc(gName(g))}</option>`).join('')}</select></label>` : ''}
     <div class="row"><label class="quiet">How many <select data-ask="count">${Array.from({length: K.max_per_request}, (_, i) => `<option ${i + 1 === +ASK.count ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>
       <span class="quiet" id="askcost">${K.tokens_per_image ? `about ${ASK.count * K.tokens_per_image} Kittl tokens` : ''}</span>
       <button class="act main" data-act="ask">Ask for candidates</button></div>
-    ${open.map(q => `<div class="row req"><span class="tag">waiting for Claude</span><span>${line(q)}${q.est_tokens ? ` · about ${q.est_tokens} tokens` : ''}</span><span style="flex:1"></span><button class="act plain" data-act="cancelreq" data-q="${esc(q.req_id)}">Cancel</button></div>`).join('')}
     ${made.length ? `<details><summary>Made so far: ${made.length} request${made.length > 1 ? 's' : ''}, ${made.reduce((n, q) => n + (q.tokens || 0), 0)} tokens</summary>${made.map(q => `<div class="quiet" style="margin:6px 0">${line(q)} · made ${esc((q.made_at || '').replace('T', ' '))} · ${q.pieces.map(esc).join(', ')} · ${q.tokens || 0} tokens${q.model ? ' · ' + esc(q.model) : ''}</div>`).join('')}</details>` : ''}
   </section>`;
 }
 document.getElementById('drop').addEventListener('input', e => {
   const t = e.target;
   if(t.matches('[data-askref]')){ ASK.refs = [...document.querySelectorAll('[data-askref]:checked')].map(x => x.value); return; }
+  if(t.matches('[data-askline]')){ ASK.lines = [...document.querySelectorAll('[data-askline]:checked')].map(x => D.words[+x.dataset.askline].text); return; }
+  if(t.id === 'wbox'){ WD = t.value; return; }
   if(!t.dataset.ask) return;
   ASK[t.dataset.ask] = t.dataset.ask === 'count' ? +t.value : t.value;
   const K = D.kittl || {}, c = document.getElementById('askcost'); if(c && K.tokens_per_image) c.textContent = `about ${ASK.count * K.tokens_per_image} Kittl tokens`;
@@ -294,7 +406,7 @@ function card(p){
   const i = D.pieces.indexOf(p), held = !!p.hold;
   const sp = p.spec && p.spec.prints ? p.spec.prints.map((x, k) => `${esc(LOC[x.location] || x.location)} ${x.w_in}×${x.h_in} in${p.production && p.production[k] && p.production[k].note ? ' (' + esc(p.production[k].note) + ')' : ''}`).join(' · ') : 'no spec yet';
   return `<div class="card ${p.verdict || ''}" data-i="${i}">
-    <div class="shot">${p.img ? `<img src="${esc(p.img)}" alt="Piece ${esc(p.piece_id)}, from ${esc(p.from)}" loading="lazy">` : '<span class="quiet">no preview</span>'}</div>
+    ${GBG && p.img ? trueShot(p, GBG) : `<div class="shot">${p.img ? `<img src="${esc(p.img)}" alt="Piece ${esc(p.piece_id)}, from ${esc(p.from)}" loading="lazy">` : '<span class="quiet">no preview</span>'}</div>`}
     <div class="meta"><span class="pid">${esc(p.piece_id)}</span><span class="tag">${esc(p.source)}${p.request ? ' ' + esc(p.request) : ''}</span><span class="tag">${esc(p.from)}</span><span class="tag">${p.px ? p.px.join('×') + ' px' : ''}</span></div>
     ${held ? `<div class="hold">HELD: ${esc(p.hold)}</div>` : ''}
     ${p.transparent ? '' : '<div class="warn">No transparent background: fine to judge, but not a print file. Replace it with a cut-out PNG before making DTF files.</div>'}
@@ -327,18 +439,31 @@ async function upload(e, kind){
       n++; if(j.hold) flash(`${j.piece} is held: ${j.hold}`);
     } catch(err){ flash(`${f.name} not added: ${err.message}`); }
   }
-  if(n) flash(kind === 'ref' ? `${n} reference${n > 1 ? 's' : ''} pinned` : `${n} added`, true);
+  if(n) flash(kind === 'ref' ? `${n} reference${n > 1 ? 's' : ''} pinned` : kind === 'garment' ? `${n} garment photo${n > 1 ? 's' : ''} added. Name the color on each.` : `${n} added`, true);
   load();
 }
 document.getElementById('drop').addEventListener('click', async e => {
-  const b = e.target.closest('[data-act],[data-show],[data-bg]'); if(!b) return;
+  const b = e.target.closest('[data-act],[data-show],[data-bg],[data-psize]'); if(!b) return;
+  if(b.dataset.psize){ psize = b.dataset.psize; localSet('drops-size', psize); return render(); }
   if(b.dataset.show){ show = b.dataset.show; localSet('drops-show', show); return render(); }
   if(b.dataset.bg){ bg = b.dataset.bg; localSet('drops-bg', bg); return render(); }
   const act = b.dataset.act, c = b.closest('.card'), p = c && c.dataset.i !== undefined ? D.pieces[+c.dataset.i] : null, rf = c && c.dataset.r !== undefined ? D.refs[+c.dataset.r] : null;
   try {
     if(act === 'ask'){
-      const j = await post('/api/drops/request', {drop: cur, refs: ASK.refs, words: ASK.words, ask: ASK.ask, count: +ASK.count});
-      ASK.refs = []; ASK.words = ''; ASK.ask = ''; flash(`${j.request.req_id} saved. Tell Claude to make it.`, true); return load();
+      const j = await post('/api/drops/request', {drop: cur, refs: ASK.refs, words: ASK.words, ask: ASK.ask, count: +ASK.count, garment: ASK.garment, lines: ASK.lines, mode: ASK.mode});
+      ASK.refs = []; ASK.words = ''; ASK.ask = ''; ASK.lines = []; flash(`${j.request.req_id} saved. Tell Claude to make it.`, true); return load();
+    }
+    if(act === 'savewords'){
+      const j = await post('/api/drops/words', {drop: cur, lines: document.getElementById('wbox').value.split('\n')});
+      WD = null; flash(`${j.words.length} phrase${j.words.length === 1 ? '' : 's'} saved`, true); return load();
+    }
+    if(act === 'savegarment'){
+      await post('/api/drops/garment', {garment: c.dataset.g, color: c.querySelector('.gcolor').value, side: c.querySelector('.gside').value, blank: c.querySelector('.gblank').value});
+      flash('Garment saved', true); return load();
+    }
+    if(act === 'rmgarment'){
+      if(!confirm(`Remove garment ${c.dataset.g} from every drop? Its file is kept in the garments' removed folder.`)) return;
+      await post('/api/drops/garment/remove', {garment: c.dataset.g}); flash('Garment removed', true); return load();
     }
     if(act === 'cancelreq'){ await post('/api/drops/request/cancel', {drop: cur, request: b.dataset.q}); flash('Request cancelled', true); return load(); }
     if(act === 'saveref'){

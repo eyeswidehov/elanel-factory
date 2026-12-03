@@ -16,6 +16,7 @@
   header b{font-size:18px;letter-spacing:.08em}
   header a{color:var(--quiet);text-decoration:none;padding:6px 10px;border-radius:8px}
   header a.on{color:var(--ink);background:var(--panel)}
+  header a.home{color:var(--ink);font-weight:700;font-size:18px;letter-spacing:.08em;padding-left:0} header b.side{color:var(--quiet);font-weight:600;font-size:15px;letter-spacing:0} header a.other{border:1px solid var(--line)}
   header .spacer{flex:1}
   header .meta{color:var(--quiet);font-size:13px}
   main{padding:16px;max-width:1100px;margin:0 auto}
@@ -105,8 +106,9 @@
 </head>
 <body>
 <header>
-  <b>BENCH</b>
-  <a href="/" id="nav-approve">Approve</a>
+  <a class="home" href="/" title="Both sides of BENCH">BENCH</a>
+  <b class="side">EwDsgnCo</b>
+  <a href="/approve" id="nav-approve">Approve</a>
   <a href="/designs" id="nav-designs">Designs</a>
   <a href="/floor" id="nav-floor">Floor</a>
   <a href="/desk" id="nav-desk">Desk</a>
@@ -119,7 +121,7 @@
   <a href="/outlets">Outlets</a>
   <a href="/run">Run</a>
   <a href="/control">Control</a>
-  <a href="/drops">Drops</a>
+  <a class="other" href="/drops" title="The ewhaus side">ewhaus &rarr;</a>
   <a href="#" style="opacity:.4;pointer-events:none">Numbers</a>
   <span class="spacer"></span>
   <span class="meta" id="meta"></span>

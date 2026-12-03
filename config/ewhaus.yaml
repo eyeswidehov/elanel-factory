@@ -30,7 +30,17 @@ max_transfer_in: null
 press_in: [15.5, 23.5]
 film_width_in: 22
 
+# american-apparel-1301gd is the standard ewhaus tee (Hov 2026-11-28: "this is ultimately the blank garment that will be our standard t-shirt
+# for ewhaus. it is considered oversized"). Facts from its spec sheet (American Apparel 1301GD, Unisex Heavyweight Cotton Garment-Dyed Tee):
+# 6 oz/yd2, 100% US cotton, garment dyed, relaxed fit; inches, laid flat. The first blank listed is the default for a new spec or garment.
 blanks:
+  american-apparel-1301gd:
+    name: Unisex Heavyweight Cotton Garment-Dyed Tee (American Apparel 1301GD)
+    oz_yd2: 6
+    sizes: [S, M, L, XL, 2XL, 3XL]
+    chest_in: {S: 18, M: 20, L: 22, XL: 24, 2XL: 26, 3XL: 28}
+    length_in: {S: 26.5, M: 28.5, L: 30.5, XL: 31.5, 2XL: 32.5, 3XL: 33.5}
+    colors: [White, Faded Army, Faded Berry, Faded Black, Faded Bone, Faded Brown, Faded Cream, Faded Mustard, Faded Navy, Faded Powder Blue, Faded Rust, True Black]
   tapstitch-R00037: {name: Snow Washed Oversized Cotton T-Shirt (Tapstitch R00037), gsm: 250, sizes: [S, M, L, XL, 2XL, 3XL]}
 
 # References (rev4, 2026-11-27): a drop's pinboard. Each reference carries a note (what Hov likes about it) and any of these: what to take
@@ -107,3 +117,18 @@ kittl:
   max_per_request: 4
   default_count: 3
   tokens_per_image: 21        # measured 2026-11-27: 3 images cost 63 tokens; it varies by model
+
+# True-size preview (rev9, 2026-11-28; Hov: "ok build the true-size preview"). A piece is drawn on the garment photo at the size its print
+# spec says. These say WHERE each location's print sits; the numbers are Claude's starting values from common practice, not measured from
+# Hov's pressings: change them to match how he places a transfer. side: which photo shows it (null = not drawn). top_in: inches from the
+# top of the shoulders (the highest point of the shirt in the photo) down to the top of the print. from_hem_in: inches from the hem up to
+# the bottom of the print. x_in: inches right of center as you look at the photo. preview_size: the size the page shows first.
+preview_size: L
+placement:
+  front_chest:  {side: front, top_in: 6.5, x_in: 0}
+  full_front:   {side: front, top_in: 6.5, x_in: 0}
+  back:         {side: back, top_in: 4.5, x_in: 0}
+  back_neck:    {side: back, top_in: 2.5, x_in: 0}
+  hem:          {side: front, from_hem_in: 2, x_in: 0}
+  left_sleeve:  {side: null}
+  right_sleeve: {side: null}
